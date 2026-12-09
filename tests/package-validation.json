@@ -1,0 +1,35 @@
+{
+  "gameplay_sha256": "b719f492affdcd85a75b19a81389766a44de6023b91e33e1d99c2717ae677afb",
+  "full_game_sha256": "54a736fba9c382dc2504403c73d6266ce11adcc321a0e8385afd354f054fa358",
+  "gameplay_bytes": 260563,
+  "full_game_bytes": 2651257,
+  "embedded_game_matches_standalone": true,
+  "approved_menu_artwork_preserved": true,
+  "menu_artwork_decoded_sha256": "ea66213223e23ca2b0374de082a3862f27b888a3401aefebe71ca194accb1311",
+  "legacy_cropped_ui_assets_absent": true,
+  "pages": {
+    "gameplay": {
+      "static_ids": 47,
+      "external_runtime_assets": []
+    },
+    "full_game": {
+      "static_ids": 21,
+      "external_runtime_assets": []
+    }
+  },
+  "source_sha256": {
+    "src/building-models.js": "935ae399905623708354b4c85c872bd8114e530d4e9943c0f09c78ca9a6584dd",
+    "src/environment.js": "e3467a983a8d39c30cd97dc477d8ee6459f87780aa3fb6bf5c6eca53c6aabe6f",
+    "src/game-actions.js": "7ecc946a36300191b760e0380fa4da14d8827b2c49abda5ebe12fd8a24907d45",
+    "src/game-body.html": "2309929230680eb2e6af7c892b62a768f45c97a7af78d4a7f37f4de30ebc0ac4",
+    "src/game-core.js": "f29b914ec5470f318de0230e7d2c62adcace7d395df3d802a4d58c498e136d28",
+    "src/game-ui.css": "e8f377542e7d7955fc44e06305249fae561f884a7d084dc3cd459b4e1bfa76f5",
+    "src/game-ui.js": "ac5f1e83f67a7175d4f033d8f01f8bc3d8d3c3a64907c197f4f94c7364f9788d",
+    "src/menu-template.html": "9fbba278c7b2e923a3397f632cfa8fe8f2c822fb1e959f726f91f9c1a96e3e66",
+    "src/model-renderer.js": "0f1a491cdfb02281e4c5f9136efedf473d1ff0934a5bf7ea3d8b71c9c3640b06",
+    "src/nature-models.js": "b55c8b3db70d12c0251cd3d96bf86173045a475cc98d5340628271b237ddb62e",
+    "src/render-loop.js": "6f230a859470e9a221e8d5f64c413d406d2ce23c37a2d3f67b2907ee52f4e670",
+    "src/ui-icons.js": "5ad23e30a28b13fd49be3c86563e4d6185dc1621c148e6ff16ba2d3e761dbb9e",
+    "src/water-details.js": "715d8678570754f96b18d1cddb378112ed687814e96f50e4d71f5688296adbe0"
+  }
+}

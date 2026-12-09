@@ -1,0 +1,27 @@
+<canvas id="water" aria-hidden="true"></canvas>
+<canvas id="landscape" aria-hidden="true"></canvas>
+<canvas id="world" aria-label="Oakhaven village. Drag to explore; select a building to manage it."></canvas>
+<div class="game-hud" id="hudRoot">
+  <header class="hud-top">
+    <button class="village-plaque" id="villageHome" aria-label="Return to the village centre"><span class="village-emblem" data-icon="home" data-icon-size="44"></span><span class="village-copy"><span class="eyebrow light">FRONTIER ISLANDS</span><strong>Oakhaven</strong><span class="village-level" id="level">Town Hall · Level 1</span></span></button>
+    <div class="resource-bar" id="resources" aria-label="Village resources"></div>
+    <div class="hud-utilities"><button class="utility-button" id="objectivesButton" aria-label="Village objectives" title="Village objectives"><span data-icon="flag" data-icon-size="30"></span><i class="notification-dot" id="goalDot" hidden></i></button><button class="utility-button" id="settingsButton" aria-label="Settings" title="Settings"><span data-icon="settings" data-icon-size="30"></span></button></div>
+  </header>
+  <div class="status-row"><button class="status-pill" id="buildersButton" aria-label="View your builders"><span data-icon="build" data-icon-size="22"></span><span id="builderLabel">2 builders free</span></button><button class="status-pill subdued" id="territoryPill" aria-label="View expansion areas"><span data-icon="expand" data-icon-size="22"></span><span id="territoryLabel">4 regions claimed</span></button><span class="mode-pill" id="modePill" hidden></span></div>
+  <nav class="village-dock" id="mainDock" aria-label="Village actions">
+    <button class="dock-button build-primary" id="buildButton"><span data-icon="build" data-icon-size="38"></span><span><strong>Build</strong><small>Grow your village</small></span></button>
+    <button class="dock-button" id="editButton"><span data-icon="edit" data-icon-size="33"></span><strong>Edit</strong></button>
+    <button class="dock-button" id="expandButton"><span data-icon="expand" data-icon-size="33"></span><strong>Expand</strong></button>
+    <button class="dock-button" id="armyButton"><span data-icon="army" data-icon-size="33"></span><strong>Army</strong></button>
+    <span class="dock-divider" aria-hidden="true"></span>
+    <button class="dock-button collect-button" id="collectAllButton"><span data-icon="collect" data-icon-size="34"></span><strong id="collectLabel">Collect</strong><i class="notification-dot" id="collectDot" hidden></i></button>
+  </nav>
+  <div class="map-controls" aria-label="Map controls"><button class="map-button" id="overviewButton" title="Whole island" aria-label="Show the whole island"><span data-icon="map" data-icon-size="28"></span></button><button class="map-button" id="centreButton" title="Village centre" aria-label="Centre on your village"><span data-icon="home" data-icon-size="28"></span></button><div class="zoom-pair"><button id="minus" aria-label="Zoom out"><span data-icon="minus" data-icon-size="22"></span></button><button id="plus" aria-label="Zoom in"><span data-icon="plus" data-icon-size="22"></span></button></div></div>
+  <p class="world-hint" id="worldHint">Drag to explore · Scroll or pinch to zoom</p>
+  <section class="placement-bar" id="placementBar" aria-label="Building placement" hidden></section>
+  <section class="edit-workbench" id="editWorkbench" aria-label="Village layout editor" hidden><div class="stored-tray" id="storedTray" hidden></div><div class="edit-toolbar" id="editToolbar"></div></section>
+</div>
+<aside class="inspector" id="inspector" aria-labelledby="inspectorTitle" hidden><div class="sheet-grip" aria-hidden="true"></div><header class="inspector-header"><div><span class="eyebrow" id="inspectorKicker">YOUR VILLAGE</span><h2 id="inspectorTitle"></h2></div><button class="close-button" id="closeInspector" aria-label="Close building details"><span data-icon="close" data-icon-size="24"></span></button></header><div class="inspector-body" id="inspectorBody"></div></aside>
+<div class="overlay" id="overlay" hidden><section class="dialog-panel" id="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="paneltitle" tabindex="-1"><header class="dialog-header"><div><span class="eyebrow" id="panelKicker">OAKHAVEN</span><h2 id="paneltitle"></h2></div><button class="close-button" id="close" aria-label="Close dialog"><span data-icon="close" data-icon-size="24"></span></button></header><div class="panelbody" id="panelbody"></div><footer class="dialog-footer" id="dialogFooter" hidden></footer></section></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="loading" role="status" aria-live="polite"><div class="loading-card"><div class="loading-crest" data-icon="home" data-icon-size="76"></div><span class="loading-kicker">FRONTIER ISLANDS</span><h1>Your island awaits</h1><p>Preparing Oakhaven and the wilds beyond.</p><div class="load-track"><i id="loadProgress"></i></div><small>Build a home. Make room to grow.</small></div></div>

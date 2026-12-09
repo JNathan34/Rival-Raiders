@@ -1,0 +1,70 @@
+name: Bug report
+description: Report a problem with building, editing, expansion or the interface.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe one reproducible problem. Check existing issues first so related reports stay together.
+  - type: input
+    id: version
+    attributes:
+      label: Game version or commit
+      description: Include the version, downloaded filename or commit you are using.
+      placeholder: v0.11 — frontier-islands-v11.html
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      description: Browser/version, operating system, and phone/tablet/desktop model if relevant.
+      placeholder: Firefox on Windows 11, desktop, mouse and keyboard
+    validations:
+      required: true
+  - type: dropdown
+    id: launch
+    attributes:
+      label: How are you opening the game?
+      options:
+        - Downloaded HTML file
+        - Local web server
+        - Hosted web address
+        - Another method — explain below
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the building/tool, input method and whether this is a fresh or existing village.
+      placeholder: |
+        1. Open an existing village.
+        2. Select Edit, then ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      placeholder: What should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include whether resources, building positions or saved progress changed unexpectedly.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots, recording or console output
+      description: Optional. Add useful evidence and remove any unrelated personal information before sharing logs or saves.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional. For visual issues, include screen size, orientation, zoom and High/Balanced detail setting.

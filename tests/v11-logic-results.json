@@ -1,0 +1,240 @@
+{
+  "kind": "Actual v11 core/actions, deterministic clock, native Canvas and DOM-lite; visual renderer stubbed; not browser compatibility",
+  "sources": [
+    {
+      "file": "src/game-core.js",
+      "sha256": "f29b914ec5470f318de0230e7d2c62adcace7d395df3d802a4d58c498e136d28"
+    },
+    {
+      "file": "src/game-actions.js",
+      "sha256": "7ecc946a36300191b760e0380fa4da14d8827b2c49abda5ebe12fd8a24907d45"
+    }
+  ],
+  "passed": 28,
+  "failed": 0,
+  "results": [
+    {
+      "name": "64-tile island has paid forest outside a 16-tile starter square",
+      "ok": true,
+      "detail": {
+        "treesAndBoulders": 1517,
+        "regions": 37,
+        "startingBuildings": 23
+      }
+    },
+    {
+      "name": "v10 migration shifts every building and clearing by 19 and retains resources/levels",
+      "ok": true,
+      "detail": {
+        "buildingsPreserved": 14,
+        "legacySaveUntouched": true
+      }
+    },
+    {
+      "name": "migrated custom foundations stay cleared after their building moves",
+      "ok": true,
+      "detail": {
+        "oldFoundation": [
+          30,
+          27
+        ],
+        "movedTo": [
+          25,
+          24
+        ]
+      }
+    },
+    {
+      "name": "valid v11 save wins over legacy data and remains stable on reload",
+      "ok": true
+    },
+    {
+      "name": "corrupt saves are rejected, recovered and replaced with a valid fresh village",
+      "ok": true,
+      "detail": {
+        "rejectedCases": 14,
+        "recoveryKept": true
+      }
+    },
+    {
+      "name": "tree clearing charges only when affordable and cannot be charged twice",
+      "ok": true,
+      "detail": {
+        "cost": 200,
+        "reward": {
+          "wood": 20
+        }
+      }
+    },
+    {
+      "name": "locked region trees remain uncleared even with enough gold",
+      "ok": true
+    },
+    {
+      "name": "region purchase is adjacent, expensive, confirmed and atomic",
+      "ok": true,
+      "detail": {
+        "region": "3,2",
+        "cost": 4500,
+        "treesRemain": 51
+      }
+    },
+    {
+      "name": "region confirmation rechecks funds after another transaction",
+      "ok": true
+    },
+    {
+      "name": "whole-region clearing is a single affordable transaction",
+      "ok": true,
+      "detail": {
+        "obstacles": 9,
+        "cost": 3550
+      }
+    },
+    {
+      "name": "single construction commits exact cost and cancels without changes",
+      "ok": true,
+      "detail": {
+        "tile": [
+          25,
+          24
+        ],
+        "cost": {
+          "gold": 140,
+          "wood": 80,
+          "stone": 110
+        }
+      }
+    },
+    {
+      "name": "occupied, uncleared, locked and water footprints cannot charge construction",
+      "ok": true,
+      "detail": {
+        "cases": 4
+      }
+    },
+    {
+      "name": "builder limits reject new jobs and timed jobs release builders",
+      "ok": true,
+      "detail": {
+        "builders": 2,
+        "constructionSeconds": 12
+      }
+    },
+    {
+      "name": "a stale upgrade dialog cannot consume a third builder or charge resources",
+      "ok": true
+    },
+    {
+      "name": "upgrade confirmation spends once and level increases only when the timer ends",
+      "ok": true,
+      "detail": {
+        "seconds": 24,
+        "cost": {
+          "gold": 2040,
+          "wood": 850,
+          "stone": 680
+        }
+      }
+    },
+    {
+      "name": "confirmed crystal speedup completes the job, releases its builder and cannot double-charge",
+      "ok": true,
+      "detail": {
+        "cost": {
+          "gems": 2
+        },
+        "freedBuilders": 1
+      }
+    },
+    {
+      "name": "crystal speedup rejects insufficient currency and stale completed jobs",
+      "ok": true
+    },
+    {
+      "name": "layout move, undo, redo and cancellation are transactional and resource-free",
+      "ok": true,
+      "detail": {
+        "movedBuilding": "b9",
+        "tile": [
+          25,
+          24
+        ],
+        "preservedLevel": 3
+      }
+    },
+    {
+      "name": "stored buildings block layout save and restore without duplication or lost levels",
+      "ok": true
+    },
+    {
+      "name": "stash-all protects the Town Hall and undo restores the entire layout",
+      "ok": true
+    },
+    {
+      "name": "saving an edited layout preserves upgrades and production completed during editing",
+      "ok": true
+    },
+    {
+      "name": "wall line validates collision and total funds before charging any segment",
+      "ok": true,
+      "detail": {
+        "segments": 4,
+        "cost": {
+          "gold": 60,
+          "wood": 64
+        }
+      }
+    },
+    {
+      "name": "connected wall masks match endpoints, straight runs, corners and crossings",
+      "ok": true,
+      "detail": {
+        "maskCross": 15,
+        "corner": 6
+      }
+    },
+    {
+      "name": "wall arms connect only to the axis of an adjacent rotated gate",
+      "ok": true,
+      "detail": {
+        "gate0": [
+          1,
+          4,
+          0,
+          0
+        ],
+        "gate1": [
+          0,
+          0,
+          2,
+          8
+        ]
+      }
+    },
+    {
+      "name": "already-built segments are free when extending a wall line",
+      "ok": true
+    },
+    {
+      "name": "collection obeys storage caps and leaves excess in the producer",
+      "ok": true,
+      "detail": {
+        "baseGoldCapacity": 30000,
+        "level2VaultAdds": 60000
+      }
+    },
+    {
+      "name": "producer capacity and offline time are bounded; reload cannot mint unlimited output",
+      "ok": true,
+      "detail": {
+        "maximumOfflineHours": 8,
+        "producerStorageTicks": 60
+      }
+    },
+    {
+      "name": "editing cannot buy buildings, clear trees, expand, or spend on upgrades",
+      "ok": true
+    }
+  ]
+}

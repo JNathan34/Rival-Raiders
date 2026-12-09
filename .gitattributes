@@ -1,0 +1,30 @@
+* text=auto
+
+*.js text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.svg text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.zip binary
+
+# The two playable HTML files are generated from src/ by build.py.
+dist/*.html linguist-generated=true
+
+# Keep the editable menu visible in reviews, while its large embedded artwork
+# does not dominate the repository's language statistics.
+src/menu-template.html linguist-detectable=false
+
+# Recorded validation results are generated evidence, not hand-written code.
+tests/*-results.json linguist-generated=true
+tests/*-validation.json linguist-generated=true
+tests/final-renders/render-report.json linguist-generated=true

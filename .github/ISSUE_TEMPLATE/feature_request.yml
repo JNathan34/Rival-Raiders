@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest an improvement to the island or the building experience.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the player’s goal and a focused improvement. Related ideas can be linked rather than combined into a large request.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Player goal
+      description: What are you trying to do, and what makes it difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the behavior or interaction you would like to see.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Main area
+      options:
+        - Building and placement
+        - Layout editor
+        - Resources and progression
+        - Forest and island expansion
+        - Interface and controls
+        - Models and visual effects
+        - Performance or accessibility
+        - A new game system
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: What would a useful first version include?
+      description: Optional. A small, clear starting point helps keep the work reviewable.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or examples
+      description: Optional. Add a sketch, reference, related issue or another way to meet the same goal.

@@ -1,0 +1,168 @@
+{
+  "kind": "Actual v11 native Canvas render/hit/pointer handlers with recording UI adapter; not browser/touch-device compatibility",
+  "sources": [
+    {
+      "file": "game-core.js",
+      "sha256": "f29b914ec5470f318de0230e7d2c62adcace7d395df3d802a4d58c498e136d28"
+    },
+    {
+      "file": "building-models.js",
+      "sha256": "935ae399905623708354b4c85c872bd8114e530d4e9943c0f09c78ca9a6584dd"
+    },
+    {
+      "file": "nature-models.js",
+      "sha256": "b55c8b3db70d12c0251cd3d96bf86173045a475cc98d5340628271b237ddb62e"
+    },
+    {
+      "file": "model-renderer.js",
+      "sha256": "0f1a491cdfb02281e4c5f9136efedf473d1ff0934a5bf7ea3d8b71c9c3640b06"
+    },
+    {
+      "file": "environment.js",
+      "sha256": "e3467a983a8d39c30cd97dc477d8ee6459f87780aa3fb6bf5c6eca53c6aabe6f"
+    },
+    {
+      "file": "water-details.js",
+      "sha256": "715d8678570754f96b18d1cddb378112ed687814e96f50e4d71f5688296adbe0"
+    },
+    {
+      "file": "render-loop.js",
+      "sha256": "6f230a859470e9a221e8d5f64c413d406d2ce23c37a2d3f67b2907ee52f4e670"
+    },
+    {
+      "file": "ui-icons.js",
+      "sha256": "5ad23e30a28b13fd49be3c86563e4d6185dc1621c148e6ff16ba2d3e761dbb9e"
+    },
+    {
+      "file": "game-actions.js",
+      "sha256": "7ecc946a36300191b760e0380fa4da14d8827b2c49abda5ebe12fd8a24907d45"
+    }
+  ],
+  "passed": 15,
+  "failed": 0,
+  "results": [
+    {
+      "name": "actual visual engine warms at full island size",
+      "ok": true,
+      "detail": {
+        "frames": 150,
+        "wallMs": 9707.237215
+      }
+    },
+    {
+      "name": "tap selects the visible model without moving it or spending",
+      "ok": true,
+      "detail": {
+        "building": "b9",
+        "screen": [
+          816.8421052631579,
+          432.93684210526317
+        ]
+      }
+    },
+    {
+      "name": "holding a roof selects Move but releasing keeps the original footprint",
+      "ok": true
+    },
+    {
+      "name": "Move action followed by a tap chooses the tapped destination",
+      "ok": true
+    },
+    {
+      "name": "dragging a selected building previews its tile delta and cancelling restores it",
+      "ok": true
+    },
+    {
+      "name": "layout drag commits only to draft and supports undo",
+      "ok": true,
+      "detail": {
+        "draftDestination": [
+          25,
+          25
+        ]
+      }
+    },
+    {
+      "name": "dragging empty terrain pans without opening an inspector",
+      "ok": true
+    },
+    {
+      "name": "pinch zoom can finish either pointer order without tapping an object",
+      "ok": true,
+      "detail": {
+        "releaseOrders": [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "after a pinch the remaining finger pans without triggering a tap",
+      "ok": true
+    },
+    {
+      "name": "pointer cancellation during edit dragging restores the committed footprint",
+      "ok": true
+    },
+    {
+      "name": "pointer cancellation during pinch releases the remaining gesture cleanly",
+      "ok": true
+    },
+    {
+      "name": "blur clears a pending hold so it cannot later start moving a building",
+      "ok": true
+    },
+    {
+      "name": "zoom preserves the exact world point beneath the cursor",
+      "ok": true
+    },
+    {
+      "name": "actual drag creates a wall preview but never spends until confirmation",
+      "ok": true,
+      "detail": {
+        "line": [
+          [
+            25,
+            26
+          ],
+          [
+            26,
+            26
+          ],
+          [
+            27,
+            26
+          ]
+        ]
+      }
+    },
+    {
+      "name": "selected expansion price badge keeps its hit area at mobile overview scale",
+      "ok": true,
+      "detail": {
+        "scale": 0.12,
+        "viewport": [
+          390,
+          844
+        ],
+        "edgeOffset": 60,
+        "regions": [
+          "3,2",
+          "4,2",
+          "2,3",
+          "5,3",
+          "2,4",
+          "5,4",
+          "3,5",
+          "4,5"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "frontier-islands",
+  "version": "0.11.0",
+  "private": true,
+  "description": "Self-contained isometric village builder with original vector UI, layout editing and paid forest expansion",
+  "scripts": {
+    "build": "node scripts/python.cjs build.py",
+    "test": "node tests/logic_regressions.cjs && node tests/pointer_regressions.cjs && node tests/ui_regressions.cjs && node scripts/python.cjs tests/package_validation.py"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

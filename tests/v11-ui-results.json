@@ -1,0 +1,108 @@
+{
+  "file": "dist/frontier-gameplay-v11.html",
+  "sourceSha256": "b719f492affdcd85a75b19a81389766a44de6023b91e33e1d99c2717ae677afb",
+  "kind": "Packaged actual game/UI with native Canvas and DOM-lite; actual DOM/CSS exports, no browser layout/device compatibility claim",
+  "passed": 15,
+  "failed": 0,
+  "snapshotDirectory": "tests/ui-snapshots",
+  "results": [
+    {
+      "name": "packaged desktop HTML warms and binds every HUD control to actual SVG icons",
+      "ok": true,
+      "detail": {
+        "frames": 150,
+        "wallMs": 7646.438698999999
+      }
+    },
+    {
+      "name": "catalogue tabs and search show real models, costs and locked buildings",
+      "ok": true,
+      "detail": {
+        "models": 23,
+        "categories": 5
+      }
+    },
+    {
+      "name": "catalogue choice opens placement with working validation and free cancellation",
+      "ok": true
+    },
+    {
+      "name": "Enter on focused Cancel keeps native button behavior and cannot confirm spending",
+      "ok": true
+    },
+    {
+      "name": "building inspector upgrade controls produce a detailed confirmation and real job",
+      "ok": true
+    },
+    {
+      "name": "live job Finish now button opens crystal confirmation and frees the builder",
+      "ok": true
+    },
+    {
+      "name": "stored tray restores the actual levelled building and Save commits its new position",
+      "ok": true
+    },
+    {
+      "name": "objective claim button grants its actual reward exactly once",
+      "ok": true
+    },
+    {
+      "name": "settings buttons persist high/balanced detail and island motion",
+      "ok": true
+    },
+    {
+      "name": "resource card opens actual storage information and collects through its action",
+      "ok": true
+    },
+    {
+      "name": "resource panel production counts refresh without stealing its focused action",
+      "ok": true,
+      "detail": {
+        "before": [
+          30,
+          30,
+          144,
+          36
+        ],
+        "shown": [
+          35,
+          35,
+          168,
+          42
+        ]
+      }
+    },
+    {
+      "name": "open catalogue re-enables construction when its occupied builders finish",
+      "ok": true
+    },
+    {
+      "name": "modal focus enters, wraps, restores and Escape does not trigger another game action",
+      "ok": true
+    },
+    {
+      "name": "all live SVG IDs are unique and every paint reference resolves",
+      "ok": true,
+      "detail": {
+        "svgs": 133,
+        "uniqueIDs": 931,
+        "paintReferences": 174
+      }
+    },
+    {
+      "name": "phone viewport runs the packaged HUD, inspector and searchable catalogue",
+      "ok": true,
+      "detail": {
+        "viewport": [
+          390,
+          844
+        ],
+        "models": 23,
+        "warm": {
+          "frames": 120,
+          "wallMs": 5828.808700000001
+        }
+      }
+    }
+  ]
+}

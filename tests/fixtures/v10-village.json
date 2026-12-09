@@ -1,0 +1,97 @@
+{
+  "res": {
+    "gold": 360,
+    "wood": 420,
+    "stone": 300,
+    "gems": 15
+  },
+  "level": 1,
+  "troops": 0,
+  "cleared": [],
+  "buildings": [
+    {
+      "type": "cottage",
+      "x": 7,
+      "y": 12,
+      "l": 1
+    },
+    {
+      "type": "cottage",
+      "x": 11,
+      "y": 6,
+      "l": 1
+    },
+    {
+      "type": "hq",
+      "x": 11,
+      "y": 10,
+      "l": 1
+    },
+    {
+      "type": "mine",
+      "x": 7,
+      "y": 9,
+      "l": 1
+    },
+    {
+      "type": "quarry",
+      "x": 15,
+      "y": 7,
+      "l": 1
+    },
+    {
+      "type": "lumber",
+      "x": 8,
+      "y": 15,
+      "l": 1
+    },
+    {
+      "type": "barracks",
+      "x": 13,
+      "y": 16,
+      "l": 1
+    },
+    {
+      "type": "farm",
+      "x": 17,
+      "y": 13,
+      "l": 1
+    },
+    {
+      "type": "tower",
+      "x": 16,
+      "y": 10,
+      "l": 1
+    },
+    {
+      "type": "cannon",
+      "x": 10,
+      "y": 14,
+      "l": 1
+    },
+    {
+      "type": "mortar",
+      "x": 15,
+      "y": 13,
+      "l": 1
+    },
+    {
+      "type": "windmill",
+      "x": 17,
+      "y": 16,
+      "l": 1
+    },
+    {
+      "type": "forge",
+      "x": 11,
+      "y": 19,
+      "l": 1
+    },
+    {
+      "type": "statue",
+      "x": 13,
+      "y": 13,
+      "l": 1
+    }
+  ]
+}

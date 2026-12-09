@@ -1,0 +1,21 @@
+{
+  "scenarios": 210,
+  "facesChecked": 116508,
+  "preservedExistingModels": 65,
+  "rotorCompatibility": true,
+  "defaultMaskCompatibility": true,
+  "unknownTypeThrows": true,
+  "maxFaceCounts": {
+    "warehouse": 2690,
+    "goldstorage": 2058,
+    "armycamp": 1262,
+    "market": 1917,
+    "fountain": 2085,
+    "flowerbed": 1011,
+    "lantern": 329,
+    "builderhut": 2222,
+    "wall": 654,
+    "stonewall": 378,
+    "gate": 383
+  }
+}
