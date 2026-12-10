@@ -1,29 +1,61 @@
 {
   "file": "dist/frontier-gameplay-v11.html",
-  "sourceSha256": "b719f492affdcd85a75b19a81389766a44de6023b91e33e1d99c2717ae677afb",
+  "sourceSha256": "4917a939fd77aa3462edc553f9b389ce57e0f9e5a53919b3aaf82ab886cdc383",
   "kind": "Packaged actual game/UI with native Canvas and DOM-lite; actual DOM/CSS exports, no browser layout/device compatibility claim",
-  "passed": 15,
+  "passed": 32,
   "failed": 0,
   "snapshotDirectory": "tests/ui-snapshots",
   "results": [
     {
+      "name": "a fresh village opens with its completed starter buildings and no tutorial",
+      "ok": true
+    },
+    {
       "name": "packaged desktop HTML warms and binds every HUD control to actual SVG icons",
       "ok": true,
       "detail": {
-        "frames": 150,
-        "wallMs": 7646.438698999999
+        "frames": 171,
+        "wallMs": 4153.698899999999
       }
     },
     {
-      "name": "catalogue tabs and search show real models, costs and locked buildings",
-      "ok": true,
-      "detail": {
-        "models": 23,
-        "categories": 5
-      }
+      "name": "Support builds the craft and its own panel switches from construction to troop loading",
+      "ok": true
+    },
+    {
+      "name": "the map opens the archipelago and Home restores village controls",
+      "ok": true
+    },
+    {
+      "name": "village badge shows player level and previews the username and crest before saving",
+      "ok": true
+    },
+    {
+      "name": "world selection opens building stats and the upgrade preview from one action",
+      "ok": true
+    },
+    {
+      "name": "Gold Mine Upgrade opens the next-level preview and only the confirmed action spends resources",
+      "ok": true
+    },
+    {
+      "name": "Settings opens a read-only map with each building’s available levels",
+      "ok": true
+    },
+    {
+      "name": "catalogue groups all constructible buildings in four categories and searches across them",
+      "ok": true
     },
     {
       "name": "catalogue choice opens placement with working validation and free cancellation",
+      "ok": true
+    },
+    {
+      "name": "Build opens the layout editor and can return to the same path draft",
+      "ok": true
+    },
+    {
+      "name": "a production tick keeps the open build carousel position and its existing cards",
       "ok": true
     },
     {
@@ -31,7 +63,11 @@
       "ok": true
     },
     {
-      "name": "building inspector upgrade controls produce a detailed confirmation and real job",
+      "name": "confirmed upgrades send the paid resources from the HUD and roll down the counters",
+      "ok": true
+    },
+    {
+      "name": "Watchtower uses Upgrade for its stats and Details at maximum level",
       "ok": true
     },
     {
@@ -43,7 +79,11 @@
       "ok": true
     },
     {
-      "name": "objective claim button grants its actual reward exactly once",
+      "name": "the gem chest beside Build claims gold and gems and displays the next reset",
+      "ok": true
+    },
+    {
+      "name": "the four daily quest cards show the reset time, keep focus, and grant a reward once",
       "ok": true
     },
     {
@@ -51,7 +91,23 @@
       "ok": true
     },
     {
-      "name": "resource card opens actual storage information and collects through its action",
+      "name": "the UI size slider saves and restores its setting without moving the camera",
+      "ok": true
+    },
+    {
+      "name": "music and effects have independent mute controls that survive reload",
+      "ok": true
+    },
+    {
+      "name": "each storage panel shows the correct meter, producers, or unlimited balance",
+      "ok": true
+    },
+    {
+      "name": "resource panel rolls the counter up after the incoming resources reach the HUD",
+      "ok": true
+    },
+    {
+      "name": "spending during a collection rolls both changes and settles at the saved balance",
       "ok": true
     },
     {
@@ -59,18 +115,20 @@
       "ok": true,
       "detail": {
         "before": [
-          30,
-          30,
-          144,
-          36
+          0,
+          0,
+          144
         ],
         "shown": [
-          35,
-          35,
-          168,
-          42
+          1,
+          1,
+          147
         ]
       }
+    },
+    {
+      "name": "Wheat has its own HUD card, producer list and collect action",
+      "ok": true
     },
     {
       "name": "open catalogue re-enables construction when its occupied builders finish",
@@ -81,26 +139,30 @@
       "ok": true
     },
     {
+      "name": "a closing Build menu releases focus and a quick reopen cancels its exit",
+      "ok": true
+    },
+    {
       "name": "all live SVG IDs are unique and every paint reference resolves",
       "ok": true,
       "detail": {
-        "svgs": 133,
-        "uniqueIDs": 931,
-        "paintReferences": 174
+        "svgs": 94,
+        "uniqueIDs": 531,
+        "paintReferences": 81
       }
     },
     {
-      "name": "phone viewport runs the packaged HUD, inspector and searchable catalogue",
+      "name": "phone viewport runs the packaged HUD, building details and searchable catalogue",
       "ok": true,
       "detail": {
         "viewport": [
           390,
           844
         ],
-        "models": 23,
+        "models": 13,
         "warm": {
-          "frames": 120,
-          "wallMs": 5828.808700000001
+          "frames": 156,
+          "wallMs": 4152.4619999999995
         }
       }
     }

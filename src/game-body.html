@@ -1,27 +1,105 @@
 <canvas id="water" aria-hidden="true"></canvas>
 <canvas id="landscape" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Oakhaven village. Drag to explore; select a building to manage it."></canvas>
+<div id="interfaceLayer" class="interface-layer">
 <div class="game-hud" id="hudRoot">
   <header class="hud-top">
-    <button class="village-plaque" id="villageHome" aria-label="Return to the village centre"><span class="village-emblem" data-icon="home" data-icon-size="44"></span><span class="village-copy"><span class="eyebrow light">FRONTIER ISLANDS</span><strong>Oakhaven</strong><span class="village-level" id="level">Town Hall · Level 1</span></span></button>
+    <div class="village-corner">
+      <button class="village-plaque" id="villageHome" aria-label="Customize Oakhaven" aria-haspopup="dialog">
+        <span class="village-emblem" id="villageEmblem" data-crest-color="teal"><span class="crest-face" id="villageCrest"></span><span class="village-rank" id="playerLevel" aria-hidden="true">1</span></span>
+        <span class="village-copy"><strong id="villageName">Oakhaven</strong><span class="village-username" id="playerUsername">Player</span></span>
+      </button>
+      <div class="hud-utilities">
+        <button class="utility-button" id="settingsButton" aria-label="Settings" title="Settings"><span data-icon="settings" data-icon-size="32"></span></button>
+        <button class="utility-button" id="objectivesButton" aria-label="Daily quests" title="Daily quests"><span data-icon="flag" data-icon-size="32"></span><i class="notification-dot" id="goalDot" hidden></i></button>
+        <button class="utility-button" id="friendsButton" aria-label="Friends" aria-haspopup="dialog" title="Friends"><span data-icon="friends" data-icon-size="32"></span></button>
+      </div>
+      <div class="status-row"><span class="mode-pill" id="modePill" hidden>Editing layout</span><span class="mode-pill" id="sandboxPill" hidden>Sandbox</span></div>
+    </div>
     <div class="resource-bar" id="resources" aria-label="Village resources"></div>
-    <div class="hud-utilities"><button class="utility-button" id="objectivesButton" aria-label="Village objectives" title="Village objectives"><span data-icon="flag" data-icon-size="30"></span><i class="notification-dot" id="goalDot" hidden></i></button><button class="utility-button" id="settingsButton" aria-label="Settings" title="Settings"><span data-icon="settings" data-icon-size="30"></span></button></div>
   </header>
-  <div class="status-row"><button class="status-pill" id="buildersButton" aria-label="View your builders"><span data-icon="build" data-icon-size="22"></span><span id="builderLabel">2 builders free</span></button><button class="status-pill subdued" id="territoryPill" aria-label="View expansion areas"><span data-icon="expand" data-icon-size="22"></span><span id="territoryLabel">4 regions claimed</span></button><span class="mode-pill" id="modePill" hidden></span></div>
   <nav class="village-dock" id="mainDock" aria-label="Village actions">
-    <button class="dock-button build-primary" id="buildButton"><span data-icon="build" data-icon-size="38"></span><span><strong>Build</strong><small>Grow your village</small></span></button>
-    <button class="dock-button" id="editButton"><span data-icon="edit" data-icon-size="33"></span><strong>Edit</strong></button>
-    <button class="dock-button" id="expandButton"><span data-icon="expand" data-icon-size="33"></span><strong>Expand</strong></button>
-    <button class="dock-button" id="armyButton"><span data-icon="army" data-icon-size="33"></span><strong>Army</strong></button>
-    <span class="dock-divider" aria-hidden="true"></span>
-    <button class="dock-button collect-button" id="collectAllButton"><span data-icon="collect" data-icon-size="34"></span><strong id="collectLabel">Collect</strong><i class="notification-dot" id="collectDot" hidden></i></button>
+    <button class="dock-button build-primary" id="buildButton"><span data-icon="build" data-icon-size="56"></span><strong>Build</strong></button>
+    <button type="button" class="dock-button daily-chest-button" id="dailyRewardButton" aria-label="Daily reward" aria-haspopup="dialog" title="Daily reward"><span data-icon="dailyChest" data-icon-size="56"></span><i class="notification-dot" id="dailyRewardDot" aria-hidden="true" hidden></i></button>
   </nav>
-  <div class="map-controls" aria-label="Map controls"><button class="map-button" id="overviewButton" title="Whole island" aria-label="Show the whole island"><span data-icon="map" data-icon-size="28"></span></button><button class="map-button" id="centreButton" title="Village centre" aria-label="Centre on your village"><span data-icon="home" data-icon-size="28"></span></button><div class="zoom-pair"><button id="minus" aria-label="Zoom out"><span data-icon="minus" data-icon-size="22"></span></button><button id="plus" aria-label="Zoom in"><span data-icon="plus" data-icon-size="22"></span></button></div></div>
-  <p class="world-hint" id="worldHint">Drag to explore · Scroll or pinch to zoom</p>
+  <nav class="map-controls" aria-label="Island navigation">
+    <button class="map-button map-action" id="overviewButton" aria-label="Map" aria-controls="archipelago" aria-expanded="false"><span data-icon="map" data-icon-size="40"></span><strong>Map</strong></button>
+  </nav>
   <section class="placement-bar" id="placementBar" aria-label="Building placement" hidden></section>
-  <section class="edit-workbench" id="editWorkbench" aria-label="Village layout editor" hidden><div class="stored-tray" id="storedTray" hidden></div><div class="edit-toolbar" id="editToolbar"></div></section>
+  <div id="spotSelection" hidden>
+    <div class="spot-label" id="spotLabel" aria-live="polite"></div>
+    <div class="spot-actions" id="spotActions" role="group" aria-label="Selected object actions"></div>
+  </div>
+  <section class="edit-workbench" id="editWorkbench" aria-label="Village layout editor" hidden>
+    <div class="stored-tray" id="storedTray" hidden></div>
+    <div class="edit-panel">
+      <div class="layout-tools" id="layoutTools" role="group" aria-label="Layout tools">
+        <button type="button" class="ui-button edit-build" id="editBuild" aria-haspopup="dialog"><span data-icon="build" data-icon-size="38"></span><span>Build</span></button>
+        <button type="button" class="ui-button primary" data-ui-action="editPaths" data-ui-arg="" aria-pressed="true"><span data-icon="move" data-icon-size="38"></span><span>Buildings</span></button>
+        <button type="button" class="ui-button" data-ui-action="editPaths" data-ui-arg="draw" aria-pressed="false"><span data-icon="drawPath" data-icon-size="38"></span><span>Draw path</span></button>
+        <button type="button" class="ui-button" data-ui-action="editPaths" data-ui-arg="erase" aria-pressed="false"><span data-icon="erasePath" data-icon-size="38"></span><span>Erase path</span></button>
+      </div>
+      <div class="edit-toolbar" id="editToolbar">
+        <div class="edit-title"><strong>Village layout</strong><small id="editHelp">Drag buildings to rearrange</small></div>
+        <div class="edit-actions" role="group" aria-label="Layout changes">
+          <button type="button" class="ui-button edit-icon-only" id="editUndo" data-ui-action="undo" aria-label="Undo last layout change" title="Undo" disabled><span data-icon="undo" data-icon-size="33"></span></button>
+          <button type="button" class="ui-button edit-icon-only" id="editRedo" data-ui-action="redo" aria-label="Redo layout change" title="Redo" disabled><span data-icon="redo" data-icon-size="33"></span></button>
+          <button type="button" class="ui-button" data-ui-action="stashAll" aria-label="Store all buildings except the Headquarters"><span data-icon="stash" data-icon-size="36"></span><span>Store all</span></button>
+          <button type="button" class="ui-button" data-ui-action="cancelEdit" aria-label="Cancel layout editing"><span data-icon="close" data-icon-size="33"></span><span>Cancel</span></button>
+          <button type="button" class="ui-button primary" id="editSave" data-ui-action="applyEdit" aria-label="Save village layout"><span data-icon="check" data-icon-size="36"></span><span>Save</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="visually-hidden" id="pathKeyboardHelp">Use the arrow keys to move the path cursor and Enter to apply the selected tool.</p>
+  </section>
 </div>
-<aside class="inspector" id="inspector" aria-labelledby="inspectorTitle" hidden><div class="sheet-grip" aria-hidden="true"></div><header class="inspector-header"><div><span class="eyebrow" id="inspectorKicker">YOUR VILLAGE</span><h2 id="inspectorTitle"></h2></div><button class="close-button" id="closeInspector" aria-label="Close building details"><span data-icon="close" data-icon-size="24"></span></button></header><div class="inspector-body" id="inspectorBody"></div></aside>
-<div class="overlay" id="overlay" hidden><section class="dialog-panel" id="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="paneltitle" tabindex="-1"><header class="dialog-header"><div><span class="eyebrow" id="panelKicker">OAKHAVEN</span><h2 id="paneltitle"></h2></div><button class="close-button" id="close" aria-label="Close dialog"><span data-icon="close" data-icon-size="24"></span></button></header><div class="panelbody" id="panelbody"></div><footer class="dialog-footer" id="dialogFooter" hidden></footer></section></div>
+<section class="archipelago" id="archipelago" aria-labelledby="chartTitle" hidden>
+  <canvas id="chartCanvas" tabindex="0" aria-label="Archipelago chart. Arrow keys pan and plus or minus zoom. Tab moves to islands and regions."></canvas>
+  <div class="chart-pins" id="chartPins"></div>
+  <header class="chart-head">
+    <div class="chart-heading">
+      <h1 id="chartTitle">Archipelago</h1>
+      <p id="chartRadar"></p>
+    </div>
+    <div class="chart-balance" aria-label="Gold balance"><span data-icon="gold" data-icon-size="30"></span><strong id="chartGold"></strong></div>
+  </header>
+  <aside class="chart-details" id="chartDetails" aria-label="Chart selection" hidden></aside>
+  <p class="visually-hidden" id="chartStatus" role="status"></p>
+  <nav class="chart-controls" id="cameraControls" aria-label="Archipelago navigation">
+    <div class="chart-zoom" id="chartZoom">
+      <button id="harbourButton" aria-label="Visit the landing craft harbour" title="Landing craft harbour"><span data-icon="harbour" data-icon-size="24"></span></button>
+      <button id="chartCenter" aria-label="Centre chart on home island" title="Centre chart"><span data-icon="map" data-icon-size="23"></span></button>
+      <button id="minus" aria-label="Zoom out"><span data-icon="minus" data-icon-size="24"></span></button>
+      <button id="plus" aria-label="Zoom in"><span data-icon="plus" data-icon-size="24"></span></button>
+    </div>
+    <button class="map-button map-action" id="chartBack" hidden><span data-icon="map" data-icon-size="28"></span><strong>Chart</strong></button>
+    <button class="map-button map-action" id="centreButton" aria-label="Return home"><span data-icon="home" data-icon-size="34"></span><strong>Home</strong></button>
+  </nav>
+</section>
+<div class="overlay" id="overlay" hidden>
+  <section class="dialog-panel" id="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="paneltitle" tabindex="-1">
+    <header class="dialog-header">
+      <div class="dialog-heading">
+        <div class="dialog-title"><span class="dialog-title-icon" id="dialogIcon" aria-hidden="true" hidden></span><h2 id="paneltitle"></h2></div>
+        <div class="catalog-modes" id="catalogModes" role="group" aria-label="Construction modes" hidden>
+          <button type="button" class="ui-button primary catalog-mode" id="catalogBuild" aria-pressed="true"><span data-icon="build" data-icon-size="52"></span><strong>Build</strong></button>
+          <button type="button" class="ui-button catalog-mode" id="catalogEditLayout" aria-pressed="false"><span data-icon="edit" data-icon-size="52"></span><strong>Edit layout</strong></button>
+        </div>
+      </div>
+      <div class="catalog-tools" id="dialogTools" hidden></div>
+      <button class="close-button" id="close" aria-label="Close dialog"><span data-icon="close" data-icon-size="29"></span></button>
+    </header>
+    <div class="panelbody" id="panelbody"></div>
+    <footer class="dialog-footer" id="dialogFooter" hidden></footer>
+  </section>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div id="loading" role="status" aria-live="polite"><div class="loading-card"><div class="loading-crest" data-icon="home" data-icon-size="76"></div><span class="loading-kicker">FRONTIER ISLANDS</span><h1>Your island awaits</h1><p>Preparing Oakhaven and the wilds beyond.</p><div class="load-track"><i id="loadProgress"></i></div><small>Build a home. Make room to grow.</small></div></div>
+<aside class="quest-notice" id="questNotice" aria-hidden="true" hidden>
+  <span class="quest-notice-art"><span data-icon="flag" data-icon-size="30"></span><span data-icon="check" data-icon-size="17"></span></span>
+  <div class="quest-notice-copy"><strong id="questNoticeTitle"></strong><span id="questNoticeDetail"></span></div>
+</aside>
+</div>
+<canvas id="rewardEffects" aria-hidden="true" width="1" height="1" hidden></canvas>
+<span class="visually-hidden" id="resourceStatus" role="status"></span>
+<span class="visually-hidden" id="questNoticeStatus" role="status"></span>
+<div id="loading" role="status" aria-live="polite"><div class="loading-card"><div class="loading-crest" data-icon="home" data-icon-size="76"></div><h1 id="loadingTitle">Loading Oakhaven</h1><div class="load-track"><i id="loadProgress"></i></div></div></div>

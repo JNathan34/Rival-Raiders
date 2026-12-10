@@ -1,5 +1,14 @@
 # Changelog
 
+## Development update · 2026-12-10
+
+- Added online villages with cross-device saves, friend codes, base scouting and server-resolved friend raids.
+- Opened the Archipelago chart with Radar-gated discoveries, AI scouting and resource outposts.
+- Added the landing craft harbour, squads, elemental statues, daily quest rewards and a daily chest.
+- Rebuilt the coastal starting village and updated building progression, production, storage and vault protection.
+- Added working villagers, staged construction, island audio and smoother opening, closing and reward animations.
+- Refreshed the GitHub showcase with screenshots from the live game.
+
 ## 0.11 — 2026-12-09
 
 ### Added

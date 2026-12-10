@@ -1,0 +1,228 @@
+{
+  "schema": 11,
+  "productionRevision": 3,
+  "coastalStart": true,
+  "profile": {
+    "name": "Oakhaven",
+    "username": "Player",
+    "crest": "oak",
+    "color": "teal"
+  },
+  "playerXp": 0,
+  "res": {
+    "gold": 6500,
+    "wood": 1500,
+    "stone": 1200,
+    "wheat": 0,
+    "iron": 0,
+    "gems": 25
+  },
+  "level": 1,
+  "troops": 0,
+  "cleared": [],
+  "buildings": [
+    {
+      "id": "b1",
+      "type": "cottage",
+      "x": 18,
+      "y": 46,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b2",
+      "type": "cottage",
+      "x": 22,
+      "y": 40,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b3",
+      "type": "hq",
+      "x": 22,
+      "y": 44,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b4",
+      "type": "mine",
+      "x": 18,
+      "y": 43,
+      "l": 1,
+      "r": 0,
+      "storedYield": 144,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b5",
+      "type": "quarry",
+      "x": 26,
+      "y": 41,
+      "l": 1,
+      "r": 0,
+      "storedYield": 84,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b6",
+      "type": "lumber",
+      "x": 19,
+      "y": 49,
+      "l": 1,
+      "r": 0,
+      "storedYield": 108,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b7",
+      "type": "barracks",
+      "x": 24,
+      "y": 50,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b8",
+      "type": "farm",
+      "x": 28,
+      "y": 47,
+      "l": 1,
+      "r": 0,
+      "storedYield": 108,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b9",
+      "type": "tower",
+      "x": 27,
+      "y": 44,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b10",
+      "type": "cannon",
+      "x": 21,
+      "y": 48,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b11",
+      "type": "mortar",
+      "x": 26,
+      "y": 47,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0,
+      "lastProducedAt": 1800000000000
+    },
+    {
+      "id": "b15",
+      "type": "wall",
+      "x": 17,
+      "y": 46,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b16",
+      "type": "wall",
+      "x": 17,
+      "y": 47,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b17",
+      "type": "wall",
+      "x": 17,
+      "y": 48,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b18",
+      "type": "wall",
+      "x": 17,
+      "y": 49,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b19",
+      "type": "wall",
+      "x": 17,
+      "y": 50,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b20",
+      "type": "wall",
+      "x": 17,
+      "y": 51,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b21",
+      "type": "wall",
+      "x": 18,
+      "y": 51,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b22",
+      "type": "wall",
+      "x": 19,
+      "y": 51,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    },
+    {
+      "id": "b23",
+      "type": "wall",
+      "x": 20,
+      "y": 51,
+      "l": 1,
+      "r": 0,
+      "storedYield": 0
+    }
+  ],
+  "landingCraft": [],
+  "landmarkSite": 0,
+  "nextId": 24,
+  "lastTick": 1800000000000,
+  "dailyQuests": null,
+  "claimedGoals": [],
+  "pendingMilestones": [],
+  "stats": {
+    "treesCleared": 0,
+    "outskirtsCleared": 0,
+    "wallsBuilt": 0
+  }
+}

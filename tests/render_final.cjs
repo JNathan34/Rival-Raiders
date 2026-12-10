@@ -19,10 +19,9 @@ for(const [width,height,name] of [[1440,900,'desktop'],[390,844,'phone'],[844,39
   console.log(JSON.stringify(report.views.at(-1)));
 }
 const overview=game.ids.get('world');overview.clientWidth=1440;overview.clientHeight=900;
-game.run('width=0;size();expansionMode=true;overviewCamera()');game.frame(time+=50);
+game.run('width=0;size();overviewCamera()');game.frame(time+=50);
 const overviewImage=path.join(out,'v11-overview-canvas.png');fs.writeFileSync(overviewImage,game.composite().toBuffer('image/png'));
-report.overview={image:reportPath(overviewImage),regions:game.run('allRegions().length'),obstacles:game.run('nodes.length'),tiles:game.run('sceneryTiles.size'),sceneryMiB:game.run('sceneryTileBytes/1024/1024')};
-game.run('expansionMode=false');
+report.overview={image:reportPath(overviewImage),obstacles:game.run('nodes.length'),tiles:game.run('sceneryTiles.size'),sceneryMiB:game.run('sceneryTileBytes/1024/1024')};
 // One inspection view verifies that the 8x model bucket is used when zoomed in.
 const main=game.ids.get('world');main.clientWidth=1440;main.clientHeight=900;
 game.run("width=0;size();scale=3;const hq=state.buildings.find(b=>b.type==='hq'),p=iso(hq.x+1.5,hq.y+1.5);camera.x=-p[0];camera.y=-p[1]+45");

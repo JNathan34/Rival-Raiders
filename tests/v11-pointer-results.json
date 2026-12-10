@@ -3,50 +3,102 @@
   "sources": [
     {
       "file": "game-core.js",
-      "sha256": "f29b914ec5470f318de0230e7d2c62adcace7d395df3d802a4d58c498e136d28"
+      "sha256": "c7ce4fdf4734d20c10130d15743183fba6d53dd2194a3dcb2f1c2d119fe7f752"
     },
     {
       "file": "building-models.js",
-      "sha256": "935ae399905623708354b4c85c872bd8114e530d4e9943c0f09c78ca9a6584dd"
+      "sha256": "61aceade24c450e6bf3a0c1031f8d3ae328c6bf50d0e4acc60f08335d299425a"
     },
     {
       "file": "nature-models.js",
       "sha256": "b55c8b3db70d12c0251cd3d96bf86173045a475cc98d5340628271b237ddb62e"
     },
     {
+      "file": "coastal-models.js",
+      "sha256": "6eda48377b175448c21d64189963e1248b73c8e9515cf12a3f3f3ce0b55a8a5e"
+    },
+    {
+      "file": "wildlife-models.js",
+      "sha256": "ab04b6b408b71a7cbd5a4a64285494ffe57893f40ce8818726f313c55d4aab52"
+    },
+    {
+      "file": "harbour-models.js",
+      "sha256": "2d6ebe86874d66ab872520a888595144af52cb965a06977d2ef17a1fad944756"
+    },
+    {
+      "file": "tank-model.js",
+      "sha256": "4dbc5809b4adeaf03b1df4c1283dc473103c1f5f375f1ab986f613657ca35660"
+    },
+    {
+      "file": "construction-models.js",
+      "sha256": "ef50aa6f191423a9d88bd82cbd3f7bbb957ee0766a041fa2d5da4cf6af44b933"
+    },
+    {
       "file": "model-renderer.js",
-      "sha256": "0f1a491cdfb02281e4c5f9136efedf473d1ff0934a5bf7ea3d8b71c9c3640b06"
+      "sha256": "780ba800962cf29b223b8c6029209d8de221f8b6030abecc70b78e9986db0f4e"
     },
     {
       "file": "environment.js",
-      "sha256": "e3467a983a8d39c30cd97dc477d8ee6459f87780aa3fb6bf5c6eca53c6aabe6f"
+      "sha256": "c234c9910e2e0a4d9abcda98b7b7037459b710a500c16f0e8688bc949295f76e"
     },
     {
       "file": "water-details.js",
-      "sha256": "715d8678570754f96b18d1cddb378112ed687814e96f50e4d71f5688296adbe0"
+      "sha256": "c1a2395d087977e3ad2da25df424c9a0a6a0431cfb20ebe7ad9876eb36f1a80d"
+    },
+    {
+      "file": "wildlife.js",
+      "sha256": "8b8a51f87f87bc101445f37aeeb6aaa5b390166b282445d5a548b9668e2065a5"
+    },
+    {
+      "file": "construction.js",
+      "sha256": "e64dd13c4e673cdf180c4be166aa06f653383c1ee102cf3c3b21926d8dfd8ee0"
+    },
+    {
+      "file": "harbour.js",
+      "sha256": "c8969371b2a57dfe32539152a247919f441054b70e47d422117f824cad311224"
+    },
+    {
+      "file": "villager-models.js",
+      "sha256": "cbd0d356fe0aff89cb27d194e92fe65e143730328a6e674423b2f9991a436bc3"
+    },
+    {
+      "file": "villagers.js",
+      "sha256": "c80558a5f6f9697e0722dd30068f24d86f61e912acdd7a680c2c75f023d016db"
     },
     {
       "file": "render-loop.js",
-      "sha256": "6f230a859470e9a221e8d5f64c413d406d2ce23c37a2d3f67b2907ee52f4e670"
+      "sha256": "99f01530fb9a6edbda2cd8bcfbafb64599620a75da3561bd23847b763bbe3f94"
     },
     {
       "file": "ui-icons.js",
-      "sha256": "5ad23e30a28b13fd49be3c86563e4d6185dc1621c148e6ff16ba2d3e761dbb9e"
+      "sha256": "5b794def14076cc859eb1c826866baeb4e4b9ead67fd8aa75921f0cd9c303906"
     },
     {
       "file": "game-actions.js",
-      "sha256": "7ecc946a36300191b760e0380fa4da14d8827b2c49abda5ebe12fd8a24907d45"
+      "sha256": "57c70c6ac13afeaeedcd676a65222a256b9955e29accf4ec9bb7efdee0e10d33"
+    },
+    {
+      "file": "daily-quests.js",
+      "sha256": "506c516bdc9986f3b402e9200f001d4057fd01a61ed1a955f1a6a0663e64136b"
+    },
+    {
+      "file": "game-audio.js",
+      "sha256": "92d884ed4e0d4b90e4b865089f63e0b9263d030ab0ddab00d8dc719bd4f2cb2f"
+    },
+    {
+      "file": "archipelago.js",
+      "sha256": "4128870c6e3046247712c81ce2008d2391d8d94972ee9bdfc2a299add11294e0"
     }
   ],
-  "passed": 15,
+  "passed": 50,
   "failed": 0,
   "results": [
     {
       "name": "actual visual engine warms at full island size",
       "ok": true,
       "detail": {
-        "frames": 150,
-        "wallMs": 9707.237215
+        "frames": 171,
+        "wallMs": 4285.2507000000005
       }
     },
     {
@@ -55,21 +107,33 @@
       "detail": {
         "building": "b9",
         "screen": [
-          816.8421052631579,
-          432.93684210526317
+          962.2231578947369,
+          328.80227368421055
         ]
       }
+    },
+    {
+      "name": "tapping a producer collects its resource and a second tap selects even after production refills",
+      "ok": true
+    },
+    {
+      "name": "every producer draws its resource bubble at ten percent of its current capacity",
+      "ok": true
+    },
+    {
+      "name": "hidden bubbles do not collect and full storage opens the producer menu immediately",
+      "ok": true
     },
     {
       "name": "holding a roof selects Move but releasing keeps the original footprint",
       "ok": true
     },
     {
-      "name": "Move action followed by a tap chooses the tapped destination",
+      "name": "Move action followed by a tap places the building immediately",
       "ok": true
     },
     {
-      "name": "dragging a selected building previews its tile delta and cancelling restores it",
+      "name": "a selected building previews during drag and commits on release",
       "ok": true
     },
     {
@@ -83,7 +147,63 @@
       }
     },
     {
+      "name": "a fast path drag previews and fills a continuous run of grid tiles",
+      "ok": true
+    },
+    {
+      "name": "soft path outlines keep joins continuous, round corners and preserve gaps",
+      "ok": true
+    },
+    {
       "name": "dragging empty terrain pans without opening an inspector",
+      "ok": true
+    },
+    {
+      "name": "holding and panning keeps detailed scenery and animated wheat",
+      "ok": true
+    },
+    {
+      "name": "the wheat layer is separate in cached farms and moving previews",
+      "ok": true
+    },
+    {
+      "name": "holding a farm to move it keeps its detail and paints placement guides below scenery",
+      "ok": true
+    },
+    {
+      "name": "all Headquarters levels fit the three-tile footprint and the compact Sawmill blade spins above the bench",
+      "ok": true
+    },
+    {
+      "name": "building footprints sit at grade, with thin plates under industrial models and earth under the quarry",
+      "ok": true
+    },
+    {
+      "name": "a real building job shows four stages and crew in both scenery modes",
+      "ok": true
+    },
+    {
+      "name": "idle defense heads turn independently while their mounts stay fixed",
+      "ok": true
+    },
+    {
+      "name": "the Radar dish sweeps while its control room stays fixed",
+      "ok": true
+    },
+    {
+      "name": "Rocket and EMP Launcher upgrades change both geometry and rendered artwork",
+      "ok": true
+    },
+    {
+      "name": "every Headquarters upgrade changes its silhouette, including the first six upgrades",
+      "ok": true
+    },
+    {
+      "name": "starter farms have open edges and gain their first fence at level three",
+      "ok": true
+    },
+    {
+      "name": "wheat fills both ends of the planted rows at every farm level",
       "ok": true
     },
     {
@@ -128,41 +248,99 @@
       "detail": {
         "line": [
           [
-            25,
-            26
+            31,
+            25
           ],
           [
-            26,
-            26
+            32,
+            25
           ],
           [
-            27,
-            26
+            33,
+            25
           ]
         ]
       }
     },
     {
-      "name": "selected expansion price badge keeps its hit area at mobile overview scale",
+      "name": "fractional camera positions align neighbouring tiles to shared physical pixels",
+      "ok": true
+    },
+    {
+      "name": "high-detail panning across the coast skips empty water tiles",
       "ok": true,
       "detail": {
-        "scale": 0.12,
-        "viewport": [
-          390,
-          844
-        ],
-        "edgeOffset": 60,
-        "regions": [
-          "3,2",
-          "4,2",
-          "2,3",
-          "5,3",
-          "2,4",
-          "5,4",
-          "3,5",
-          "4,5"
-        ]
+        "land": 10,
+        "water": 6
       }
+    },
+    {
+      "name": "coastal panning draws water effects beneath the island",
+      "ok": true
+    },
+    {
+      "name": "the western beach has palms and rocks while the lower approach stays open",
+      "ok": true
+    },
+    {
+      "name": "coastal wildlife stays in its habitat and swimmers draw on the water canvas",
+      "ok": true
+    },
+    {
+      "name": "a paid lumberjack is drawn behind foreground trees in both scenery modes",
+      "ok": true
+    },
+    {
+      "name": "tree, bush and rock clearance use animated villagers with distinct tools",
+      "ok": true
+    },
+    {
+      "name": "distant trees are selectable and their markers are drawn beneath the cached scenery",
+      "ok": true
+    },
+    {
+      "name": "watchtower guard waits at lookout posts and walks between them",
+      "ok": true
+    },
+    {
+      "name": "the watchtower guard stands at the modelled deck height behind foreground parts",
+      "ok": true
+    },
+    {
+      "name": "residents visit cottages and workers reach their own jobs along clear routes",
+      "ok": true
+    },
+    {
+      "name": "villagers stroll at a slower pace, vary their outings and deliver what they produce",
+      "ok": true
+    },
+    {
+      "name": "working villagers use their mill, crop row and mine to produce visible effects",
+      "ok": true
+    },
+    {
+      "name": "resident routes follow a moved sawmill and pause with island animation",
+      "ok": true
+    },
+    {
+      "name": "villagers keep animating during a move and reroute around draft layouts",
+      "ok": true
+    },
+    {
+      "name": "each retained Headquarters, Residence and production model renders distinct artwork",
+      "ok": true
+    },
+    {
+      "name": "offshore islets and the stone ruin are scenery and foliage wind is gentle",
+      "ok": true
+    },
+    {
+      "name": "tapping an acquired craft opens its squad picker and the pier stays clear",
+      "ok": true
+    },
+    {
+      "name": "landing craft and buoys render through the harbour scene with gentle motion",
+      "ok": true
     }
   ]
 }

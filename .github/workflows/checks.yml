@@ -35,8 +35,8 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install the pinned native Canvas test dependency
-        run: npm install --ignore-scripts --no-audit --no-fund --no-package-lock
+      - name: Install test and build dependencies
+        run: npm ci --no-audit --no-fund
 
       - name: Build both standalone games
         run: npm run build
@@ -49,3 +49,18 @@ jobs:
 
       - name: Run game, pointer, UI and package checks
         run: npm test
+
+      - name: Check multiplayer with a local Worker and D1
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          state="$RUNNER_TEMP/frontier-multiplayer"
+          npx wrangler d1 migrations apply frontier-islands-player-data --local --persist-to "$state"
+          npx wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to "$state" > "$RUNNER_TEMP/frontier-worker.log" 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry-connrefused --retry 20 --retry-delay 1 http://127.0.0.1:8787/api/health; then
+            cat "$RUNNER_TEMP/frontier-worker.log"
+            exit 1
+          fi
+          npm run test:multiplayer

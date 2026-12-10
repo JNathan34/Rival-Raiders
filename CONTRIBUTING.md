@@ -6,7 +6,7 @@ For a larger feature, open a [feature request](https://github.com/JNathan34/Fron
 
 ## Set up locally
 
-Python 3 builds the game. Node.js and npm are needed only for the optional automated checks.
+Python 3 builds the standalone game. Node.js 24 and npm run the regression suites and the local multiplayer server.
 
 ```sh
 git clone https://github.com/JNathan34/Frontier-Islands.git
@@ -25,12 +25,13 @@ Edit `src/`, then rebuild. The files in `dist/` are generated and should be comm
 
 | Area | Start here |
 | --- | --- |
-| Resources, saves, costs and regions | `src/game-core.js` |
+| Resources, saves and costs | `src/game-core.js` |
 | Construction, layout editing and input | `src/game-actions.js` |
 | Panels, catalogue and interface actions | `src/game-ui.js` |
 | Interface styling and structure | `src/game-ui.css`, `src/game-body.html` |
 | Original SVG illustrations | `src/ui-icons.js` |
 | Buildings, vegetation and world rendering | The model, environment and renderer files in `src/` |
+| Friend requests, cloud saves and raids | `src/cloud-village.js`, `multiplayer/` |
 
 Keep the playable HTML self-contained. Building previews and the world should use the same authored geometry. Preserve unique SVG paint IDs when adding icons, and keep interface actions routed through the game’s action API rather than changing resource state in a panel.
 
@@ -41,10 +42,12 @@ Changes to saves, costs or editing should preserve existing villages and keep tr
 From the repository root:
 
 ```sh
-npm install
+npm ci
 npm run build
 npm test
 ```
+
+For the multiplayer checks, start the [local Worker and D1 database](docs/MULTIPLAYER.md) and run `npm run test:multiplayer`.
 
 The npm commands locate Python 3 on Windows, macOS and Linux. Install Python 3 and make sure it is available through `python3`, `python`, or the Windows `py` launcher before running them.
 

@@ -3,32 +3,47 @@
   "sources": [
     {
       "file": "src/game-core.js",
-      "sha256": "f29b914ec5470f318de0230e7d2c62adcace7d395df3d802a4d58c498e136d28"
+      "sha256": "c7ce4fdf4734d20c10130d15743183fba6d53dd2194a3dcb2f1c2d119fe7f752"
+    },
+    {
+      "file": "src/daily-quests.js",
+      "sha256": "506c516bdc9986f3b402e9200f001d4057fd01a61ed1a955f1a6a0663e64136b"
     },
     {
       "file": "src/game-actions.js",
-      "sha256": "7ecc946a36300191b760e0380fa4da14d8827b2c49abda5ebe12fd8a24907d45"
+      "sha256": "57c70c6ac13afeaeedcd676a65222a256b9955e29accf4ec9bb7efdee0e10d33"
     }
   ],
-  "passed": 28,
+  "passed": 84,
   "failed": 0,
   "results": [
     {
-      "name": "64-tile island has paid forest outside a 16-tile starter square",
-      "ok": true,
-      "detail": {
-        "treesAndBoulders": 1517,
-        "regions": 37,
-        "startingBuildings": 23
-      }
+      "name": "the forest island is buildable without region purchases",
+      "ok": true
     },
     {
-      "name": "v10 migration shifts every building and clearing by 19 and retains resources/levels",
-      "ok": true,
-      "detail": {
-        "buildingsPreserved": 14,
-        "legacySaveUntouched": true
-      }
+      "name": "a new village has a clear grass approach above a wide southwest beach",
+      "ok": true
+    },
+    {
+      "name": "the new coastal Headquarters site only applies to fresh villages",
+      "ok": true
+    },
+    {
+      "name": "an older inland village retains its layout, shoreline outpost and clearing prices",
+      "ok": true
+    },
+    {
+      "name": "the former inland clearing regrows around saved buildings, paths and cleared tiles",
+      "ok": true
+    },
+    {
+      "name": "the decorative ruin stays clear and can move aside for an older saved building",
+      "ok": true
+    },
+    {
+      "name": "v10 migration shifts buildings and clearings by 19 and preserves active levels",
+      "ok": true
     },
     {
       "name": "migrated custom foundations stay cleared after their building moves",
@@ -49,6 +64,18 @@
       "ok": true
     },
     {
+      "name": "village customization preserves level 25, resources and layout across save and reload",
+      "ok": true
+    },
+    {
+      "name": "completed building work advances player level independently and awards XP once",
+      "ok": true
+    },
+    {
+      "name": "Sawmill and quarry rates apply while old stored output keeps its resource type",
+      "ok": true
+    },
+    {
       "name": "corrupt saves are rejected, recovered and replaced with a valid fresh village",
       "ok": true,
       "detail": {
@@ -60,89 +87,120 @@
       "name": "tree clearing charges only when affordable and cannot be charged twice",
       "ok": true,
       "detail": {
-        "cost": 200,
+        "cost": 2300,
         "reward": {
-          "wood": 20
+          "wood": 45
         }
       }
     },
     {
-      "name": "locked region trees remain uncleared even with enough gold",
+      "name": "bush clearing costs gold, credits planks and stays cleared after reload",
       "ok": true
     },
     {
-      "name": "region purchase is adjacent, expensive, confirmed and atomic",
-      "ok": true,
-      "detail": {
-        "region": "3,2",
-        "cost": 4500,
-        "treesRemain": 51
-      }
-    },
-    {
-      "name": "region confirmation rechecks funds after another transaction",
+      "name": "distant trees charge more and clearing one opens its square to construction",
       "ok": true
     },
     {
-      "name": "whole-region clearing is a single affordable transaction",
-      "ok": true,
-      "detail": {
-        "obstacles": 9,
-        "cost": 3550
-      }
+      "name": "former region purchases no longer gate saved outposts or erase pending rewards",
+      "ok": true
+    },
+    {
+      "name": "removal price follows the fixed village centre at all Headquarters positions",
+      "ok": true
+    },
+    {
+      "name": "young and ancient trees charge individually at their own prices",
+      "ok": true
     },
     {
       "name": "single construction commits exact cost and cancels without changes",
       "ok": true,
       "detail": {
         "tile": [
-          25,
+          26,
           24
         ],
         "cost": {
-          "gold": 140,
-          "wood": 80,
-          "stone": 110
+          "wood": 100
         }
       }
     },
     {
-      "name": "occupied, uncleared, locked and water footprints cannot charge construction",
+      "name": "occupied, uncleared and water footprints cannot charge construction",
       "ok": true,
       "detail": {
-        "cases": 4
+        "cases": 3
       }
     },
     {
       "name": "builder limits reject new jobs and timed jobs release builders",
       "ok": true,
       "detail": {
-        "builders": 2,
+        "builders": 1,
         "constructionSeconds": 12
       }
     },
     {
-      "name": "a stale upgrade dialog cannot consume a third builder or charge resources",
+      "name": "a stale upgrade action cannot consume a third builder or charge resources",
       "ok": true
     },
     {
-      "name": "upgrade confirmation spends once and level increases only when the timer ends",
+      "name": "a finished farm feeds the spare housing in the starter Residence",
+      "ok": true
+    },
+    {
+      "name": "Headquarters gates new slots and keeps earlier villages with extra buildings playable",
+      "ok": true
+    },
+    {
+      "name": "completed Headquarters levels 6 and 11 unlock permanent builder slots",
+      "ok": true
+    },
+    {
+      "name": "published construction timers and gates apply to normal builds and upgrades",
+      "ok": true
+    },
+    {
+      "name": "a multi-day upgrade survives a reload and completes once while offline",
+      "ok": true
+    },
+    {
+      "name": "sandbox opens all build tiers, upgrade gates and berths without raising headquarters",
+      "ok": true
+    },
+    {
+      "name": "shorter building progressions preserve maximum benefits and carry legacy jobs through reload",
+      "ok": true
+    },
+    {
+      "name": "retained model numbers define every regular cap and keep the requested sawmills and quarries",
+      "ok": true
+    },
+    {
+      "name": "revision 1 upgrades keep their timer and effective stats when an old tier is removed",
+      "ok": true
+    },
+    {
+      "name": "an upgrade charges once and its stale action cannot buy a later level",
       "ok": true,
       "detail": {
-        "seconds": 24,
+        "seconds": 3,
         "cost": {
-          "gold": 2040,
-          "wood": 850,
-          "stone": 680
+          "wood": 600
         }
       }
+    },
+    {
+      "name": "upgrade sign availability follows Headquarters milestones, costs and current jobs",
+      "ok": true
     },
     {
       "name": "confirmed crystal speedup completes the job, releases its builder and cannot double-charge",
       "ok": true,
       "detail": {
         "cost": {
-          "gems": 2
+          "gems": 1
         },
         "freedBuilders": 1
       }
@@ -157,18 +215,22 @@
       "detail": {
         "movedBuilding": "b9",
         "tile": [
-          25,
+          26,
           24
         ],
         "preservedLevel": 3
       }
     },
     {
+      "name": "path edits share layout history, save across reloads and preserve the village",
+      "ok": true
+    },
+    {
       "name": "stored buildings block layout save and restore without duplication or lost levels",
       "ok": true
     },
     {
-      "name": "stash-all protects the Town Hall and undo restores the entire layout",
+      "name": "stash-all protects the Headquarters and undo restores the entire layout",
       "ok": true
     },
     {
@@ -195,45 +257,177 @@
       }
     },
     {
-      "name": "wall arms connect only to the axis of an adjacent rotated gate",
-      "ok": true,
-      "detail": {
-        "gate0": [
-          1,
-          4,
-          0,
-          0
-        ],
-        "gate1": [
-          0,
-          0,
-          2,
-          8
-        ]
-      }
+      "name": "old stone walls join the unified wall and retired buildings free their cleared plots",
+      "ok": true
+    },
+    {
+      "name": "wall upgrades stop at eight and over-level saved segments keep their tiles",
+      "ok": true
+    },
+    {
+      "name": "level-one decorations keep their plots and discard obsolete upgrade jobs on reload",
+      "ok": true
     },
     {
       "name": "already-built segments are free when extending a wall line",
       "ok": true
     },
     {
-      "name": "collection obeys storage caps and leaves excess in the producer",
+      "name": "one producer collects every matching source, leaving other resources and unfinished producers alone",
+      "ok": true
+    },
+    {
+      "name": "collection gives the clicked producer first use of storage, then leaves excess at each source",
+      "ok": true
+    },
+    {
+      "name": "dedicated stores expand only their own resource after construction and keep capacity during upgrades",
+      "ok": true
+    },
+    {
+      "name": "storage levels use distinct capacity curves and preserve existing balances above the new limit",
+      "ok": true
+    },
+    {
+      "name": "charted regions require a completed Radar and spend gold once across reloads",
+      "ok": true
+    },
+    {
+      "name": "future AI results remove the marker once and award only unlocked materials",
+      "ok": true
+    },
+    {
+      "name": "captured resource bases have one chosen upgrade, valid moves and offline stock",
+      "ok": true
+    },
+    {
+      "name": "the Sculptor unlocks at HQ 5 and grants its first stones once after construction",
+      "ok": true
+    },
+    {
+      "name": "power stones refine seven to one, carvings finish offline and only placed statues boost production",
+      "ok": true
+    },
+    {
+      "name": "Water, Fire and Air bonuses feed defense, squad stats and raid rewards",
+      "ok": true
+    },
+    {
+      "name": "one Radar can be built free at Headquarters level 1 and upgrades while offline",
+      "ok": true
+    },
+    {
+      "name": "the Vault unlocks at Headquarters level 2 and saves its gold and material reserves",
+      "ok": true
+    },
+    {
+      "name": "a home raid takes only unprotected resources on defeat and cannot charge twice",
+      "ok": true
+    },
+    {
+      "name": "a Rocket Launcher builds with iron at Headquarters 13 and upgrades within its 15-level cap",
+      "ok": true
+    },
+    {
+      "name": "one Iron Mine unlocks at Headquarters 3 and keeps iron in a separate balance",
+      "ok": true
+    },
+    {
+      "name": "Iron Storage unlocks at Headquarters 4 and expands only iron capacity",
+      "ok": true
+    },
+    {
+      "name": "old Warehouses release their plot and builder without taking stored resources",
+      "ok": true
+    },
+    {
+      "name": "high crystal balances can grow and reload",
+      "ok": true
+    },
+    {
+      "name": "offline production fills each producer’s own capacity without duplicating output on reload",
+      "ok": true
+    },
+    {
+      "name": "farm collection adds wheat to a separate balance",
+      "ok": true
+    },
+    {
+      "name": "fresh sawmill produces 120 planks per hour without rounding away short ticks",
+      "ok": true
+    },
+    {
+      "name": "sandbox funds an entire upgrade chain without changing wallet or persisting the toggle",
+      "ok": true
+    },
+    {
+      "name": "a working market sells only the stone that fits and charges the matching gold",
+      "ok": true
+    },
+    {
+      "name": "editing cannot buy buildings, clear trees, or spend on upgrades",
+      "ok": true
+    },
+    {
+      "name": "landing craft reserve the next berth in order and share builders with land construction",
+      "ok": true
+    },
+    {
+      "name": "older landing craft keep their berth and new launches fill empty berths across saves",
+      "ok": true
+    },
+    {
+      "name": "landing squads respect capacity and Headquarters gates and save separately per craft",
+      "ok": true
+    },
+    {
+      "name": "the daily quest pool has over 100 distinct tasks and rotates four eligible quests without yesterday’s repeats",
       "ok": true,
       "detail": {
-        "baseGoldCapacity": 30000,
-        "level2VaultAdds": 60000
+        "templates": 161,
+        "offered": 126
       }
     },
     {
-      "name": "producer capacity and offline time are bounded; reload cannot mint unlimited output",
+      "name": "plank targets scale for developed villages while respecting hourly production",
       "ok": true,
       "detail": {
-        "maximumOfflineHours": 8,
-        "producerStorageTicks": 60
+        "early": 180,
+        "highXpSmallIsland": 1400,
+        "developed": 60000,
+        "level": 71
       }
     },
     {
-      "name": "editing cannot buy buildings, clear trees, expand, or spend on upgrades",
+      "name": "the daily chest saves one gold and gem reward per local day",
+      "ok": true
+    },
+    {
+      "name": "a blocked daily chest can be retried without awarding only part of the reward",
+      "ok": true
+    },
+    {
+      "name": "a daily board and its progress survive a reload and refresh at local midnight",
+      "ok": true
+    },
+    {
+      "name": "saved quests tied to retired buildings keep their progress and reward status",
+      "ok": true
+    },
+    {
+      "name": "quest progress counts resources credited and keeps separate requirements for a project",
+      "ok": true
+    },
+    {
+      "name": "trade, training, and timed construction advance eligible daily steps through normal actions",
+      "ok": true
+    },
+    {
+      "name": "offline upgrade completions count on the calendar day the job finished",
+      "ok": true
+    },
+    {
+      "name": "claiming a daily reward waits for storage room and pays once across reloads",
       "ok": true
     }
   ]

@@ -5,9 +5,11 @@
   "description": "Self-contained isometric village builder with original vector UI, layout editing and paid forest expansion",
   "scripts": {
     "build": "node scripts/python.cjs build.py",
+    "test:multiplayer": "node tests/multiplayer_regressions.mjs",
     "test": "node tests/logic_regressions.cjs && node tests/pointer_regressions.cjs && node tests/ui_regressions.cjs && node scripts/python.cjs tests/package_validation.py"
   },
   "devDependencies": {
-    "@napi-rs/canvas": "0.1.100"
+    "@napi-rs/canvas": "0.1.100",
+    "wrangler": "^4.172.1"
   }
 }
