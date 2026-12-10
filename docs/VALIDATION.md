@@ -1,4 +1,4 @@
-# Frontier Islands verification
+# Rival Raiders verification
 
 ## Game and packaging
 
@@ -6,7 +6,7 @@ Run `npm ci`, `npm run build`, then `npm test`. GitHub Actions rebuilds both off
 
 | Suite | Checks | Coverage |
 | --- | ---: | --- |
-| Game logic | 84 | Save migration, building limits, layout transactions, timed work, economy, Radar discoveries, resource outposts, statues, raids, quests and daily rewards |
+| Game logic | 85 | Save migration, building limits, layout transactions, timed work, economy, Radar discoveries, resource outposts, statues, raids, quests and daily rewards |
 | Pointer and rendering | 50 | Building selection, mouse and touch input, placement, paths, model upgrades, animation, camera movement and the harbour |
 | Interface | 32 | Catalogue, HUD, modal focus, resource counters, rewards, quests and narrow-screen controls |
 | Packaging | — | Matching standalone builds, unique static IDs and embedded runtime assets |
@@ -21,4 +21,4 @@ The same flow passed against the live Cloudflare deployment. It verified that a 
 
 ## Browser verification
 
-Checked the live game with Chromium at desktop and portrait phone viewport sizes. The browser pass covered the village HUD, Build menu, harbour, archipelago, quest completion banner, reward flights and reduced motion. The [README](../README.md) images are from the served game using demo villages. These are browser checks at the listed viewport sizes. Physical-device performance remains unmeasured.
+Checked the live game with Chromium at desktop, phone and tablet viewport sizes. Checks included the landscape app layout, mobile Settings, Build search, layout editing, resource panels, the harbour, quests, and the archipelago. The [README](../README.md) screenshots use demo villages on the live site. Physical-device performance remains unmeasured.

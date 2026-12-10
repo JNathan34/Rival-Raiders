@@ -46,7 +46,7 @@ test('Support builds the craft and its own panel switches from construction to t
   click('[data-category="army"]');
   const card=q('[data-build="landingCraft"]');
   assert(card.textContent.includes('Berths 0 / 2'));
-  assert(card.textContent.includes('3s'));
+  assert(card.textContent.includes('2m'));
   settle(6);
   assert(card.querySelector('img').src.startsWith('data:image/png'));
   card.click();
@@ -58,7 +58,7 @@ test('Support builds the craft and its own panel switches from construction to t
   click('#settingsButton');click('[data-ui-action="builders"]');
   assert(q('#panelbody').textContent.includes('Landing craft'));
   assert(q('#panelbody').textContent.includes('Berth 1'));
-  click('#close');click('#overviewButton');click('#harbourButton');
+  click('#close');
   assert(!g.run('UI.isModalOpen()'));
   g.run('UI.showLandingCraft(1)');
   assert.equal(q('#paneltitle').textContent,'Landing Craft · Berth 1');
@@ -88,6 +88,13 @@ test('the map opens the archipelago and Home restores village controls',()=>{
   click('#overviewButton');
   assert(!g.ids.get('archipelago').hidden);
   assert.equal(g.ids.get('overviewButton').getAttribute('aria-expanded'),'true');
+  assert.deepEqual(Array.from(q('#chartZoom').querySelectorAll('button'),button=>button.id),['minus','plus']);
+  assert.equal(g.document.querySelectorAll('#goldCard').length,1);
+  click('#goldCard');
+  assert.equal(g.ids.get('paneltitle').textContent,'Gold stores');
+  assert(q('#archipelago').inert);
+  click('#close');
+  assert(!q('#archipelago').inert);
   assert(q('[data-chart-target="home"]'));
   click('[data-chart-target="north"]');
   assert(q('[data-chart-action="reveal"]').disabled);
@@ -414,23 +421,29 @@ test('confirmed upgrades send the paid resources from the HUD and roll down the 
   settle();
   assert.equal(g.ids.get('paneltitle').textContent,'Headquarters');
   assert.equal(q('.building-panel .stat-gain').textContent,'+672');
-  for(const value of ['Health','2,400','3,072','Upgrade cost','3s'])assert(g.ids.get('panelbody').textContent.includes(value),value);
+  for(const value of ['Health','2,400','3,072','Upgrade cost','5m'])assert(g.ids.get('panelbody').textContent.includes(value),value);
   assert(g.ids.get('panelbody').querySelectorAll('.building-stage img').every(img=>img.src.startsWith('data:image/png')));
   snapshot('desktop-upgrade');
   const before=json('state.res'),cost=json('upgradeInfo(activeB).cost');
-  click('.building-panel [data-ui-action="upgrade"]');
-  assert(!g.run('UI.isModalOpen()'));
-  assert(g.run("getBuilding('b3').buildEndsAt>Date.now()"));
-  for(const k of Object.keys(before))assert.equal(g.run(`state.res.${k}`),before[k]-(cost[k]||0));
-  assert.deepEqual(json('resourceFlights.map(f=>[f.type,f.amount,f.outgoing])'),Object.entries(cost).map(([type,amount])=>[type,amount,true]));
-  assert(q('#spotActions [data-ui-action="finishJob"]'));
-  assert.equal(g.document.activeElement.dataset.uiAction,'buildingInfo');
-  assert.equal(q('#resourceStatus').textContent,'Headquarters upgrade started.');
   const start=g.run('performance.now()');
-  const balances=[displayedBalance('wood'),...[55,105,170,260].map(ms=>{
-    g.run(`drawResourceEffects(${start+ms})`);
-    return displayedBalance('wood');
-  })];
+  const realPerformance=g.context.performance;
+  let balances;
+  try{
+    // Measure the animation from the upgrade itself, regardless of CPU time spent rendering its controls.
+    g.context.performance={now:()=>start};
+    click('.building-panel [data-ui-action="upgrade"]');
+    assert(!g.run('UI.isModalOpen()'));
+    assert(g.run("getBuilding('b3').buildEndsAt>Date.now()"));
+    for(const k of Object.keys(before))assert.equal(g.run(`state.res.${k}`),before[k]-(cost[k]||0));
+    assert.deepEqual(json('resourceFlights.map(f=>[f.type,f.amount,f.outgoing])'),Object.entries(cost).map(([type,amount])=>[type,amount,true]));
+    assert(q('#spotActions [data-ui-action="finishJob"]'));
+    assert.equal(g.document.activeElement.dataset.uiAction,'buildingInfo');
+    assert.equal(q('#resourceStatus').textContent,'Headquarters upgrade started.');
+    balances=[displayedBalance('wood'),...[55,105,170,260].map(ms=>{
+      g.run(`drawResourceEffects(${start+ms})`);
+      return displayedBalance('wood');
+    })];
+  }finally{g.context.performance=realPerformance;}
   assert.equal(balances[0],before.wood);
   assert(balances.slice(1).every((value,i)=>value<balances[i]),JSON.stringify(balances));
   assert.equal(balances.at(-1),before.wood-cost.wood);
@@ -704,7 +717,7 @@ test('open catalogue re-enables construction when its occupied builders finish',
   click('#buildButton');
   click('[data-category="defense"]');
   assert(q('[data-build="tower"]').disabled);
-  g.tick(13000);
+  g.tick(g.run("types.tower.buildSeconds")*1000);
   assert(!q('[data-build="tower"]').disabled);
   click('#close');
   click('#settingsButton');

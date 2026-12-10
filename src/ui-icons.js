@@ -1,9 +1,10 @@
-/* Shared material artwork and original vector illustrations for Frontier Islands. */
+/* Shared material artwork and original vector illustrations for Rival Raiders. */
 const materialIconNames=new Set(['gold','wood','stone','wheat','iron','gems']);
 function materialIconId(name){return materialIconNames.has(name)?'material-icon-'+name:null;}
 let frontierIconSequence=0;
 function icon(name,size=24){
   const pixels=Number(size)||24,materialId=materialIconId(name);
+  if(name==='islandPlayer')return `<svg class="fi-icon" width="${pixels}" height="${pixels}" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6 27v-3a10 8 0 0 1 20 0v3Z" fill="#ffe3ab" stroke="#3a3540" stroke-width="1.7" stroke-linejoin="round"/><circle cx="16" cy="11" r="6" fill="#fff0cf" stroke="#3a3540" stroke-width="1.7"/></svg>`;
   if(materialId)return `<svg class="fi-icon fi-${name}" width="${pixels}" height="${pixels}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#${materialId}"/></svg>`;
   const id='fi-'+(++frontierIconSequence),u=n=>`url(#${id}-${n})`;
   const defs=`<defs>
@@ -18,17 +19,17 @@ function icon(name,size=24){
   const stroke='stroke="#503c29" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"';
   const shapes={
     friends:`<path d="M31 51v-8c0-8 4-13 12-13s12 5 12 13v8Z" fill="${u('steel')}" ${stroke}/><circle cx="43" cy="22" r="9" fill="#eac894" ${stroke}/><path d="M7 53V42c0-9 6-15 16-15s16 6 16 15v11Z" fill="${u('lagoon')}" ${stroke}/><circle cx="23" cy="20" r="11" fill="#f1d5a2" ${stroke}/><path d="M14 44v6m18-6v6" stroke="#a8ebe3" stroke-width="2.5" stroke-linecap="round"/>`,
-    dailyChest:`<g stroke="#34263c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m8 33 1-17 29-9 17 9-1 18-22 10Z" fill="#794b5a"/><path d="m9 16 29-9 17 9-25 10Z" fill="#ce966c"/>
-      <path d="m14 18 24-7 11 5-21 8Z" fill="#986356" stroke="none"/><path d="m15 19 0 11m33-11 0 11" fill="none" stroke="#e9af6d"/>
-      <path d="m6 36 25-10 27 10-25 11Z" fill="#55384b"/>
-      <path d="m12 34 7-10 11 1 7 11-13 10Z" fill="#a63ada"/><path d="m19 24 3 12 8-11Z" fill="#f2a5fd" stroke="none"/><path d="m12 34 12 12-2-10Z" fill="#722d9e" stroke="none"/>
-      <path d="m28 33 6-13 13-1 7 11-11 13Z" fill="#bb48e5"/><path d="m34 20 7 10 6-11Z" fill="#f7adff" stroke="none"/><path d="m41 30 2 13 11-13Z" fill="#8a2cb4" stroke="none"/>
-      <path d="m6 36 27 8 25-8-2 15-23 9-24-8Z" fill="${u('wood')}"/><path d="m33 44 25-8-2 15-23 9Z" fill="#8e553d"/>
-      <path d="m6 36 27 8 25-8-1 5-24 8-26-8Z" fill="${u('gold')}" stroke-width="1.8"/>
-      <path d="m11 43 4 1 1 10-4-1Zm36 1 5-2-1 11-5 2Z" fill="${u('gold')}" stroke-width="1.5"/>
-      <path d="m27 46 10 1v7l-4 2-6-2Z" fill="#ffd46d" stroke-width="1.7"/><path d="M32 50v2" stroke-width="1.6"/>
-      <ellipse cx="53" cy="56" rx="6" ry="3.4" fill="#f8be3f" stroke-width="1.6"/><path d="m50 55 5-1" stroke="#fff0a4" stroke-width="1.5"/>
+    dailyChest:`<g stroke="#473028" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m5 29 38 4 16-8-1 21-15 10-37-5Z" fill="${u('wood')}"/>
+      <path d="m43 33 16-8-1 21-15 10Z" fill="#89502f"/>
+      <path d="M5 29c1-13 6-21 14-20l29 3c7 1 11 6 11 13l-16 9Z" fill="${u('wood')}"/>
+      <path d="M43 34c0-11 2-18 6-21 6 1 10 5 10 12Z" fill="#9e5d33"/>
+      <path d="M9 21 44 25m-30-12 35 4M9 43l29 4m8-3 9-6" stroke="#874c30" stroke-width="1.6" fill="none"/>
+      <path d="M5 29c0-8 4-17 10-19l7 1c-6 2-10 11-10 19l1 22-7-1Zm31 4c1-11 4-18 9-21l7 2c-5 3-8 10-9 20v22l-7-1Z" fill="${u('gold')}" stroke-width="1.8"/>
+      <path d="m5 29 38 5 16-9v5l-16 9-38-5Z" fill="${u('gold')}" stroke-width="1.8"/>
+      <path d="m18 33 13 2v9q0 3-6 4-7-2-7-5Z" fill="#ffd975" stroke-width="1.8"/>
+      <path d="M25 39v4" stroke-width="2.5"/>
+      <path d="m7 31 9 1m16 2 9 1m5-2 10-6" fill="none" stroke="#fff1b3" stroke-width="1.5"/>
     </g>`,
     harbour:`<path d="M27 21h10v29c7-2 11-5 13-10l-6-2 13-9 3 16-6-2c-4 10-11 15-22 16-11-1-18-6-22-16l-6 2 3-16 13 9-6 2c2 5 6 8 13 10Z" fill="${u('lagoon')}" stroke="#254751" stroke-width="3.1" stroke-linejoin="round"/><rect x="17" y="23" width="30" height="9" rx="4" fill="${u('gold')}" stroke="#6d492e" stroke-width="3"/><circle cx="32" cy="14" r="10" fill="${u('steel')}" stroke="#254751" stroke-width="3.2"/><circle cx="32" cy="14" r="4.8" fill="#31535a"/><path d="M32 35v16" stroke="#b3ede0" stroke-width="2.3" stroke-linecap="round"/>`,
     wave:`<path d="M5 45c12 0 11-29 30-32 10-2 20 4 21 14-6-6-14-5-16 1-3 9 9 12 19 14l-3 9H10Z" fill="#54cde6" stroke="#153c51" stroke-width="3.5" stroke-linejoin="round"/>

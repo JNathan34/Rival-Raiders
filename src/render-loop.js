@@ -405,7 +405,12 @@ function warmWorld(){
   const wildlifeTypes=new Set([...shoreWildlife,...swimmingWildlife].map(animal=>animal.type));
   const jobs=[...new Set([...Object.keys(types).filter(activeBuildingType).map(type=>type+':1'),...worldBuildings().filter(b=>!b.stored).map(b=>b.type+':'+b.l)]),...landscapeModels.flatMap(k=>[1,2,3].map(v=>k+':'+v)),...[...wildlifeTypes].map(k=>k+':1'),...Object.keys(harbourModels).map(k=>k+':1'),'seaRuin:1'];
   let done=0,tiles=null,tileIndex=0;
-  const progress=value=>{const bar=$('loadProgress');if(bar)bar.style.width=Math.round(value)+'%';};
+  const bar=$('loadProgress'),percent=$('loadingPercent');
+  const progress=value=>{
+    const amount=Math.round(value);
+    if(bar)bar.value=amount;
+    if(percent&&percent.textContent!==amount+'%')percent.textContent=amount+'%';
+  };
   function step(){
     const job=jobs[done];
     if(job){const [type,level]=job.split(':');if(Object.hasOwn(types,type))art(type,Number(level));else modelSprite(type,Number(level));done++;progress(done/jobs.length*43);requestAnimationFrame(step);return;}

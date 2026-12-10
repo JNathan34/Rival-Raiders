@@ -1,12 +1,33 @@
 // Chart coordinates, islands and layouts are stable across visits. Only
 // discoveries, battle results and the player's outpost changes are saved.
+const chartSectorWidth=560,chartSectorHeight=460;
+const chartBounds={left:-3710,right:3710,top:-2140,bottom:2140};
+const chartHomeSector={id:'home',col:0,row:0,x:0,y:0};
 const archipelagoRegions=[
-  ['north','Herring Reach',-28,-338,1,300],['east','Sunspoke Shoals',426,-32,1,450],
-  ['west','Kelpwater Banks',-446,-25,2,1100],['south','The Glass Tides',67,338,2,1450],
-  ['northwest','Gannet Sound',-473,-365,3,2900],['southeast','Cinder Channel',488,328,3,3700],
-  ['northeast','Lighthouse Passage',479,-355,4,6700],['southwest','Stormglass Keys',-436,360,4,8500],
-  ['farwest','Western Shelf',-812,130,5,15000],['fareast','Outer Current',810,-148,5,18500]
-].map(([id,name,x,y,radar,gold])=>({id,name,x,y,radar,gold}));
+  ['north','Herring Reach',0,-1,1,300],['east','Sunspoke Shoals',1,0,1,450],
+  ['west','Kelpwater Banks',-1,0,2,1100],['south','The Glass Tides',0,1,2,1450],
+  ['northwest','Gannet Sound',-1,-1,3,2900],['southeast','Cinder Channel',1,1,3,3700],
+  ['northeast','Lighthouse Passage',1,-1,4,6700],['southwest','Stormglass Keys',-1,1,4,8500],
+  ['farwest','Western Shelf',-2,0,5,15000],['fareast','Outer Current',2,0,5,18500]
+].map(([id,name,col,row,radar,gold])=>({id,name,col,row,radar,gold,x:col*chartSectorWidth,y:row*chartSectorHeight}));
+const chartSectors=new Map([chartHomeSector,...archipelagoRegions].map(region=>[region.col+','+region.row,region]));
+const chartNames=['Alder','Bramble','Cormorant','Dunlin','Eider','Flint','Gull','Heather','Juniper','Kittiwake','Mallow','Nettle','Orchid','Puffin','Reed','Sundew'];
+const chartFeatures=['Sound','Passage','Reach','Banks','Strait','Channel','Shoals'];
+for(let row=-4;row<=4;row++)for(let col=-6;col<=6;col++){
+  const key=col+','+row;
+  if(chartSectors.has(key)||(col/6.3)**2+(row/4.5)**2>1.16)continue;
+  const index=archipelagoRegions.length-10,distance=Math.abs(col)+Math.abs(row);
+  const radar=Math.min(5,distance+1),gold=900+distance*distance*390+index%5*200;
+  const name=chartNames[index%chartNames.length]+' '+chartFeatures[Math.floor(index/chartNames.length)];
+  const region={id:'waters-'+col+'-'+row,name,col,row,radar,gold,x:col*chartSectorWidth,y:row*chartSectorHeight};
+  archipelagoRegions.push(region);chartSectors.set(key,region);
+}
+function chartRegionNeighbour(region,opened){
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+    const neighbour=chartSectors.get((region.col+dx)+','+(region.row+dy));
+    if(neighbour&&(neighbour===chartHomeSector||opened.has(neighbour.id)))return neighbour;
+  }
+}
 const archipelagoSites=[
   {id:'home',name:'You',kind:'home',x:0,y:0,seed:1},
   {id:'copperwake',name:'Copperwake',kind:'ai',x:-204,y:-100,tier:1,seed:12},
@@ -22,11 +43,12 @@ const archipelagoBaseNames=[
   ['Westmark','Oyster Fort','Whaleback'],['Red Current','Eastwatch','Spindrift Fort']
 ];
 for(const [index,region] of archipelagoRegions.entries()){
-  for(const [slot,dx,dy] of [[0,-105,-35],[1,91,-55],[2,2,82]]){
+  for(const [slot,dx,dy] of [[0,-141,-45],[1,134,-65],[2,7,107]]){
     const kind=slot===1&&index%3!==0?'resource':slot===2&&index%2===0?'village':'ai';
     const resource=region.radar>=2&&(index+slot)%2===0?'iron':'stone';
     const tier=region.radar*3+1+slot+(index%2);
-    archipelagoSites.push({id:region.id+'-'+slot,region:region.id,name:archipelagoBaseNames[index][slot],
+    const name=archipelagoBaseNames[index]?.[slot]||region.name+' '+(kind==='resource'?(resource==='iron'?'Mine':'Quarry'):kind==='village'?'Village':['Camp','Hold','Fort'][slot]);
+    archipelagoSites.push({id:region.id+'-'+slot,region:region.id,name,
       kind,x:region.x+dx+(index%3-1)*15,y:region.y+dy,resource,tier,
       rate:kind==='village'?75+tier*10:resource==='stone'?210+tier*38:130+tier*29,seed:31+index*3+slot});
   }
@@ -128,7 +150,7 @@ function archipelagoRegionInfo(id){
   if(!region)return null;
   const opened=state.archipelago.opened.includes(id);
   const reason=opened?'Already charted':archipelagoRadarLevel()<region.radar?'Radar level '+region.radar+' required':
-    !afford({gold:region.gold})?'Not enough gold':'';
+    !chartRegionNeighbour(region,new Set(state.archipelago.opened))?'Chart a neighbouring region first':!afford({gold:region.gold})?'Not enough gold':'';
   return {...region,opened,reason};
 }
 function revealArchipelagoRegion(id){

@@ -45,10 +45,13 @@ jobs:
         run: node --check tests/game-script.js
 
       - name: Verify the committed games match their source
-        run: git diff --exit-code -- dist/frontier-gameplay-v11.html dist/frontier-islands-v11.html
+        run: git diff --exit-code -- dist/frontier-gameplay-v11.html dist/frontier-islands-v11.html dist/about.html dist/privacy.html dist/manifest.webmanifest dist/rival-raiders-192.png dist/rival-raiders-512.png
 
       - name: Run game, pointer, UI and package checks
         run: npm test
+
+      - name: Verify Google identities and account linking
+        run: npm run test:google
 
       - name: Check multiplayer with a local Worker and D1
         env:

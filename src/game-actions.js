@@ -357,7 +357,8 @@ function buildLandingCraft(){
  const info=landingCraftBuildInfo();
  if(!info.allowed){toast(info.reason);return false;}
  if(!spend(info.cost))return false;
- state.landingCraft.push({berth:info.berth.id,buildEndsAt:now+info.seconds*1000});
+ const jobDuration=info.seconds*1000;
+ state.landingCraft.push({berth:info.berth.id,buildEndsAt:now+jobDuration,jobDuration});
  GameAudio.play('place');
  if(placement)cancelPlacement(false);
  UI.closeCatalog?.();
@@ -897,7 +898,7 @@ function refreshVillage(){
  const changed=advanceSimulation();
  UI.updateHUD();UI.refreshSelection();
  if(selection)UI.updatePlacement();
- if(changed||++simulationTicks%10===0)save();
+ if(changed||++simulationTicks%10===0)save(false);
 }
 setInterval(refreshVillage,1000);
 document.addEventListener('visibilitychange',refreshVillage);

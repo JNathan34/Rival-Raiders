@@ -36,3 +36,4 @@ tests/final-renders/*.jpg
 # Source archives are distribution exports; playable dist/*.html stays tracked.
 dist/*.zip
 .wrangler/
+.dev.vars*

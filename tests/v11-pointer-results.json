@@ -3,7 +3,7 @@
   "sources": [
     {
       "file": "game-core.js",
-      "sha256": "c7ce4fdf4734d20c10130d15743183fba6d53dd2194a3dcb2f1c2d119fe7f752"
+      "sha256": "a0db979580bf284f3dfbd61b80af5950394bb03952b5b205fb61bff2a8fffd6a"
     },
     {
       "file": "building-models.js",
@@ -67,15 +67,15 @@
     },
     {
       "file": "render-loop.js",
-      "sha256": "99f01530fb9a6edbda2cd8bcfbafb64599620a75da3561bd23847b763bbe3f94"
+      "sha256": "6fe37f23cb17a83d22f9f5bbd9afbd7d2590bc91cdef069f55399772da041e58"
     },
     {
       "file": "ui-icons.js",
-      "sha256": "5b794def14076cc859eb1c826866baeb4e4b9ead67fd8aa75921f0cd9c303906"
+      "sha256": "d0142b8987e40a1b05de41fcd38667ed81a4436baa9d543d5e90381fbf38d70f"
     },
     {
       "file": "game-actions.js",
-      "sha256": "57c70c6ac13afeaeedcd676a65222a256b9955e29accf4ec9bb7efdee0e10d33"
+      "sha256": "6ed2c31c06f67c92bc2722fcaa787838fce39975885c63853e63b76ed1a4cedb"
     },
     {
       "file": "daily-quests.js",
@@ -87,7 +87,7 @@
     },
     {
       "file": "archipelago.js",
-      "sha256": "4128870c6e3046247712c81ce2008d2391d8d94972ee9bdfc2a299add11294e0"
+      "sha256": "cf8e7538d718555f1d175361ede72ddad43741fd7f12e4d31446ae77560bf4e9"
     }
   ],
   "passed": 50,
@@ -98,7 +98,7 @@
       "ok": true,
       "detail": {
         "frames": 171,
-        "wallMs": 4285.2507000000005
+        "wallMs": 5011.8075
       }
     },
     {

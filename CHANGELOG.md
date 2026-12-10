@@ -2,6 +2,9 @@
 
 ## Development update · 2026-12-10
 
+- Renamed the game to **Rival Raiders**, launched the branded address, and added a new logo, app icon and harbour loading screen.
+- Added Google sign-in for connected villages and landscape launch for the installed web app.
+- Resized phone menus and touch controls, grouped mobile Settings into tabs, and adapted the HUD, Build menu and map for smaller screens.
 - Added online villages with cross-device saves, friend codes, base scouting and server-resolved friend raids.
 - Opened the Archipelago chart with Radar-gated discoveries, AI scouting and resource outposts.
 - Added the landing craft harbour, squads, elemental statues, daily quest rewards and a daily chest.

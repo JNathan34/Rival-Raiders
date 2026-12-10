@@ -1,6 +1,6 @@
 {
   "file": "dist/frontier-gameplay-v11.html",
-  "sourceSha256": "4917a939fd77aa3462edc553f9b389ce57e0f9e5a53919b3aaf82ab886cdc383",
+  "sourceSha256": "43da8283e105a8b1c2fe6a15447ca5400101fa9e71547b0a5cb2079e62929143",
   "kind": "Packaged actual game/UI with native Canvas and DOM-lite; actual DOM/CSS exports, no browser layout/device compatibility claim",
   "passed": 32,
   "failed": 0,
@@ -15,7 +15,7 @@
       "ok": true,
       "detail": {
         "frames": 171,
-        "wallMs": 4153.698899999999
+        "wallMs": 4370.6304
       }
     },
     {
@@ -146,9 +146,9 @@
       "name": "all live SVG IDs are unique and every paint reference resolves",
       "ok": true,
       "detail": {
-        "svgs": 94,
-        "uniqueIDs": 531,
-        "paintReferences": 81
+        "svgs": 84,
+        "uniqueIDs": 440,
+        "paintReferences": 66
       }
     },
     {
@@ -162,7 +162,7 @@
         "models": 13,
         "warm": {
           "frames": 156,
-          "wallMs": 4152.4619999999995
+          "wallMs": 4396.043199999998
         }
       }
     }

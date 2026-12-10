@@ -1,12 +1,12 @@
-# Frontier Islands — v0.11
+# Rival Raiders — v0.11
 
 A self-contained browser village builder with an expanded forest island, original vector interface artwork, construction, wall placement and a transactional layout editor.
 
 ## Play
 
-Open the [online edition](https://frontier-islands-multiplayer.jacobnathan1718.workers.dev/) or download **dist/frontier-islands-v11.html** and open it in your browser. The village opens as soon as its models load. **dist/frontier-gameplay-v11.html** is an alternate download path for the same self-contained game.
+Open the [online edition](https://rivalraiders.plexpoint.uk/) or download **dist/frontier-islands-v11.html** and open it in your browser. The village opens as soon as its models load. **dist/frontier-gameplay-v11.html** is an alternate download path for the same self-contained game.
 
-The first loading screen prepares building models, previews and forest caches. It can take several seconds. Use **Settings → Graphics quality → Balanced** on a slower device. **Island animation** controls motion on the map, including the waves, foliage and watchtower guards. **Settings → Island display → UI size** scales the HUD and menus from 50% to 150% and saves the choice on this device.
+The loading screen prepares building models, previews and forest caches. On a slower device, choose **Balanced** under **Graphics quality**. **Island animation** controls motion including waves, foliage and watchtower guards. **UI size** scales the HUD and menus from 50% to 150% and saves the choice on this device. On phones, these options are under **Settings → Display**. Install the online edition from your browser to launch the game in landscape.
 
 Music starts after your first click, tap, or keypress. **Settings → Audio** has separate volume sliders for music and sound effects. A slider at 0% mutes that channel, and both settings are saved on this device.
 
@@ -61,7 +61,7 @@ Headquarters level 1 allows one Residence and one Farm. As Headquarters advances
 
 The Sawmill, Quarry, and each mine have one slot per village. Earlier saves can still use any extra buildings already placed. At level 1 the Sawmill, Quarry, and Iron Mine produce 120 units per hour. The Residence earns 120 gold per hour at level 1. Clear boulders, claim daily quest rewards, or buy stone from the resource panel after building a Market.
 
-The first Headquarters upgrade costs 600 planks. The first Sawmill upgrade costs 200 planks and raises production to 210 per hour. Later costs account for Frontier Islands' resource supply. [Headquarters costs](https://boombeach.fandom.com/wiki/Headquarters) · [Sawmill rates and costs](https://boombeach.fandom.com/wiki/Sawmill) · [Quarry and Iron Mine unlocks](https://boombeach.fandom.com/wiki/Version_History)
+The first Headquarters upgrade costs 600 planks and takes five minutes. The first Sawmill upgrade costs 200 planks, takes five minutes and raises production to 210 per hour. Timers follow the displayed building level and use published Boom Beach timings, including the longer early schedules before the January 2026 changes. Frontier-only buildings and extra levels use estimates based on similar buildings. Jobs already underway keep their deadlines and can finish while the game is closed. [Classic Headquarters schedule](https://boombeach.neggsnetwork.com/boombeach/viewStructure/headquarters) · [Boom Beach timing tables](https://bb.heiyu100.cn/en/shuju.aspx) · [January 2026 timing changes](https://boombeach.fandom.com/wiki/Version_History)
 
 **Settings → Unlimited resources** makes spending free for the current session. Your true balances are restored to the HUD when you turn it off. Building, upgrade, and clearing changes save as usual.
 
@@ -179,7 +179,7 @@ Progress saves locally under `frontier-strategy-v11`. When that key is absent, a
 
 The loader rejects malformed resources, unknown model types, invalid levels/coordinates, overlapping structures, missing Headquarters and non-grass building footprints. Invalid raw save text is kept in `frontier-strategy-v11-recovery` before a fresh village is created. Resetting the current village requires confirmation.
 
-Browser storage belongs to the browser/origin. Downloaded HTML storage behavior can vary, and separate file locations may not share it. Serving the game from a stable web address gives it a consistent origin. To load a connected village on another device, open **Friends** in the online edition and enter your private sign-in key. To transfer an offline village, export it from Friends and import it in the online edition before connecting.
+Browser-only saves belong to the browser and address where you play. Downloaded HTML can also keep separate saves for different file locations. To open a connected village on another device, open **Friends** in the online edition and sign in with the same Google account.
 
 ## Scope
 

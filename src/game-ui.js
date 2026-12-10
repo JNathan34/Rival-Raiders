@@ -1,4 +1,4 @@
-/* Original Frontier Islands interface. All game mutations flow through A. */
+/* Original Rival Raiders interface. All game mutations flow through A. */
 const UI=(()=>{
   const el=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -256,6 +256,8 @@ const UI=(()=>{
     footer.innerHTML=buttons.map((b,i)=>'<button type="button" class="ui-button '+(b.primary?'primary ':b.danger?'danger ':'')+'" data-modal-index="'+i+'"'+(b.disabled?' disabled':'')+'>'+ (b.icon?icon(b.icon,22):'')+esc(b.label)+'</button>').join('');
     footer.querySelectorAll('[data-modal-index]').forEach(node=>{node.onclick=()=>{const b=buttons[+node.dataset.modalIndex];if(!b||b.disabled)return;closeModal();if(b.onClick)b.onClick();};});
     el('hudRoot').inert=true;
+    el('archipelago').inert=true;
+    el('resources').inert=true;
     const parts=[[panel,sheet?motion.sheet:motion.dialog]];
     if(!wasOpen)setSurfaceVisible(overlay,true,parts);
     else if(!samePanel)playTransition(overlay,true,changedPresentation?parts:[[panel,motion.swap]]);
@@ -268,7 +270,9 @@ const UI=(()=>{
     stopShowroom?.();stopShowroom=null;
     const overlay=el('overlay'),preset=overlay.classList.contains('catalog-open')?motion.sheet:motion.dialog;
     activePanel=null;modelBatch++;dialogRevision++;
-    el('hudRoot').inert=false;
+    el('hudRoot').inert=ArchipelagoView.opened();
+    el('archipelago').inert=false;
+    el('resources').inert=false;
     if(previousFocus?.focus){
       const actions=Array.from(el('spotActions').querySelectorAll('button')).filter(node=>!node.disabled&&node.dataset.uiArg===previousFocus.dataset.uiArg);
       const focus=previousFocus.isConnected&&!previousFocus.disabled?previousFocus:actions.find(node=>node.dataset.uiAction===previousFocus.dataset.uiAction)||actions[0];
@@ -283,7 +287,7 @@ const UI=(()=>{
   function bindActions(root){
     root.querySelectorAll('[data-ui-action]').forEach(node=>{node.onclick=()=>{
       if(node.disabled)return;const name=node.dataset.uiAction,arg=node.dataset.uiArg;
-      if(name==='catalog'){showCatalog(arg);return;}
+      if(name==='catalog'){ArchipelagoView.close();showCatalog(arg);return;}
       if(name==='settings'){showSettings();return;}
       if(name==='showroom'){showShowroom();return;}
       if(name==='villageProfile'){showVillageProfile();return;}
@@ -363,7 +367,7 @@ const UI=(()=>{
     badge.title=name+' · '+username+' · Player level '+number(level);
     el('world').setAttribute('aria-label',name+' village. Drag to explore. Select a building or the harbour to manage it.');
     el('loadingTitle').textContent='Loading '+name;
-    document.title='Frontier Islands · '+name;
+    document.title='Rival Raiders · '+name;
     paintCrest(el('villageEmblem'),el('villageCrest'),crest,color);
     const builders=builderInfo();
     el('modePill').hidden=!editSession;
@@ -683,9 +687,15 @@ const UI=(()=>{
       '<div class="ui-size-control"><input id="'+id+'" type="range" min="0" max="100" step="1" value="'+value+
       '" aria-valuetext="'+volumeLabel(value)+'" style="--range-fill:'+value+'%"></div></div>';
   }
+  let settingsTab='village';
   function showSettings(){
+    const tabs=['Village','Display','Audio','Advanced'].map(label=>{
+      const section=label.toLowerCase();
+      return '<button type="button" data-settings-tab="'+section+'" aria-pressed="'+(settingsTab===section)+'">'+label+'</button>';
+    }).join('');
     modal('Settings',
-      '<div class="settings-board"><section class="settings-section" aria-labelledby="settingsVillage"><h3 id="settingsVillage">Village</h3><div class="village-settings">'+
+      '<div class="settings-navigation" role="group" aria-label="Settings sections">'+tabs+'</div>'+
+      '<div class="settings-board" data-settings-active="'+settingsTab+'"><section class="settings-section" data-settings-section="village" aria-labelledby="settingsVillage"><h3 id="settingsVillage">Village</h3><div class="village-settings">'+
       button('<span>Customize village<small>Names and crest</small></span>','villageProfile',{icon:state.profile.crest,iconSize:38,className:'settings-tile village-customize'})+
       button('Edit layout','enterEdit',{icon:'edit',iconSize:29,className:'settings-tile',disabled:!!editSession})+
       button('Collect all','collectAll',{icon:'collect',iconSize:29,className:'settings-tile'})+
@@ -693,7 +703,7 @@ const UI=(()=>{
       button('Village guard','army',{icon:'army',iconSize:29,className:'settings-tile'})+
       button('Population','population',{icon:'home',iconSize:29,className:'settings-tile population-entry'})+
       button('<span>Building showroom<small>Preview every level</small></span>','showroom',{icon:'map',iconSize:34,className:'settings-tile showroom-entry'})+'</div></section>'+
-      '<section class="settings-section display-section" aria-labelledby="settingsDisplay"><h3 id="settingsDisplay">Island display</h3>'+
+      '<section class="settings-section display-section" data-settings-section="display" aria-labelledby="settingsDisplay"><h3 id="settingsDisplay">Island display</h3>'+
       '<div class="setting-card"><div class="setting-label">'+icon('map',33)+'<h4 id="graphicsLabel">Graphics quality</h4></div>'+
       '<div class="quality-options" role="group" aria-labelledby="graphicsLabel">'+buttonQuality('balanced','Balanced')+buttonQuality('high','High')+'</div></div>'+
       '<div class="setting-card motion-card"><div class="setting-label">'+icon('wave',33)+'<div><h4 id="motionLabel">Island animation</h4><p>Scenery, workers and defenses</p></div></div>'+
@@ -702,14 +712,21 @@ const UI=(()=>{
       '<output id="uiSizeValue" for="uiSizeSlider">'+uiSize+'%</output>'+
       '<div class="ui-size-control"><input id="uiSizeSlider" type="range" min="'+MIN_UI_SIZE+'" max="'+MAX_UI_SIZE+'" step="'+UI_SIZE_STEP+
       '" value="'+uiSize+'" aria-valuetext="'+uiSize+'%"><div class="ui-size-ticks" aria-hidden="true"><span>'+MIN_UI_SIZE+'%</span><span>'+DEFAULT_UI_SIZE+'%</span><span>'+MAX_UI_SIZE+'%</span></div></div></div></section>'+
-      '<section class="settings-section audio-section" aria-labelledby="settingsAudio"><h3 id="settingsAudio">Audio</h3><div class="audio-options">'+
+      '<section class="settings-section audio-section" data-settings-section="audio" aria-labelledby="settingsAudio"><h3 id="settingsAudio">Audio</h3><div class="audio-options">'+
       volumeControl('music','Music')+volumeControl('effects','Sound effects')+'</div></section>'+
-      '<section class="settings-section advanced-section" aria-labelledby="settingsAdvanced"><h3 id="settingsAdvanced">Advanced</h3><div class="advanced-options">'+
+      '<section class="settings-section advanced-section" data-settings-section="advanced" aria-labelledby="settingsAdvanced"><h3 id="settingsAdvanced">Advanced</h3><div class="advanced-options">'+
       '<div class="setting-card sandbox-card"><div class="setting-label">'+icon('gems',33)+'<div><h4 id="sandboxLabel">Unlimited resources</h4><p>Free spending and all build unlocks for this session. Village changes are saved.</p></div></div>'+
       settingToggle('toggleSandbox','sandboxLabel',sandboxResources)+'</div>'+
       button('Start a new village','newVillage',{icon:'reset',iconSize:29,className:'danger reset-village'})+
       '</div></section></div>',[],'settings');
     activePanel='settings';el('dialogPanel').classList.add('settings-panel');
+    const body=el('panelbody'),tabButtons=body.querySelectorAll('[data-settings-tab]');
+    for(const tab of tabButtons)tab.onclick=()=>{
+      settingsTab=tab.dataset.settingsTab;
+      body.querySelector('.settings-board').dataset.settingsActive=settingsTab;
+      for(const item of tabButtons)item.setAttribute('aria-pressed',String(item===tab));
+      body.scrollTop=0;
+    };
     const slider=el('uiSizeSlider');
     const showSize=value=>{
       const label=value+'%';
@@ -1009,7 +1026,7 @@ const UI=(()=>{
     activePanel='builders';
   }
   function landingCraftProgress(craft){
-    const remaining=Math.max(0,craft.buildEndsAt-Date.now()),total=landingCraftSeconds*1000;
+    const remaining=Math.max(0,craft.buildEndsAt-Date.now()),total=craft.jobDuration||landingCraftSeconds*1000;
     const progress=Math.max(0,1-remaining/total)*100;
     return '<div class="job-head"><span>Under construction</span><span data-countdown="'+craft.buildEndsAt+'">'+duration(remaining/1000)+'</span></div>'+
       '<div class="job-track"><i data-job-progress="'+craft.buildEndsAt+'" data-job-duration="'+total+'" style="width:'+progress+'%"></i></div>';
@@ -1128,9 +1145,51 @@ const UI=(()=>{
     el('interfaceLayer').style.setProperty('--ui-zoom',String(interfaceZoom()));
     spotPosition='';
   }
+  function followVisualViewport(){
+    const viewport=window.visualViewport;
+    if(!viewport)return;
+    const layer=el('interfaceLayer');
+    let lastTop=0,lastBottom=0;
+    const update=()=>{
+      const unzoomed=Math.abs(viewport.scale-1)<.01;
+      const top=unzoomed?Math.max(0,Math.round(viewport.offsetTop)):0;
+      const bottom=unzoomed?Math.max(0,Math.round(window.innerHeight-viewport.height-top)):0;
+      if(top!==lastTop)layer.style.setProperty('--visible-top',top+'px');
+      if(bottom!==lastBottom)layer.style.setProperty('--visible-bottom',bottom+'px');
+      lastTop=top;lastBottom=bottom;
+    };
+    viewport.addEventListener('resize',update);
+    viewport.addEventListener('scroll',update);
+    window.addEventListener('resize',update);
+    update();
+  }
+  function setupLandscapeApp(){
+    if(!navigator.standalone&&!matchMedia('(display-mode: standalone) and (any-pointer: coarse)').matches)return;
+    const portrait=matchMedia('(orientation: portrait)');
+    const prompt=el('rotateScreen');
+    const updatePrompt=()=>{
+      if(portrait.matches&&!prompt.open)prompt.showModal();
+      if(!portrait.matches&&prompt.open)prompt.close();
+    };
+    const lockLandscape=()=>{
+      if(document.visibilityState==='visible')screen.orientation?.lock?.('landscape').catch(()=>{});
+    };
+    prompt.addEventListener('cancel',event=>event.preventDefault());
+    portrait.addEventListener('change',updatePrompt);
+    document.addEventListener('visibilitychange',lockLandscape);
+    lockLandscape();
+    updatePrompt();
+  }
   function init(){
     if(initialized)return;initialized=true;
+    if(location.protocol==='https:'||location.protocol==='http:'){
+      for(const [rel,href] of [['manifest','/manifest.webmanifest'],['apple-touch-icon','/rival-raiders-192.png']]){
+        const link=document.createElement('link');link.rel=rel;link.href=href;document.head.append(link);
+      }
+      setupLandscapeApp();
+    }
     applyUiSize();
+    followVisualViewport();
     el('resources').innerHTML=resourceKeys.map(key=>'<button class="resource-card" data-resource="'+key+'" id="'+key+'Card" title="'+resourceLabels[key]+'"'+(key==='iron'?' hidden':'')+'>'+
       '<span class="resource-art">'+icon(key,48)+'</span><span class="resource-readout"><strong class="resource-number" id="'+key+'">0</strong>'+
       (key==='gems'?'':'<span class="resource-track" aria-hidden="true"><i id="'+key+'Track"></i></span>')+'</span></button>').join('');
@@ -1163,8 +1222,8 @@ const UI=(()=>{
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeModal();return;}
       if(event.key==='Tab'){
         const modes=el('catalogModes');
-        const nodes=Array.from(el('dialogPanel').querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex="0"]'))
-          .filter(n=>!n.hidden&&(!modes.hidden||!modes.contains(n)));
+        const nodes=Array.from(el('dialogPanel').querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],[tabindex="0"]'))
+          .filter(n=>!n.hidden&&(!modes.hidden||!modes.contains(n))&&(!n.getClientRects||n.getClientRects().length));
         const first=nodes[0],last=nodes.at(-1);
         if(!first){event.preventDefault();el('dialogPanel').focus();return;}
         if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}

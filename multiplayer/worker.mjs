@@ -1,10 +1,12 @@
 import { battle, cooldownMs, raidCost, scout, shortName, validVillage } from './game-rules.mjs';
+import { googleClientId, googleKeys, sessionCookie, sessionSeconds, sessionToken, verifyGoogleIdentity } from './google-identity.mjs';
 
 const maximumRequestBytes = 384 * 1024;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const secretFormat = /^[a-f0-9]{64}$/i;
 const encoder = new TextEncoder();
 const friendAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const challengeLifetime = 10 * 60 * 1000;
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -12,8 +14,8 @@ class ApiError extends Error {
     this.status = status;
   }
 }
-function json(body, status = 200) {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+function json(body, status = 200, headers = {}) {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 }
 function reject(status, message) {
   throw new ApiError(status, message);
@@ -51,6 +53,7 @@ async function readJson(request) {
 function hex(bytes) {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
+const randomToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 async function digest(value) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
 }
@@ -64,12 +67,23 @@ const sortedPair = (first, second) => [first, second].sort();
 const stale = () => reject(409, 'A newer village save is online. Load it before continuing.');
 
 async function authenticate(db, request) {
-  const key = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
-  if (!key) reject(401, 'Enter your private sign-in key.');
-  const result = await db.prepare('SELECT id, friend_code, revision FROM players WHERE key_hash = ?')
-    .bind(await digest(key.toLowerCase())).first();
-  if (!result) reject(401, 'This private sign-in key was not recognized.');
-  return result;
+  const authorization = request.headers.get('Authorization');
+  if (authorization) {
+    const key = authorization.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+    const player = key && await db.prepare('SELECT id, friend_code, revision FROM players WHERE key_hash = ?')
+      .bind(await digest(key.toLowerCase())).first();
+    if (player) return player;
+    reject(401, 'This private sign-in key was not recognized.');
+  }
+  const token = sessionToken(request);
+  if (token) {
+    if (request.method !== 'GET') requireSameOrigin(request);
+    const player = await db.prepare(`SELECT p.id, p.friend_code, p.revision FROM google_sessions s
+      JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires_at > ?`)
+      .bind(await digest(token), Date.now()).first();
+    if (player) return player;
+  }
+  reject(401, 'Sign in to your Rival Raiders account.');
 }
 async function readPlayer(db, id) {
   return db.prepare('SELECT id, name, friend_code, revision, village FROM players WHERE id = ?').bind(id).first();
@@ -81,16 +95,100 @@ async function limit(binding, key) {
 async function createAccount(db, request, env) {
   await limit(env.SIGNUPS, request.headers.get('CF-Connecting-IP') || 'local');
   const { village } = await readJson(request);
+  const account = await insertPlayer(db, village);
+  return json(account, 201);
+}
+
+async function insertPlayer(db, village, googleSubject = null) {
   if (!validVillage(village)) reject(400, 'This village save is invalid.');
-  const id = crypto.randomUUID(), key = hex(crypto.getRandomValues(new Uint8Array(32))), keyHash = await digest(key);
+  const id = crypto.randomUUID(), key = randomToken(), keyHash = await digest(key);
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => friendAlphabet[byte % friendAlphabet.length]).join('');
-    const result = await db.prepare(`INSERT INTO players(id, key_hash, friend_code, name, hq, village)
-      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(friend_code) DO NOTHING`)
-      .bind(id, keyHash, code, shortName(village), village.level, JSON.stringify(village)).run();
-    if (result.meta.changes) return json({ player: { id, friendCode: code, revision: 1 }, key }, 201);
+    const insert = db.prepare(`INSERT INTO players(id, key_hash, friend_code, name, hq, village)
+      SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM google_identities WHERE subject = ?)
+      ON CONFLICT(friend_code) DO NOTHING`)
+      .bind(id, keyHash, code, shortName(village), village.level, JSON.stringify(village), googleSubject);
+    if (!googleSubject) {
+      if ((await insert.run()).meta.changes) return { player: { id, friendCode: code, revision: 1 }, key };
+      continue;
+    }
+    await db.batch([
+      insert,
+      db.prepare('INSERT INTO google_identities(subject, player_id) SELECT ?, id FROM players WHERE id = ?')
+        .bind(googleSubject, id),
+    ]);
+    const playerId = await googlePlayer(db, googleSubject);
+    if (playerId) return playerId;
   }
   reject(503, 'Could not generate a friend code. Try again.');
+}
+
+function requireSameOrigin(request) {
+  if (request.headers.get('Origin') !== new URL(request.url).origin) reject(403, 'This sign-in request must come from Rival Raiders.');
+}
+function googlePlayer(db, subject) {
+  return db.prepare('SELECT player_id FROM google_identities WHERE subject = ?').bind(subject).first('player_id');
+}
+async function googleChallenge(request, env) {
+  const { DB } = env, clientId = googleClientId(env);
+  if (!clientId) reject(503, 'Google sign-in is unavailable.');
+  requireSameOrigin(request);
+  await limit(env.GOOGLE_AUTH, request.headers.get('CF-Connecting-IP') || 'local');
+  const { link } = await readJson(request);
+  const player = link === true ? await authenticate(DB, request) : null;
+  const nonce = randomToken(), now = Date.now();
+  await DB.batch([
+    DB.prepare('DELETE FROM google_challenges WHERE expires_at <= ?').bind(now),
+    DB.prepare('INSERT INTO google_challenges(nonce_hash, player_id, expires_at) VALUES (?, ?, ?)')
+      .bind(await digest(nonce), player?.id ?? null, now + challengeLifetime),
+  ]);
+  return json({ clientId, nonce });
+}
+async function finishGoogleSignIn(request, env, keys) {
+  const { DB } = env, clientId = googleClientId(env);
+  if (!clientId) reject(503, 'Google sign-in is unavailable.');
+  requireSameOrigin(request);
+  await limit(env.GOOGLE_AUTH, request.headers.get('CF-Connecting-IP') || 'local');
+  const { nonce, credential, link, village } = await readJson(request);
+  if (typeof nonce !== 'string' || !secretFormat.test(nonce) || typeof credential !== 'string' || credential.length > 8192) {
+    reject(400, 'Start Google sign-in again.');
+  }
+  const player = link === true ? await authenticate(DB, request) : null;
+  const hash = await digest(nonce), owner = player?.id ?? null;
+  const pending = await DB.prepare('SELECT nonce_hash FROM google_challenges WHERE nonce_hash = ? AND player_id IS ? AND expires_at > ?')
+    .bind(hash, owner, Date.now()).first();
+  if (!pending) reject(409, 'This Google sign-in attempt expired. Start again.');
+  let subject;
+  try {
+    subject = await verifyGoogleIdentity(credential, clientId, nonce, keys);
+  } catch {
+    reject(401, 'We could not verify this Google sign-in. Try again.');
+  }
+  const used = await DB.prepare('DELETE FROM google_challenges WHERE nonce_hash = ? AND player_id IS ? AND expires_at > ? RETURNING nonce_hash')
+    .bind(hash, owner, Date.now()).first();
+  if (!used) reject(409, 'This Google sign-in attempt expired. Start again.');
+
+  if (player) {
+    await DB.prepare('INSERT INTO google_identities(subject, player_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
+      .bind(subject, player.id).run();
+    if (await googlePlayer(DB, subject) !== player.id) reject(409, 'This Google account or this village is already linked.');
+    return json({ googleLinked: true });
+  }
+
+  const id = await googlePlayer(DB, subject) ?? await insertPlayer(DB, village, subject);
+  const token = randomToken(), now = Date.now();
+  await DB.batch([
+    DB.prepare('DELETE FROM google_sessions WHERE expires_at <= ?').bind(now),
+    DB.prepare('INSERT INTO google_sessions(token_hash, player_id, expires_at) VALUES (?, ?, ?)')
+      .bind(await digest(token), id, now + sessionSeconds * 1000),
+  ]);
+  return json(session(await readPlayer(DB, id)), 200, { 'Set-Cookie': sessionCookie(token) });
+}
+async function signOutGoogle(db, request) {
+  requireSameOrigin(request);
+  const token = sessionToken(request);
+  if (token) await db.prepare('DELETE FROM google_sessions WHERE token_hash = ?').bind(await digest(token)).run();
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
 }
 
 async function saveVillage(db, player, request) {
@@ -210,15 +308,23 @@ async function raidLog(db, player) {
   })) });
 }
 
-async function api(request, env, path) {
+async function api(request, env, path, keys) {
   const { DB } = env;
   const method = request.method;
   if (path === '/api/health' && method === 'GET') {
     await DB.prepare('SELECT id FROM players LIMIT 1').first();
-    return json({ multiplayer: true });
+    return json({ multiplayer: true, google: !!googleClientId(env) });
   }
   if (path === '/api/account' && method === 'POST') return createAccount(DB, request, env);
+  if (path === '/api/auth/google/challenge' && method === 'POST') return googleChallenge(request, env);
+  if (path === '/api/auth/google' && method === 'POST') return finishGoogleSignIn(request, env, keys);
+  if (path === '/api/auth/sign-out' && method === 'POST') return signOutGoogle(DB, request);
   const player = await authenticate(DB, request);
+  if (path === '/api/auth/methods' && method === 'GET') {
+    const googleLinked = await DB.prepare('SELECT player_id FROM google_identities WHERE player_id = ?')
+      .bind(player.id).first('player_id');
+    return json({ google: !!googleClientId(env), googleLinked: !!googleLinked });
+  }
   if (path === '/api/revision' && method === 'GET') return json({ player: metadata(player) });
   if (path === '/api/session' && method === 'GET') return json(session(await readPlayer(DB, player.id)));
   if (path === '/api/save' && method === 'PUT') return saveVillage(DB, player, request);
@@ -241,17 +347,22 @@ async function api(request, env, path) {
   reject(404, 'Multiplayer request unavailable.');
 }
 
-export default {
+export const createWorker = (keys = googleKeys) => ({
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/') return Response.redirect(new URL('/frontier-islands-v11.html', url), 302);
+    if (url.pathname === '/') {
+      url.pathname = '/frontier-islands-v11.html';
+      return env.ASSETS.fetch(new Request(url, request));
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
-      return await api(request, env, url.pathname);
+      return await api(request, env, url.pathname, keys);
     } catch (error) {
       if (error instanceof ApiError) return json({ error: error.message }, error.status);
       console.error(error.name, error.message);
       return json({ error: 'Multiplayer is temporarily unavailable.' }, 500);
     }
   },
-};
+});
+
+export default createWorker();

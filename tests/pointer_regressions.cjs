@@ -312,7 +312,7 @@ test('a real building job shows four stages and crew in both scenery modes',()=>
     assert.equal(trace.results.filter(v=>v[0]==='site').length,2);
     assert.equal(trace.results.filter(v=>v[0]==='builder').length,4);
     assert(trace.unchanged&&trace.stops&&trace.climbs&&trace.variants===4);
-    game.tick(10001);
+    game.tick(run('types.cottage.buildSeconds')*1000+1);
     assert(run('!state.buildings.some(b=>b.buildEndsAt)'));
   }finally{reset();}
 });

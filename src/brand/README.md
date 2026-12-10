@@ -1,0 +1,7 @@
+# Rival Raiders artwork
+
+The square raider icon and transparent wordmark use the supplied artwork. The harbour scene was generated with the built-in ImageGen tool and packaged as WebP for the loading screen.
+
+## Harbour scene prompt
+
+Generate a full-bleed landscape splash background for Rival Raiders, an original colorful 3D strategy game set in a tropical archipelago. A high cinematic camera looks across jade and blue water to a rocky tropical island harbor at the right, with curved pale sand, clustered palms, little warm-roofed timber buildings among the trees and a modest dock. At the lower left, a small original navy-blue and orange utility boat leaves a soft white wake heading into the bay, with a fringe of rich greenery along the bottom corners. Distant green islands and clouds at upper sides. Warm amber dawn light glancing across the water from the upper right, deep clean cobalt and turquoise in the shadows, rich painterly water, finely faceted softly rounded 3D forms, polished game-key-art painting, strong depth and crisp silhouettes. Compose for a wide 16:9 canvas with a clear quieter mid-to-upper center area of blue water and distant haze for a large golden logo that will be placed separately. Keep some island silhouette and shoreline visible in the central vertical 40 percent for phone cropping. No words, no logos, no labels, no typography, no UI, no existing game art, no human figures. Deliver the background illustration alone.

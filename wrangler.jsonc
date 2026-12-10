@@ -3,6 +3,8 @@
   "name": "frontier-islands-multiplayer",
   "main": "multiplayer/worker.mjs",
   "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "routes": [{ "pattern": "rivalraiders.plexpoint.uk", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -22,6 +24,10 @@
   }, {
     "name": "FRIEND_ACTIONS",
     "namespace_id": "1002",
+    "simple": { "limit": 20, "period": 60 }
+  }, {
+    "name": "GOOGLE_AUTH",
+    "namespace_id": "1003",
     "simple": { "limit": 20, "period": 60 }
   }]
 }

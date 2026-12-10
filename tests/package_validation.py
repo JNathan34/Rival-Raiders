@@ -40,6 +40,15 @@ assert not any(marker in game for marker in ('/*__DAILY_QUESTS__*/', '/*__VISUAL
 assert 'ASSETS.' not in game and 'ui-assets.json' not in game
 embedded_font = b64encode((ROOT / 'src/fonts/nunito-latin.woff2').read_bytes()).decode('ascii')
 assert f'url(data:font/woff2;base64,{embedded_font})' in game, 'The interface font must be available offline'
+assert '<title>Rival Raiders · Oakhaven</title>' in game
+for name, mime in [('harbour.webp', 'webp'), ('wordmark.webp', 'webp'), ('icon-64.png', 'png')]:
+    artwork = b64encode((ROOT / 'src/brand' / name).read_bytes()).decode('ascii')
+    assert f'data:image/{mime};base64,{artwork}' in game, f'{name} must be available offline'
+manifest = json.loads((ROOT / 'dist/manifest.webmanifest').read_text(encoding='utf-8'))
+assert manifest['name'] == 'Rival Raiders' and manifest['start_url'] == '/'
+assert manifest['display'] == 'standalone' and manifest['orientation'] == 'landscape'
+for icon in manifest['icons']:
+    assert (ROOT / 'dist' / icon['src'].lstrip('/')).is_file()
 for key in ('gold', 'wood', 'stone', 'wheat', 'iron', 'gems'):
     artwork = b64encode((ROOT / f'src/material-icons/{key}.webp').read_bytes()).decode('ascii')
     uri = f'data:image/webp;base64,{artwork}'

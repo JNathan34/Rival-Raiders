@@ -1,0 +1,133 @@
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff4d9;
+  background: #092940;
+  transition: opacity .34s ease, display .34s allow-discrete;
+}
+#loading[hidden] { opacity: 0; pointer-events: none; }
+#loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 34%, #082e494a, transparent 61%),
+    linear-gradient(180deg, #071c3521 0%, transparent 47%, #061b38b8 90%, #04162be8 100%);
+}
+.loading-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% 51%;
+}
+.loading-content {
+  position: absolute;
+  inset: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(27px, calc(env(safe-area-inset-bottom) + 14px)) max(18px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) max-content;
+  justify-items: center;
+}
+#loadingBrand {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: min(68vw, 720px);
+  margin: 0;
+  transform: translateY(-4svh);
+}
+.loading-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 66svh;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 24px #03192da6);
+  animation: loading-brand-in .45s cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes loading-brand-in {
+  from { opacity: .78; transform: translateY(10px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.loading-meter {
+  width: min(500px, 100%);
+  margin: 0 0 clamp(0px, 2.4vh, 24px);
+  padding: 13px 17px 15px;
+  border: 1px solid #a6d7e966;
+  border-radius: 15px;
+  background: linear-gradient(155deg, #10354ff2, #071b31fa);
+  box-shadow: 0 5px 0 #061628b0, 0 14px 42px #03152c66, inset 0 1px #d9f5ff25;
+}
+.loading-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font: 850 clamp(13px, 2vw, 17px)/1.3 var(--game-font);
+}
+.loading-status p { margin: 0; overflow-wrap: anywhere; }
+#loadingPercent { color: #ffd377; font-variant-numeric: tabular-nums; font-weight: 1000; }
+#loadProgress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 15px;
+  overflow: hidden;
+  border: 2px solid #041427;
+  border-radius: 20px;
+  background: #061a2c;
+  box-shadow: 0 1px #bfdcff33;
+  color: #ffad26;
+}
+#loadProgress::-webkit-progress-bar { background: #061a2c; }
+#loadProgress::-webkit-progress-value {
+  border-radius: 16px;
+  background: linear-gradient(#ffedab 0%, #ffce63 37%, #ffad26 48%, #ee8019 100%);
+  transition: width .16s ease-out;
+}
+#loadProgress::-moz-progress-bar {
+  border-radius: 16px;
+  background: linear-gradient(#ffedab 0%, #ffce63 37%, #ffad26 48%, #ee8019 100%);
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  #loadingBrand { width: min(92vw, 520px); transform: translateY(-10svh); }
+  .loading-art { object-position: 66% center; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .loading-content { bottom: max(13px, env(safe-area-inset-bottom)); }
+  #loadingBrand { transform: none; }
+  .loading-logo { max-height: 53svh; }
+  .loading-meter { padding: 8px 13px 10px; margin-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading, #loadProgress::-webkit-progress-value { transition: none; }
+  .loading-logo { animation: none; }
+}
+#rotateScreen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  border: 0;
+  background: radial-gradient(ellipse at 50% 35%, #164664, #092940 70%);
+  color: #fff4d9;
+  text-align: center;
+  place-content: center;
+  gap: 8px;
+}
+#rotateScreen[open] { display: grid; }
+#rotateScreenTitle { color: #ffd377; font: 950 clamp(24px, 7vw, 36px)/1.15 var(--game-font); }
+#rotateScreen p { font: 750 16px/1.5 var(--game-font); }

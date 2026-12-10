@@ -4,10 +4,11 @@ const ArchipelagoView=(()=>{
   const cam={x:0,y:0,zoom:1};
   let root,surface,ctx,pins,panel,w=0,h=0,ratio=1,frame=0;
   let selected=null,scouting=null,editing=false,buildingId=null,mapSignature='',infoSignature='';
-  let savedFocus=null,gesture=null;
+  let savedFocus=null,gesture=null,markers=[],flash=null;
   const pointers=new Map();
   const num=value=>Math.floor(value).toLocaleString();
   const size=()=>Math.max(.51,Math.min(1.24,w/1230,h/730));
+  const minZoom=()=>size()*.47;
   const escape=text=>UI.escape(text);
   const own=()=>scouting&&state.archipelago.outposts[scouting.id];
   const layout=()=>own()?.layout||archipelagoLayout(scouting);
@@ -26,11 +27,11 @@ const ArchipelagoView=(()=>{
   }
   function screen(x,y){return [w/2+(x-cam.x)*cam.zoom,h/2+(y-cam.y)*cam.zoom];}
   function clampChart(){
-    cam.x=Math.max(-1020,Math.min(1020,cam.x));
-    cam.y=Math.max(-605,Math.min(605,cam.y));
+    cam.x=Math.max(chartBounds.left,Math.min(chartBounds.right,cam.x));
+    cam.y=Math.max(chartBounds.top,Math.min(chartBounds.bottom,cam.y));
   }
   function zoomBy(factor,x=w/2,y=h/2){
-    const next=Math.max(size()*.59,Math.min(2.45,cam.zoom*factor)),shift=1/cam.zoom-1/next;
+    const next=Math.max(minZoom(),Math.min(2.45,cam.zoom*factor)),shift=1/cam.zoom-1/next;
     cam.x+=(x-w/2)*shift;cam.y+=(y-h/2)*shift;cam.zoom=next;
     clampChart();schedule();
   }
@@ -44,33 +45,50 @@ const ArchipelagoView=(()=>{
     h=Math.max(1,Math.round(root.clientHeight||rect.height||height));
     ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2800000/(w*h)));
     surface.width=Math.round(w*ratio);surface.height=Math.round(h*ratio);
-    if(mapSignature)cam.zoom=Math.max(size()*.59,Math.min(2.45,cam.zoom*size()/oldSize));
+    if(mapSignature)cam.zoom=Math.max(minZoom(),Math.min(2.45,cam.zoom*size()/oldSize));
     schedule();
   }
   function draw(){
     ctx.setTransform(ratio,0,0,ratio,0,0);
     if(scouting){ArchipelagoArt.drawScout(ctx,w,h,scouting,layout(),buildingId,editing);return;}
-    ArchipelagoArt.drawChart(ctx,w,h,cam);
-    for(const marker of pins.querySelectorAll('[data-chart-target]')){
-      const node=chartRegions.get(marker.dataset.chartTarget)||chartSites.get(marker.dataset.chartTarget);
-      const [x,y]=screen(node.x,node.y),offset=marker.dataset.kind==='fog'?0:(node.kind==='home'?49:36)*cam.zoom;
-      marker.style.left=x+'px';marker.style.top=(y+offset)+'px';
+    const remaining=flash?flash.end-performance.now():0;
+    const highlight=remaining>0?{region:flash.region,opacity:flash.reduced ? .52 : Math.min(1,remaining/520)}:null;
+    ArchipelagoArt.drawChart(ctx,w,h,cam,highlight);
+    if(highlight&&!flash.reduced)schedule();
+    pins.style.setProperty('--chart-zoom',cam.zoom);
+    for(const {pin,x,y} of markers){
+      const [sx,sy]=screen(x,y);
+      const hidden=sx< -80||sx>w+80||sy< -100||sy>h+100;
+      if(pin.hidden!==hidden)pin.hidden=hidden;
+      if(!hidden)pin.style.translate=Math.round(sx)+'px '+Math.round(sy)+'px';
     }
   }
   function marker(node,kind,text,art){
     const key=node.id,name=escape(node.name),active=selected?.id===key;
     return '<button type="button" class="chart-pin" data-chart-target="'+key+'" data-kind="'+kind+'" aria-pressed="'+active+
-      '" aria-label="'+name+(kind==='fog'?'. Radar level '+node.radar+' required':kind==='ai'?'. AI base':kind==='resource'?'. Resource base':'')+'">'+
-      '<span class="chart-pin-icon">'+icon(art,kind==='fog'?19:21)+'</span><span>'+text+'</span></button>';
+      '" aria-label="'+name+(kind==='fog'?(art==='gold'?'. Reveal for '+text+' gold':'. Radar level '+node.radar+' required'):
+        kind==='ai'?'. AI base':kind==='resource'?'. Resource base':'')+'">'+
+      '<span class="chart-pin-icon">'+icon(art,kind==='fog'?17:23)+'</span><span class="chart-pin-name">'+text+'</span></button>';
   }
   function buildPins(){
     const visible=archipelagoSites.filter(archipelagoSiteVisible);
-    const clouds=archipelagoRegions.filter(region=>!state.archipelago.opened.includes(region.id));
+    const opened=new Set(state.archipelago.opened);
+    const radar=archipelagoRadarLevel();
+    const frontier=new Map();
+    for(const region of archipelagoRegions){
+      if(opened.has(region.id))continue;
+      const neighbour=chartRegionNeighbour(region,opened);
+      if(neighbour)frontier.set(region,neighbour);
+    }
     pins.innerHTML=visible.map(site=>marker(site,site.kind,escape(site.name),
-      site.kind==='home'?'home':site.kind==='ai'?'shield':site.kind==='village'?'flag':site.resource)).join('')+
-      clouds.map(region=>marker(region,'fog','Radar '+region.radar,'map')).join('');
-    pins.querySelectorAll('[data-chart-target]').forEach(pin=>{
+      site.kind==='resource'?site.resource:'islandPlayer')).join('')+
+      Array.from(frontier.keys(),region=>radar<region.radar?marker(region,'fog','Radar '+region.radar,'map'):
+        marker(region,'fog',num(region.gold),'gold')).join('');
+    markers=Array.from(pins.querySelectorAll('[data-chart-target]'),pin=>{
       const node=chartRegions.get(pin.dataset.chartTarget)||chartSites.get(pin.dataset.chartTarget);
+      const neighbour=frontier.get(node);
+      const x=node.x+(neighbour?(neighbour.x-node.x)*.38:0),y=node.y+(neighbour?(neighbour.y-node.y)*.3:0);
+      if(pin.dataset.kind!=='fog')pin.style.setProperty('--island-span',ArchipelagoArt.islandSize(node).ry+'px');
       pin.onclick=event=>{
         select(node);
         if(event.detail===0){
@@ -80,13 +98,22 @@ const ArchipelagoView=(()=>{
       };
       pin.onfocus=()=>{
         if(!pin.matches(':focus-visible'))return;
-        const [x,y]=screen(node.x,node.y);
-        if(x<55||x>w-55||y<118||y>h-123){cam.x=node.x;cam.y=node.y;clampChart();schedule();}
+        const [sx,sy]=screen(x,y);
+        if(sx<55||sx>w-55||sy<118||sy>h-123){cam.x=x;cam.y=y;clampChart();schedule();}
       };
+      return {pin,x,y};
     });
   }
   function select(node){
     selected=node;
+    clearTimeout(flash?.timer);
+    flash=null;
+    if(node&&chartRegions.has(node.id)&&!state.archipelago.opened.includes(node.id)){
+      const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const duration=reduced?440:740;
+      flash={region:node,end:performance.now()+duration,reduced,timer:setTimeout(schedule,duration)};
+    }
+    schedule();
     for(const pin of pins.querySelectorAll('[data-chart-target]'))pin.setAttribute('aria-pressed',String(pin.dataset.chartTarget===node?.id));
     renderPanel(true);
   }
@@ -105,7 +132,6 @@ const ArchipelagoView=(()=>{
     pins.querySelector('[data-chart-target="'+selected?.id+'"]')?.focus({preventScroll:true});
   }
   function funds(){
-    $('chartGold').textContent=sandboxResources?'Unlimited':num(state.res.gold);
     if(!scouting){
       $('chartTitle').textContent='Archipelago';
       const radar=archipelagoRadarLevel();
@@ -140,7 +166,7 @@ const ArchipelagoView=(()=>{
       html=heading(node.name,region.opened?'Charted waters':'Uncharted waters')+
         '<p class="chart-detail-copy">'+(region.opened?'Three islands are now on your chart.':
           region.reason==='Not enough gold'?'You need more gold to chart this region.':
-          'Radar level '+region.radar+' '+(region.reason?'required.':'is ready.'))+'</p>'+
+          region.reason?region.reason+'.':'Radar level '+region.radar+' is ready.')+'</p>'+
         (region.opened?'':'<div class="chart-actions">'+action('reveal','Reveal '+cost('gold',region.gold),{primary:true,disabled:!!region.reason})+'</div>');
     }else if(node.kind==='home'){
       html=heading(state.profile.name,'Home island')+'<div class="chart-actions">'+action('home','Return home',{primary:true,art:'home'})+'</div>';
@@ -250,9 +276,8 @@ const ArchipelagoView=(()=>{
     root=$('archipelago');surface=$('chartCanvas');pins=$('chartPins');panel=$('chartDetails');
     ctx=surface.getContext('2d');
     $('overviewButton').onclick=open;$('centreButton').onclick=close;
-    $('chartBack').onclick=backToChart;$('chartCenter').onclick=centre;
+    $('chartBack').onclick=backToChart;
     $('plus').onclick=()=>zoomBy(1.24);$('minus').onclick=()=>zoomBy(1/1.24);
-    $('harbourButton').onclick=()=>{close();A.clearSelection();A.visitHarbour();};
     window.addEventListener('resize',resize);
     surface.addEventListener('pointerdown',pointerDown);
     surface.addEventListener('pointermove',pointerMove);
@@ -289,14 +314,14 @@ const ArchipelagoView=(()=>{
   }
   function close(){
     if(!opened())return;
-    root.hidden=true;$('hudRoot').inert=false;$('hudRoot').classList.remove('chart-open');
+    root.hidden=true;$('hudRoot').inert=UI.isModalOpen();$('hudRoot').classList.remove('chart-open');
     $('overviewButton').setAttribute('aria-expanded','false');
     canvas.inert=false;
-    cancelAnimationFrame(frame);frame=0;
     pointers.clear();gesture=null;scouting=null;editing=false;buildingId=null;
     select(null);pins.hidden=false;$('chartBack').hidden=true;$('chartZoom').hidden=false;
-    (savedFocus?.id==='overviewButton'?savedFocus:$('overviewButton')).focus({preventScroll:true});
+    cancelAnimationFrame(frame);frame=0;
+    if(!UI.isModalOpen())(savedFocus?.id==='overviewButton'?savedFocus:$('overviewButton')).focus({preventScroll:true});
     resumeRendering();
   }
-  return {init,update,opened,resize};
+  return {init,update,opened,resize,close};
 })();

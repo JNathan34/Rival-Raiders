@@ -1,11 +1,14 @@
 const FriendNetworkUI=(()=>{
-  const onlineEdition='https://frontier-islands-multiplayer.jacobnathan1718.workers.dev/';
+  const onlineEdition='https://rivalraiders.plexpoint.uk/';
   const cloud=CloudVillage;
+  let googleScript;
   const e=value=>UI.escape(String(value));
   const action=(label,id,style='',iconName='')=>'<button type="button" class="ui-button '+style+'" data-friend-action="'+id+'">'+(iconName?icon(iconName,22):'')+e(label)+'</button>';
   const submit=(label,style='primary')=>'<button type="submit" class="ui-button '+style+'">'+e(label)+'</button>';
   function panel(title,html,wide=false){
-    UI.modal(title,'<section class="friends-content"><p class="friends-feedback" role="status" hidden></p>'+html+'</section>',[],'friends');
+    const privacy=title==='Friends'||title==='Link Google account'?
+      '<footer class="friends-footer"><a class="ui-button friends-privacy" href="'+(cloud.hostEligible?'/privacy.html':onlineEdition+'privacy.html')+'" target="_blank" rel="noopener noreferrer">'+icon('shield',19)+'Privacy policy</a></footer>':'';
+    UI.modal(title,'<section class="friends-content"><p class="friends-feedback" role="status" hidden></p>'+html+privacy+'</section>',[],'friends');
     if(wide)$('dialogPanel').classList.add('friends-wide');
     return $('panelbody').querySelector('.friends-content');
   }
@@ -33,57 +36,94 @@ const FriendNetworkUI=(()=>{
     catch(error){if(root.isConnected)notice(root,error.message,true);}
     finally{controls.forEach(node=>{node.disabled=false;});}
   }
-  function transferTools(root){
-    control(root,'export',()=>cloud.exportVillage());
-    const file=root.querySelector('#friends-import');
-    if(file)file.onchange=()=>work(root,async()=>{
-      await cloud.importVillage(file.files[0]);
-      notice(root,'Village imported.');
+  function loadGoogle(){
+    if(globalThis.google?.accounts?.id)return Promise.resolve(globalThis.google.accounts.id);
+    return googleScript??=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='https://accounts.google.com/gsi/client';script.async=true;
+      const fail=()=>{
+        clearTimeout(timeout);script.remove();googleScript=null;
+        reject(new Error('Google sign-in could not load. Try again.'));
+      };
+      const timeout=setTimeout(fail,12000);
+      script.onerror=fail;
+      script.onload=()=>{
+        const google=globalThis.google?.accounts?.id;
+        if(!google){fail();return;}
+        clearTimeout(timeout);resolve(google);
+      };
+      document.head.append(script);
     });
-    if(cloud.hasBackup())control(root,'backup',()=>cloud.exportVillage(true));
   }
-  const backupButton=()=>cloud.hasBackup()?action('Download village backup','backup','ghost'):'';
-  function transferMarkup(allowImport){
-    return '<div class="friends-actions">'+action('Export village','export','ghost')+
-      (allowImport?'<label class="friends-import">Import village<input id="friends-import" type="file" accept=".json,application/json"></label>':'')+
-      backupButton()+'</div>';
+  async function renderGoogle(root,linkExisting=false){
+    const button=root.querySelector('.friends-google-button');
+    const retry=root.querySelector('[data-friend-action="retry-google"]');
+    retry.hidden=true;button.textContent='Loading Google sign-in…';
+    try{
+      const [google,{clientId,nonce}]=await Promise.all([loadGoogle(),cloud.api('auth/google/challenge','POST',{link:linkExisting})]);
+      if(!root.isConnected||!UI.isModalOpen())return;
+      button.textContent='';
+      google.initialize({client_id:clientId,nonce,ux_mode:'popup',callback:({credential})=>{
+        if(!root.isConnected||!UI.isModalOpen())return;
+        button.hidden=true;
+        work(root,async()=>{
+          try{
+            await cloud.signInWithGoogle(credential,nonce,linkExisting);
+            if(root.isConnected&&UI.isModalOpen())await showFriends();
+          }catch(error){
+            button.textContent='';retry.hidden=false;
+            throw error;
+          }
+        });
+      }});
+      const width=Math.min(340,Math.floor(button.clientWidth));
+      google.renderButton(button,{size:'large',theme:'filled_blue',text:'signin_with',shape:'pill',width});
+    }catch(error){
+      if(root.isConnected){button.textContent='';retry.hidden=false;notice(root,error.message,true);}
+    }
   }
-  function guests(available){
+  const googleControls=()=>'<div class="friends-section friends-google"><div class="friends-google-button" aria-live="polite"></div>'+
+    action('Retry Google sign-in','retry-google','ghost')+'</div>';
+  function setupGoogle(root,linkExisting=false){
+    control(root,'retry-google',()=>{
+      root.querySelector('.friends-google-button').hidden=false;
+      return renderGoogle(root,linkExisting);
+    });
+    return renderGoogle(root,linkExisting);
+  }
+  function linkGoogle(){
+    const root=panel('Link Google account','<p>Choose the Google account you use for Google Play. Once linked, it opens this village on your other devices.</p>'+
+      googleControls()+'<div class="friends-actions">'+action('Back to friends','back')+'</div>');
+    control(root,'back',showFriends);
+    return setupGoogle(root,true);
+  }
+  function guests(available,googleEnabled=false){
     const html=available?
       '<p>Save this village online to play it across devices and visit friends.</p>'+
-      action('Connect this village','connect','primary','friends')+
-      '<div class="friends-section"><h3>Already connected on another device?</h3>'+
-      '<form id="friends-signin"><label for="friends-key">Private sign-in key</label>'+
-      '<div class="friends-field"><input id="friends-key" name="key" type="password" autocomplete="off" spellcheck="false" maxlength="64" required>'+submit('Sign in')+'</div>'+
-      '<small>Signing in loads your cloud village. This device’s village is backed up first.</small></form></div>':
-      '<p>Open Frontier Islands online to connect a village. You can export your current village here, then import it in the online edition.</p>'+
+      (googleEnabled?googleControls():'<p>Google sign-in is temporarily unavailable.</p>'):
+      '<p>Open Rival Raiders online to sign in and visit friends.</p>'+
       '<a class="ui-button primary" href="'+onlineEdition+'" target="_blank" rel="noopener noreferrer">Open online edition</a>';
-    const root=panel('Friends',html+transferMarkup(true));
-    if(available){
-      control(root,'connect',async()=>{await cloud.start();if(root.isConnected)showKey(true);});
-      form(root,'friends-signin',async data=>{await cloud.signIn(data.get('key'));if(root.isConnected)await showFriends();});
-    }
-    transferTools(root);
+    const root=panel('Friends',html);
+    if(googleEnabled)setupGoogle(root);
   }
   function villageStatus(){
     if(cloud.phase==='conflict')return 'Cloud save needs attention';
     if(cloud.lastError)return cloud.lastError;
     if(cloud.phase==='offline')return 'Waiting for connection';
-    return cloud.link.dirty?'Changes saved on this device. Sync pending.':'Cloud save up to date';
+    return cloud.link.dirty?'Saving to the cloud…':'Cloud save up to date';
+  }
+  function refreshSyncStatus(){
+    const node=$('friends-sync-status');
+    if(node&&cloud.link&&!node.closest('.friends-content').querySelector('[data-friend-action="recover"]')&&cloud.phase==='conflict'){
+      showFriends();return;
+    }
+    if(node&&cloud.link)node.textContent=villageStatus();
   }
   async function copy(root,id,success){
     const field=root.querySelector('#'+id);
     field.focus();field.select();
     try{await navigator.clipboard.writeText(field.value);notice(root,success);}
     catch{notice(root,'Selected. Use your device’s copy command.');}
-  }
-  function showKey(firstTime=false){
-    const root=panel('Private sign-in key',
-      '<p>'+ (firstTime?'Your cloud village is ready. ':'')+'Keep this key somewhere safe. Enter it on another device to open your village. Anyone with the key can access your account.</p>'+
-      '<label for="friends-private">Your key</label><div class="friends-field"><input id="friends-private" type="text" value="'+e(cloud.link.key)+'" readonly autocomplete="off" spellcheck="false">'+
-      action('Copy key','copy','primary')+'</div><div class="friends-actions">'+action('Back to friends','back','')+'</div>');
-    control(root,'copy',()=>copy(root,'friends-private','Private key copied.'));
-    control(root,'back',showFriends);
   }
   function row(friend){
     const key=friend.id;
@@ -96,26 +136,29 @@ const FriendNetworkUI=(()=>{
     const initial=panel('Friends','<p role="status">Opening your friends list…</p>');
     try{
       await cloud.check();
-      const { friends }=await cloud.api('friends');
+      const [{friends},{google,googleLinked}]=await Promise.all([cloud.api('friends'),cloud.api('auth/methods')]);
       if(!initial.isConnected)return;
+      const linkActions=google&&!googleLinked?action('Link Google account','link-google'):'';
+      const signOut=googleLinked?action('Sign out','signout','ghost'):'';
       const root=panel('Friends',
-        '<div class="friends-account"><div><strong>'+e(villageStatus())+'</strong><small>Share your friend code to connect.</small></div>'+
+        '<div class="friends-account"><div><strong id="friends-sync-status">'+e(villageStatus())+'</strong><small>'+
+        (googleLinked?'Google account linked. Share your friend code to connect.':'Share your friend code to connect.')+'</small></div>'+
         '<div class="friends-field"><input id="friends-code" value="'+e(cloud.link.player.friendCode)+'" aria-label="Your friend code" readonly>'+
         action('Copy code','copy-code')+'</div></div>'+
         '<div class="friends-actions">'+(cloud.phase==='conflict'?action('Load cloud village','recover','primary'):action('Sync now','sync'))+
-        action('Sign-in key','key')+action('Raid log','raids')+'</div>'+
+        linkActions+action('Raid log','raids')+'</div>'+
         '<div class="friends-section"><h3>Add a friend</h3><form id="friends-add">'+
         '<label for="friends-add-code">Friend code</label><div class="friends-field"><input id="friends-add-code" name="code" placeholder="8 characters" required maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false">'+submit('Send request')+'</div></form>'+
         '<small>Accepted friends can scout your saved village and raid for a share of exposed resources.</small></div>'+
         '<div class="friends-list">'+(friends.length?friends.map(row).join(''):'<p>No friends yet.</p>')+'</div>'+
-        '<div class="friends-actions">'+backupButton()+action('Sign out','signout','ghost')+'</div>');
+        (signOut?'<div class="friends-actions">'+signOut+'</div>':''));
       control(root,'copy-code',()=>copy(root,'friends-code','Friend code copied.'));
-      control(root,'key',showKey);
+      if(linkActions)control(root,'link-google',linkGoogle);
       control(root,'raids',()=>showRaids(root));
-      control(root,'signout',async()=>{await cloud.disconnect();guests(true);});
+      if(signOut)control(root,'signout',async()=>{await cloud.disconnect();await open();});
       if(cloud.phase==='conflict'){
         control(root,'recover',()=>{
-          UI.modal('Load cloud village?','<p>The latest online village will open here. You can download this device’s backup from Friends.</p>',[
+          UI.modal('Load cloud village?','<p>Open the latest online village on this device? A copy of this device’s progress is kept locally.</p>',[
             {label:'Cancel',onClick:showFriends},
             {label:'Load village',primary:true,onClick:async()=>{
               try{await cloud.recover();await showFriends();}catch(error){toast(error.message);}
@@ -123,7 +166,6 @@ const FriendNetworkUI=(()=>{
           ],'friends');
         });
       }else control(root,'sync',async()=>{await cloud.flush();if(root.isConnected)await showFriends();});
-      if(cloud.hasBackup())control(root,'backup',()=>cloud.exportVillage(true));
       form(root,'friends-add',async data=>{
         await cloud.api('friends','POST',{code:data.get('code')});
         if(root.isConnected)await showFriends();
@@ -139,11 +181,11 @@ const FriendNetworkUI=(()=>{
       }
     }catch(error){
       if(!initial.isConnected)return;
-      const root=panel('Friends','<div class="friends-actions">'+action('Retry','retry','primary')+action('Sign out','signout')+backupButton()+'</div>');
+      const canSignOut=cloud.link.method==='google';
+      const root=panel('Friends','<div class="friends-actions">'+action('Retry','retry','primary')+(canSignOut?action('Sign out','signout'):'')+'</div>');
       notice(root,error.message,true);
       control(root,'retry',showFriends);
-      control(root,'signout',async()=>{await cloud.disconnect();guests(true);});
-      if(cloud.hasBackup())control(root,'backup',()=>cloud.exportVillage(true));
+      if(canSignOut)control(root,'signout',async()=>{await cloud.disconnect();await open();});
     }
   }
   const hasAttackSquad=()=>state.landingCraft.some(craft=>{
@@ -235,10 +277,9 @@ const FriendNetworkUI=(()=>{
   async function open(){
     if(cloud.link){await showFriends();return;}
     if(!cloud.hostEligible){guests(false);return;}
-    const root=panel('Friends','<p role="status">Connecting to Frontier Islands…</p>');
-    let available=true;
-    try{await cloud.api('health');}catch{available=false;}
-    if(root.isConnected)guests(available);
+    const root=panel('Friends','<p role="status">Connecting to Rival Raiders…</p>');
+    const status=await cloud.api('health').catch(()=>null);
+    if(root.isConnected)guests(!!status?.multiplayer,status?.google);
   }
-  return {open};
+  return {open,refreshSyncStatus};
 })();

@@ -1,16 +1,16 @@
-# Contributing to Frontier Islands
+# Contributing to Rival Raiders
 
-Frontier Islands is an evolving browser village builder. Useful contributions include reproducible bug reports, clearer interaction feedback, responsive interface improvements, and focused changes to building, editing or expansion.
+Rival Raiders is an evolving browser village builder. Useful contributions include reproducible bug reports, clearer interaction feedback, responsive interface improvements, and focused changes to building, editing or expansion.
 
-For a larger feature, open a [feature request](https://github.com/JNathan34/Frontier-Islands/issues/new?template=feature_request.yml) describing the player’s goal and proposed scope before investing in a large change. For a bug, use the [bug report form](https://github.com/JNathan34/Frontier-Islands/issues/new?template=bug_report.yml) with the steps that reproduce it.
+For a larger feature, describe the player’s goal and proposed scope in a [feature request](https://github.com/JNathan34/Rival-Raiders/issues/new?template=feature_request.yml). For a bug, include steps to reproduce it in the [bug report form](https://github.com/JNathan34/Rival-Raiders/issues/new?template=bug_report.yml).
 
 ## Set up locally
 
 Python 3 builds the standalone game. Node.js 24 and npm run the regression suites and the local multiplayer server.
 
 ```sh
-git clone https://github.com/JNathan34/Frontier-Islands.git
-cd Frontier-Islands
+git clone https://github.com/JNathan34/Rival-Raiders.git
+cd Rival-Raiders
 python3 build.py
 python3 -m http.server 8000 --directory dist
 ```
@@ -28,7 +28,7 @@ Edit `src/`, then rebuild. The files in `dist/` are generated and should be comm
 | Resources, saves and costs | `src/game-core.js` |
 | Construction, layout editing and input | `src/game-actions.js` |
 | Panels, catalogue and interface actions | `src/game-ui.js` |
-| Interface styling and structure | `src/game-ui.css`, `src/game-body.html` |
+| Interface styling and structure | `src/game-ui.css`, `src/mobile-ui.css`, `src/game-body.html` |
 | Original SVG illustrations | `src/ui-icons.js` |
 | Buildings, vegetation and world rendering | The model, environment and renderer files in `src/` |
 | Friend requests, cloud saves and raids | `src/cloud-village.js`, `multiplayer/` |

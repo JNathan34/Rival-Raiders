@@ -31,50 +31,87 @@ const OUTSKIRTS_DISTANCE=18;
 const treeHarvest={young:{gold:250,wood:20},mature:{gold:700,wood:45},ancient:{gold:2000,wood:90}};
 /*__ELEMENTAL_STATUES__*/
 const types={
- hq:{name:'Headquarters',category:'economy',size:3,cost:{gold:230,wood:200},description:'Sets your population limit and unlocks buildings and builders as you upgrade it.',buildSeconds:60,unlock:1,health:2400},
- cottage:{name:'Residence',category:'economy',size:2,cost:{wood:150},description:'Houses islanders and earns gold.',buildSeconds:3,unlock:1,yield:'gold',rate:120,health:650},
- farm:{name:'Farm',category:'economy',size:2,cost:{gold:100,wood:75},description:'Feeds the population and grows wheat to collect.',buildSeconds:15,unlock:1,yield:'wheat',rate:115,health:500},
- lumber:{name:'Sawmill',category:'economy',size:2,cost:{wood:50},description:'A spinning blade turns logs into planks for your village.',buildSeconds:3,unlock:1,yield:'wood',rate:120,health:850},
- quarry:{name:'Stone Quarry',category:'economy',size:2,cost:{wood:200},description:'Cuts stone for buildings and upgrades.',buildSeconds:3,unlock:2,yield:'stone',rate:120,health:850},
- ironmine:{name:'Iron Mine',category:'economy',size:2,cost:{wood:600,stone:200},description:'Hauls ore from a hillside shaft and smelts it into iron.',buildSeconds:3,unlock:3,yield:'iron',rate:120,health:1250},
- mine:{name:'Gold Mine',category:'economy',size:2,cost:{wood:6200,stone:1600,iron:420},description:'Extracts gold. Collect its output to fund upgrades and forest clearance.',buildSeconds:60,unlock:6,yield:'gold',rate:360,health:900},
- barracks:{name:'Barracks',category:'army',size:2,cost:{gold:300,wood:200,stone:150},description:'Trains your village guard and increases army capacity.',buildSeconds:45,unlock:1,health:1200,troops:10},
- windmill:{name:'Windmill',category:'economy',size:2,cost:{gold:180,wood:160,stone:80},description:'Its sails turn over the village fields.',buildSeconds:45,unlock:1,health:800,retired:true},
- forge:{name:'Blacksmith',category:'army',size:2,cost:{gold:350,wood:200,stone:240},description:'A foundry workshop with a hot forge, metalworking equipment and brick chimneys.',buildSeconds:60,unlock:1,health:1300,retired:true},
- tower:{name:'Watchtower',category:'defense',size:1,cost:{wood:100},description:'A compact lookout. Upgrade its defenses as the village grows.',buildSeconds:3,unlock:1,health:1300,damage:35,range:5},
- cannon:{name:'Cannon',category:'defense',size:1,cost:{wood:11600,stone:2030},description:'A heavy village defense with a cast-iron barrel.',buildSeconds:3,unlock:6,health:1100,damage:55,range:4},
- mortar:{name:'Mortar',category:'defense',size:1,cost:{wood:1180},description:'A reinforced mortar emplacement for the outer defenses.',buildSeconds:3,unlock:4,health:1000,damage:85,range:7},
- machinegun:{name:'Machine Gun',category:'defense',size:1,cost:{wood:3300},description:'A rapid-fire turret for short-range village defense.',buildSeconds:3,unlock:4,health:975,damage:42,range:3},
- flamethrower:{name:'Flamethrower',category:'defense',size:1,cost:{wood:11500,stone:3500,iron:800},description:'An armoured emplacement for the village’s closest approaches.',buildSeconds:3,unlock:9,health:1150,damage:52,range:2},
- rocketlauncher:{name:'Rocket Launcher',category:'defense',size:2,cost:{wood:22500,stone:12000,iron:4500},description:'A long-range defense with a rotating cluster of launch pods.',buildSeconds:3,unlock:13,health:1650,damage:145,range:10,maxLevel:15},
- emplauncher:{name:'EMP Launcher',category:'defense',size:1,cost:{wood:45000,stone:29000,iron:17000},description:'A compact pulse defense with a scanning emitter and reinforced power cells.',buildSeconds:28800,unlock:17,health:1450,damage:95,range:6,maxLevel:10},
- landmine:{name:'Land Mine',category:'defense',size:1,plot:false,cost:{gold:50,wood:30,stone:15},description:'A low-profile perimeter defense with an amber marker.',buildSeconds:0,unlock:2,health:180,maxLevel:1},
- antitankmine:{name:'Anti-Tank Mine',category:'defense',size:1,plot:false,cost:{wood:1200,stone:450,iron:120},description:'A heavy perimeter defense with a reinforced red housing and two amber markers.',buildSeconds:0,unlock:10,health:320,maxLevel:1},
- empmine:{name:'EMP Mine',category:'defense',size:1,plot:false,cost:{wood:5200,stone:3500,iron:2000},description:'A compact pulse defense with a glowing blue core held in a bronze cradle.',buildSeconds:0,unlock:21,health:240,maxLevel:1},
- wall:{name:'Wall',category:'defense',size:1,cost:{gold:15,wood:16},description:'Drag a line to build connected walls. Upgrade from timber through cut stone to reinforced coastal alloy.',buildSeconds:0,unlock:1,wall:true,health:650,maxLevel:8},
+ hq:{name:'Headquarters',category:'economy',size:3,cost:{gold:230,wood:200},description:'Sets your population limit and unlocks buildings and builders as you upgrade it.',unlock:1,health:2400},
+ cottage:{name:'Residence',category:'economy',size:2,cost:{wood:150},description:'Houses islanders and earns gold.',unlock:1,yield:'gold',rate:120,health:650},
+ farm:{name:'Farm',category:'economy',size:2,cost:{gold:100,wood:75},description:'Feeds the population and grows wheat to collect.',unlock:1,yield:'wheat',rate:115,health:500},
+ lumber:{name:'Sawmill',category:'economy',size:2,cost:{wood:50},description:'A spinning blade turns logs into planks for your village.',unlock:1,yield:'wood',rate:120,health:850},
+ quarry:{name:'Stone Quarry',category:'economy',size:2,cost:{wood:200},description:'Cuts stone for buildings and upgrades.',unlock:2,yield:'stone',rate:120,health:850},
+ ironmine:{name:'Iron Mine',category:'economy',size:2,cost:{wood:600,stone:200},description:'Hauls ore from a hillside shaft and smelts it into iron.',unlock:3,yield:'iron',rate:120,health:1250},
+ mine:{name:'Gold Mine',category:'economy',size:2,cost:{wood:6200,stone:1600,iron:420},description:'Extracts gold. Collect its output to fund upgrades and forest clearance.',unlock:6,yield:'gold',rate:360,health:900},
+ barracks:{name:'Barracks',category:'army',size:2,cost:{gold:300,wood:200,stone:150},description:'Trains your village guard and increases army capacity.',unlock:1,health:1200,troops:10},
+ windmill:{name:'Windmill',category:'economy',size:2,cost:{gold:180,wood:160,stone:80},description:'Its sails turn over the village fields.',unlock:1,health:800,retired:true},
+ forge:{name:'Blacksmith',category:'army',size:2,cost:{gold:350,wood:200,stone:240},description:'A foundry workshop with a hot forge, metalworking equipment and brick chimneys.',unlock:1,health:1300,retired:true},
+ tower:{name:'Watchtower',category:'defense',size:1,cost:{wood:100},description:'A compact lookout. Upgrade its defenses as the village grows.',unlock:1,health:1300,damage:35,range:5},
+ cannon:{name:'Cannon',category:'defense',size:1,cost:{wood:11600,stone:2030},description:'A heavy village defense with a cast-iron barrel.',unlock:6,health:1100,damage:55,range:4},
+ mortar:{name:'Mortar',category:'defense',size:1,cost:{wood:1180},description:'A reinforced mortar emplacement for the outer defenses.',unlock:4,health:1000,damage:85,range:7},
+ machinegun:{name:'Machine Gun',category:'defense',size:1,cost:{wood:3300},description:'A rapid-fire turret for short-range village defense.',unlock:4,health:975,damage:42,range:3},
+ flamethrower:{name:'Flamethrower',category:'defense',size:1,cost:{wood:11500,stone:3500,iron:800},description:'An armoured emplacement for the village’s closest approaches.',unlock:9,health:1150,damage:52,range:2},
+ rocketlauncher:{name:'Rocket Launcher',category:'defense',size:2,cost:{wood:22500,stone:12000,iron:4500},description:'A long-range defense with a rotating cluster of launch pods.',unlock:13,health:1650,damage:145,range:10,maxLevel:15},
+ emplauncher:{name:'EMP Launcher',category:'defense',size:1,cost:{wood:45000,stone:29000,iron:17000},description:'A compact pulse defense with a scanning emitter and reinforced power cells.',unlock:17,health:1450,damage:95,range:6,maxLevel:10},
+ landmine:{name:'Land Mine',category:'defense',size:1,plot:false,cost:{gold:50,wood:30,stone:15},description:'A low-profile perimeter defense with an amber marker.',unlock:2,health:180,maxLevel:1},
+ antitankmine:{name:'Anti-Tank Mine',category:'defense',size:1,plot:false,cost:{wood:1200,stone:450,iron:120},description:'A heavy perimeter defense with a reinforced red housing and two amber markers.',unlock:10,health:320,maxLevel:1},
+ empmine:{name:'EMP Mine',category:'defense',size:1,plot:false,cost:{wood:5200,stone:3500,iron:2000},description:'A compact pulse defense with a glowing blue core held in a bronze cradle.',unlock:21,health:240,maxLevel:1},
+ wall:{name:'Wall',category:'defense',size:1,cost:{gold:15,wood:16},description:'Drag a line to build connected walls. Upgrade from timber through cut stone to reinforced coastal alloy.',unlock:1,wall:true,health:650,maxLevel:8},
  stonewall:{name:'Stone Wall',category:'defense',size:1,replacedBy:'wall'},
  gate:{name:'Village Gate',category:'defense',size:1,retired:true},
  warehouse:{name:'Warehouse',size:2,retired:true},
- goldstorage:{name:'Gold Storage',category:'economy',size:2,cost:{wood:130},description:'A secure vault for the village’s gold.',buildSeconds:3,unlock:1,health:1700,capacity:[15000,25000,40000,80000,150000,250000,500000],stores:['gold']},
- woodstorage:{name:'Wood Storage',category:'economy',size:2,cost:{wood:320},description:'A covered yard for storing planks.',buildSeconds:3,unlock:2,health:1300,capacity:[25000,50000,100000,150000,200000,300000,500000],stores:['wood']},
- stonestorage:{name:'Stone Storage',category:'economy',size:2,cost:{wood:2300,stone:160},description:'A masonry yard for stored stone.',buildSeconds:3,unlock:3,health:1500,capacity:[8000,16000,32000,64000,125000,250000,500000],stores:['stone']},
- ironstorage:{name:'Iron Storage',category:'economy',size:2,cost:{wood:3900,stone:1000,iron:120},description:'A sheltered depot for iron ingots.',buildSeconds:3,unlock:4,health:1600,capacity:[8000,16000,32000,64000,125000,250000],stores:['iron']},
- bunker:{name:'Vault',category:'economy',size:2,cost:{wood:300},description:'Fully protects its own reserves and shields a percentage of resources in village storage and production buildings.',buildSeconds:3,unlock:2,stores:raidableResources},
- armycamp:{name:'Army Camp',category:'army',size:2,cost:{gold:450,wood:260,stone:100},description:'A dedicated encampment with 20 troop spaces at level 1.',buildSeconds:60,unlock:2,health:800,troops:20},
- radar:{name:'Radar',category:'army',size:2,cost:{},description:'Unlocks more areas of the Archipelago as you upgrade it.',buildSeconds:300,unlock:1,health:1000,maxLevel:5},
- sculptor:{name:'Sculptor',category:'army',size:2,cost:{wood:2800,stone:750},description:'Refines power stones and carves elemental statues. Upgrade it to deploy more statues.',buildSeconds:7200,unlock:5,health:1250,maxLevel:8},
- statuestorage:{name:'Statue Storage',category:'army',size:2,cost:{wood:48000,stone:28000,iron:10000},description:'Keeps completed statues in reserve until you place them. Each level adds one space.',buildSeconds:21600,unlock:13,health:2000,maxLevel:6},
+ goldstorage:{name:'Gold Storage',category:'economy',size:2,cost:{wood:130},description:'A secure vault for the village’s gold.',unlock:1,health:1700,capacity:[15000,25000,40000,80000,150000,250000,500000],stores:['gold']},
+ woodstorage:{name:'Wood Storage',category:'economy',size:2,cost:{wood:320},description:'A covered yard for storing planks.',unlock:2,health:1300,capacity:[25000,50000,100000,150000,200000,300000,500000],stores:['wood']},
+ stonestorage:{name:'Stone Storage',category:'economy',size:2,cost:{wood:2300,stone:160},description:'A masonry yard for stored stone.',unlock:3,health:1500,capacity:[8000,16000,32000,64000,125000,250000,500000],stores:['stone']},
+ ironstorage:{name:'Iron Storage',category:'economy',size:2,cost:{wood:3900,stone:1000,iron:120},description:'A sheltered depot for iron ingots.',unlock:4,health:1600,capacity:[8000,16000,32000,64000,125000,250000],stores:['iron']},
+ bunker:{name:'Vault',category:'economy',size:2,cost:{wood:300},description:'Fully protects its own reserves and shields a percentage of resources in village storage and production buildings.',unlock:2,stores:raidableResources},
+ armycamp:{name:'Army Camp',category:'army',size:2,cost:{gold:450,wood:260,stone:100},description:'A dedicated encampment with 20 troop spaces at level 1.',unlock:2,health:800,troops:20},
+ radar:{name:'Radar',category:'army',size:2,cost:{},description:'Unlocks more areas of the Archipelago as you upgrade it.',unlock:1,health:1000,maxLevel:5},
+ sculptor:{name:'Sculptor',category:'army',size:2,cost:{wood:2800,stone:750},description:'Refines power stones and carves elemental statues. Upgrade it to deploy more statues.',unlock:5,health:1250,maxLevel:8},
+ statuestorage:{name:'Statue Storage',category:'army',size:2,cost:{wood:48000,stone:28000,iron:10000},description:'Keeps completed statues in reserve until you place them. Each level adds one space.',unlock:13,health:2000,maxLevel:6},
  ...Object.fromEntries(Object.entries(statueElements).map(([element,info])=>[element+'statue',{
-  name:info.name+' Statue',category:'decor',size:1,plot:false,cost:{},description:'An elemental statue carved by the Sculptor.',buildSeconds:0,unlock:5,health:600,maxLevel:3,statueElement:element
+  name:info.name+' Statue',category:'decor',size:1,plot:false,cost:{},description:'An elemental statue carved by the Sculptor.',unlock:5,health:600,maxLevel:3,statueElement:element
  }])),
- market:{name:'Market',category:'economy',size:2,cost:{gold:750,wood:330,stone:180},description:'Earns gold and lets you buy stone from visiting traders.',buildSeconds:75,unlock:2,yield:'gold',rate:165,health:850},
- builderhut:{name:'Builder’s Lodge',category:'economy',size:2,cost:{gold:740,wood:380,stone:220},description:'Provides extra homes for islanders. Builder slots unlock with Headquarters upgrades.',buildSeconds:90,unlock:2,health:850},
- statue:{name:'Guardian Statue',category:'decor',size:1,cost:{gold:150,stone:100},description:'A carved guardian watching over your settlement.',buildSeconds:0,unlock:1,health:900,retired:true},
- fountain:{name:'Garden Fountain',category:'decor',size:2,cost:{gold:280,stone:180},description:'A sculpted stone fountain for the centre of your gardens.',buildSeconds:0,unlock:1,health:800,maxLevel:1},
- flowerbed:{name:'Flower Garden',category:'decor',size:1,cost:{gold:45,wood:20},description:'A raised bed of colourful flowers with a neat timber border.',buildSeconds:0,unlock:1,health:200,maxLevel:1},
- lantern:{name:'Lantern',category:'decor',size:1,cost:{gold:40,wood:15,stone:10},description:'A warm lantern to line your paths and village entrances.',buildSeconds:0,unlock:1,health:250,maxLevel:1}
+ market:{name:'Market',category:'economy',size:2,cost:{gold:750,wood:330,stone:180},description:'Earns gold and lets you buy stone from visiting traders.',unlock:2,yield:'gold',rate:165,health:850},
+ builderhut:{name:'Builder’s Lodge',category:'economy',size:2,cost:{gold:740,wood:380,stone:220},description:'Provides extra homes for islanders. Builder slots unlock with Headquarters upgrades.',unlock:2,health:850},
+ statue:{name:'Guardian Statue',category:'decor',size:1,cost:{gold:150,stone:100},description:'A carved guardian watching over your settlement.',unlock:1,health:900,retired:true},
+ fountain:{name:'Garden Fountain',category:'decor',size:2,cost:{gold:280,stone:180},description:'A sculpted stone fountain for the centre of your gardens.',unlock:1,health:800,maxLevel:1},
+ flowerbed:{name:'Flower Garden',category:'decor',size:1,cost:{gold:45,wood:20},description:'A raised bed of colourful flowers with a neat timber border.',unlock:1,health:200,maxLevel:1},
+ lantern:{name:'Lantern',category:'decor',size:1,cost:{gold:40,wood:15,stone:10},description:'A warm lantern to line your paths and village entrances.',unlock:1,health:250,maxLevel:1}
 };
 function activeBuildingType(type){const t=types[type];return !!t&&!t.retired&&!t.replacedBy&&!t.statueElement;}
+// Construction and upgrades in minutes, indexed by the displayed target level minus one.
+// Published Boom Beach schedules use the longer early timings from before the catch-up update.
+// Frontier-only tiers continue the closest building's curve.
+const constructionMinutes={
+ hq:[1,5,60,120,300,360,420,480,600,720,840,1080,1320,1440,1680,1920,2160,2400,2640,2880,3120,3360,3600,3840,4080],
+ cottage:[2,5,45,105,135,210,240],
+ lumber:[2,5,30,105,150,360,480,600,720,840,1200,1440,1680],
+ quarry:[75,210,300,360,420,480,600,720,840,960,1200,1440,1680],
+ ironmine:[120,165,225,240,360,720,840,960,1080,1200,1440,1680,1920],
+ mine:[180,240,360,480,600,720,900,1080,1200,1440],
+ farm:[5,15,30,75,150,240],
+ goldstorage:[2,30,120,180,240,300,360],
+ woodstorage:[2,15,60,90,135,225,300],
+ stonestorage:[60,105,150,195,300,360,420],
+ ironstorage:[120,165,225,240,300,480],
+ bunker:[15,90,120,150,180],
+ tower:[1,5,15,60,75,105,135,150,210,240,300,360,420,480,600],
+ mortar:[30,60,105,135,165,195,240,300,360,420,480,600,720,840,960],
+ machinegun:[60,75,105,120,135,150,180,240,300,360,420,480,600,720,840],
+ cannon:[120,135,165,210,240,300,360,420,480,540,600,720,840,960,1080],
+ flamethrower:[165,225,240,300,360,420,480,540,600,720,840,960,1080],
+ rocketlauncher:[300,360,420,480,600,720,840,960,1080,1200,1440,1680,1920,2040,2160],
+ emplauncher:[480,600,720,840,1080,1200,1440,1800,2160,2280],
+ radar:[2,15,60,105,135],
+ sculptor:[30,60,120,600,1080,1440,2160,2880],
+ statuestorage:[360,1320,1680,2040,2400,2760],
+ barracks:[30,45,60,90,120,180,240],
+ armycamp:[20,45,75,120,180],
+ market:[20,40,75,120,180],
+ builderhut:[15,30,60,90,150],
+ wall:[0,1,2,3,5,8,12,20],
+ landingCraft:[2]
+};
+for(const [type,definition] of Object.entries(types)){
+ definition.buildSeconds=(constructionMinutes[type]?.[0]??0)*60;
+}
+
 // Authored model numbers. Each row is shown as a contiguous sequence in play.
 const buildingModelLevels={
  lumber:[1,3,4,6,7,8,9,13,17,22,23,24,25],
@@ -203,7 +240,7 @@ const harbourDocks=[
  {x:harbourPierX,y:harbourApproach.y+.10}
 ];
 const landingCraftCosts=[{wood:550,gold:220},{wood:900,gold:350},{wood:1550,gold:600,stone:220},{wood:2700,gold:1000,stone:600}];
-const landingCraftSeconds=3;
+const landingCraftSeconds=constructionMinutes.landingCraft[0]*60;
 const landingCraftCatalog={
  name:'Landing Craft',category:'army',description:'Carries a squad of troops. Built at the next available harbour berth.'
 };
@@ -333,7 +370,12 @@ function normalizeLandingCraft(raw,now,headquarters){
   const craft=raw.find(value=>value?.berth===id);
   if(!craft)return [];
   const clean={berth:id};
-  if(Number.isFinite(craft.buildEndsAt)&&craft.buildEndsAt>0&&craft.buildEndsAt<=now+MAX_CONSTRUCTION_LOOKAHEAD)clean.buildEndsAt=craft.buildEndsAt;
+  if(Number.isFinite(craft.buildEndsAt)&&craft.buildEndsAt>0&&craft.buildEndsAt<=now+MAX_CONSTRUCTION_LOOKAHEAD){
+   clean.buildEndsAt=craft.buildEndsAt;
+   // Original saves only recorded the deadline of the three-second harbour job.
+   clean.jobDuration=Number.isFinite(craft.jobDuration)&&craft.jobDuration>0
+    ?Math.min(craft.jobDuration,MAX_CONSTRUCTION_LOOKAHEAD):3000;
+  }
   const squad=craft.squad,troop=squad&&Object.hasOwn(landingTroops,squad.type)?landingTroops[squad.type]:null;
   if(!clean.buildEndsAt&&troop&&Number.isSafeInteger(squad.count)&&squad.count>0){
    const count=Math.min(squad.count,Math.floor(landingCraftCapacity(headquarters)/troop.space));
@@ -544,9 +586,9 @@ function obstacleInfo(n){
   const reason=editSession?'Save or cancel your layout first':!afford(cost)?'Not enough gold':'';
   return {name,cost,reward,allowed:!reason,reason,kind};
 }
-function save(){
+function save(immediate=true){
  try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}
- try{globalThis.CloudVillage?.notify();}catch{}
+ try{globalThis.CloudVillage?.notify(immediate);}catch{}
  return true;
 }
 function toast(text){if(typeof UI!=='undefined')UI.toast(text);}
@@ -758,32 +800,27 @@ function buildInfo(type){
   !afford(t.cost)?'Not enough resources':t.buildSeconds>0&&!builderInfo().free?'All builders are busy':'';
  return {allowed:!reason,reason,cost:t.cost,seconds:t.buildSeconds,count,maxCount,requiredLevel:t.unlock,locked};
 }
-// Boom Beach Wiki and OG Dashboard schedules, indexed by the target level minus two.
-// Frontier's extended building levels continue on from the last reference timer.
-const quick=3/60;
-const constructionProgression={
- hq:{minutes:[quick,15,30,45,60,90,120,240,360,600,840,1080,1440,1680,1920,2160,2400,2640,2880,3120,3360,3600,3840,4080]},
- cottage:{minutes:[quick,15,30,45,60,240,480,720,1200,1440,1680,1920],hq:[1,2,3,4,6,9,13,16,19,24,25,29]},
- lumber:{minutes:[quick,15,30,45,60,180,360,540,840,1200],hq:[2,4,4,5,7,9,12,15,17,26]},
- quarry:{minutes:[15,45,120,240,360,480,600,780,960,1200],hq:[4,7,9,10,12,13,14,16,18,27]},
- ironmine:{minutes:[30,60,120,240,720,840,960,1080,1200,1440],hq:[6,8,11,13,15,16,17,18,19,28]},
- tower:{minutes:[quick,quick,15,15,30,45,60,90,120,240,360,420,480,600,720,840,960,1200,1440,1560,1680,1800,1920,2040],hq:[3,3,4,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21,22,23,24,25]},
- mortar:{minutes:[15,15,30,45,60,90,120,180,300,480,600,720,840,960,1080,1200,1440,1680,1920,2040,2160,2280,2400,2520],hq:[4,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,20,21,22,23,23,24]},
- machinegun:{minutes:[quick,15,15,30,30,45,60,120,240,360,480,600,720,840,960,1080,1200,1320,1440,1560,1680,1800,1920,2040],hq:[4,5,5,6,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]},
- cannon:{minutes:[15,30,45,60,90,150,240,360,480,600,720,840,960,1080,1200,1320,1440,1680,1920,2040,2160,2280,2400,2520],hq:[6,7,8,9,10,11,12,13,14,15,15,16,16,17,17,18,18,19,20,21,22,23,24,25]},
- flamethrower:{minutes:[15,60,120,180,240,360,480,600,720,840,960,1080,1200,1320,1440,1680,1800,1920,2040,2160,2280,2400,2520,2580],hq:[9,10,11,11,12,13,14,14,15,16,17,17,18,19,20,20,21,22,23,23,24,25,26,27]},
- rocketlauncher:{minutes:[360,420,480,600,720,840,960,1080,1200,1440,1680,1920,2040,2160],hq:[13,14,14,15,16,16,17,18,19,19,20,20,21,23]},
- emplauncher:{minutes:[600,720,840,1080,1200,1440,1800,2160,2280],hq:[17,18,18,19,19,20,20,20,21]},
- radar:{minutes:[15,60,240,720],hq:[5,8,12,16]},
- sculptor:{minutes:[240,480,720,1080,1440,2160,2880],hq:[6,8,10,12,15,18,20]},
- statuestorage:{minutes:[1320,1680,2040,2400,2760],hq:[15,17,19,21,25]},
- goldstorage:{minutes:[quick,15,30,30,45,60,240,480,720,1440,1800,2160,2880],hq:[3,3,4,5,6,8,10,13,15,20,22,25,27]},
- woodstorage:{minutes:[quick,15,30,45,60,180,360,540,720,900,1080,1260,1440],hq:[3,4,5,7,9,11,13,15,17,19,22,25,28]},
- stonestorage:{minutes:[30,60,120,240,360,420,480,600,720,840,960,1080,1320],hq:[5,7,9,11,12,13,14,15,17,20,22,25,29]},
- ironstorage:{minutes:[30,60,120,240,480,600,720,840,960,1080,1200,1320],hq:[6,8,10,12,14,15,16,17,19,21,23,25]},
- bunker:{minutes:[15,30,45,60,90,120,240,360,480,600,720,840,1080,1200,1440,1560,1680,1920,2400,2880,3360,3840],hq:[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,19,20,24,26,28]}
+const upgradeHeadquartersLevels={
+ cottage:[1,2,3,4,6,9,13,16,19,24,25,29],
+ lumber:[2,4,4,5,7,9,12,15,17,26],
+ quarry:[4,7,9,10,12,13,14,16,18,27],
+ ironmine:[6,8,11,13,15,16,17,18,19,28],
+ tower:[3,3,4,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21,22,23,24,25],
+ mortar:[4,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,20,21,22,23,23,24],
+ machinegun:[4,5,5,6,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25],
+ cannon:[6,7,8,9,10,11,12,13,14,15,15,16,16,17,17,18,18,19,20,21,22,23,24,25],
+ flamethrower:[9,10,11,11,12,13,14,14,15,16,17,17,18,19,20,20,21,22,23,23,24,25,26,27],
+ rocketlauncher:[13,14,14,15,16,16,17,18,19,19,20,20,21,23],
+ emplauncher:[17,18,18,19,19,20,20,20,21],
+ radar:[5,8,12,16],
+ sculptor:[6,8,10,12,15,18,20],
+ statuestorage:[15,17,19,21,25],
+ goldstorage:[3,3,4,5,6,8,10,13,15,20,22,25,27],
+ woodstorage:[3,4,5,7,9,11,13,15,17,19,22,25,28],
+ stonestorage:[5,7,9,11,12,13,14,15,17,20,22,25,29],
+ ironstorage:[6,8,10,12,14,15,16,17,19,21,23,25],
+ bunker:[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,19,20,24,26,28]
 };
-const villageUpgradeMinutes=[5,15,30,45,60,90,120,180,240,360,480,600,720,840,960,1080,1200,1320,1440,1560,1680,1800,1920,2040];
 const frontierUpgradeMilestones={
  barracks:[[4,4],[9,10],[13,14],[18,19],[25,25]],
  forge:[[6,6],[12,13],[18,19],[25,25]]
@@ -825,9 +862,8 @@ function upgradeQuote(type,level){
   const costLevel=Math.floor((level+buildingStatLevel(type,level))/2);
   const growth=expensive?1.43**Math.min(costLevel,6)*1.15**Math.max(0,costLevel-6):
    1.52**Math.min(costLevel,9)*1.23**Math.max(0,costLevel-9);
-  const rules=constructionProgression[type],timeIndex=nextStatLevel-2;
-  const minutes=rules?rules.minutes[timeIndex]??(rules.minutes.at(-1)+120*(timeIndex-rules.minutes.length+1)):villageUpgradeMinutes[timeIndex];
-  const seconds=t.buildSeconds&&level<cap?Math.round(minutes*60):0;
+  const requiredLevels=upgradeHeadquartersLevels[type];
+  const seconds=level<cap?(constructionMinutes[type]?.[nextLevel-1]??0)*60:0;
   const earlyCost=earlyUpgradeCosts[type]?.[nextLevel];
   const cost=earlyCost?{...earlyCost}:type==='hq'?{
    wood:Math.round(25000*1.19**(nextLevel-6)/100)*100,
@@ -838,11 +874,11 @@ function upgradeQuote(type,level){
    if(type!=='quarry'&&nextLevel>=5&&!cost.stone)cost.stone=Math.ceil(growth*45);
    if(type!=='ironmine'&&nextLevel>=8&&!cost.iron)cost.iron=Math.ceil(growth*24);
   }
-  const referenceHq=rules?.hq?.[nextLevel-2];
+  const referenceHq=requiredLevels?.[nextLevel-2];
   const milestone=frontierUpgradeMilestones[type]?.findLast(([target])=>nextLevel>=target)?.[1]||1;
   const latestHq=shorter?MAX_BUILDING_LEVEL-(cap-nextLevel):MAX_BUILDING_LEVEL;
   const requiredLevel=type==='hq'?1:Math.min(latestHq,Math.max(t.unlock,milestone,
-   shorter&&nextLevel>4?nextStatLevel-1:1,referenceHq??Math.max(nextLevel-1,rules?.hq?.at(-1)||1)));
+   shorter&&nextLevel>4?nextStatLevel-1:1,referenceHq??Math.max(nextLevel-1,requiredLevels?.at(-1)||1)));
   quote={cost,seconds,nextLevel,requiredLevel,maxed:level>=cap};
   upgradeQuotes.set(key,quote);
  }
@@ -924,6 +960,7 @@ function advanceSimulation(now=Date.now()){
   if(!craft.buildEndsAt||craft.buildEndsAt>now)continue;
   if(now-craft.buildEndsAt<1700)finishedAudibly=true;
   delete craft.buildEndsAt;
+  delete craft.jobDuration;
   changed=true;
  }
  state.lastTick=now;

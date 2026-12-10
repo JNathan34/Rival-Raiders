@@ -16,7 +16,6 @@
       </div>
       <div class="status-row"><span class="mode-pill" id="modePill" hidden>Editing layout</span><span class="mode-pill" id="sandboxPill" hidden>Sandbox</span></div>
     </div>
-    <div class="resource-bar" id="resources" aria-label="Village resources"></div>
   </header>
   <nav class="village-dock" id="mainDock" aria-label="Village actions">
     <button class="dock-button build-primary" id="buildButton"><span data-icon="build" data-icon-size="56"></span><strong>Build</strong></button>
@@ -61,14 +60,11 @@
       <h1 id="chartTitle">Archipelago</h1>
       <p id="chartRadar"></p>
     </div>
-    <div class="chart-balance" aria-label="Gold balance"><span data-icon="gold" data-icon-size="30"></span><strong id="chartGold"></strong></div>
   </header>
   <aside class="chart-details" id="chartDetails" aria-label="Chart selection" hidden></aside>
   <p class="visually-hidden" id="chartStatus" role="status"></p>
   <nav class="chart-controls" id="cameraControls" aria-label="Archipelago navigation">
     <div class="chart-zoom" id="chartZoom">
-      <button id="harbourButton" aria-label="Visit the landing craft harbour" title="Landing craft harbour"><span data-icon="harbour" data-icon-size="24"></span></button>
-      <button id="chartCenter" aria-label="Centre chart on home island" title="Centre chart"><span data-icon="map" data-icon-size="23"></span></button>
       <button id="minus" aria-label="Zoom out"><span data-icon="minus" data-icon-size="24"></span></button>
       <button id="plus" aria-label="Zoom in"><span data-icon="plus" data-icon-size="24"></span></button>
     </div>
@@ -76,6 +72,7 @@
     <button class="map-button map-action" id="centreButton" aria-label="Return home"><span data-icon="home" data-icon-size="34"></span><strong>Home</strong></button>
   </nav>
 </section>
+<div class="resource-bar" id="resources" aria-label="Village resources"></div>
 <div class="overlay" id="overlay" hidden>
   <section class="dialog-panel" id="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="paneltitle" tabindex="-1">
     <header class="dialog-header">
@@ -102,4 +99,17 @@
 <canvas id="rewardEffects" aria-hidden="true" width="1" height="1" hidden></canvas>
 <span class="visually-hidden" id="resourceStatus" role="status"></span>
 <span class="visually-hidden" id="questNoticeStatus" role="status"></span>
-<div id="loading" role="status" aria-live="polite"><div class="loading-card"><div class="loading-crest" data-icon="home" data-icon-size="76"></div><h1 id="loadingTitle">Loading Oakhaven</h1><div class="load-track"><i id="loadProgress"></i></div></div></div>
+<div id="loading" aria-labelledby="loadingBrand">
+  <img class="loading-art" src="__RIVAL_RAIDERS_SCENE__" alt="" fetchpriority="high">
+  <div class="loading-content">
+    <h1 id="loadingBrand"><img class="loading-logo" src="__RIVAL_RAIDERS_LOGO__" width="1180" height="590" alt="Rival Raiders" fetchpriority="high"></h1>
+    <div class="loading-meter">
+      <div class="loading-status"><p id="loadingTitle" role="status">Loading Oakhaven</p><span id="loadingPercent" aria-hidden="true">0%</span></div>
+      <progress id="loadProgress" max="100" value="0" aria-label="Island loading progress"></progress>
+    </div>
+  </div>
+</div>
+<dialog id="rotateScreen" aria-labelledby="rotateScreenTitle">
+  <h2 id="rotateScreenTitle" tabindex="-1">Turn your phone sideways</h2>
+  <p>Rival Raiders plays in landscape.</p>
+</dialog>

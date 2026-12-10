@@ -3,7 +3,7 @@
   "sources": [
     {
       "file": "src/game-core.js",
-      "sha256": "c7ce4fdf4734d20c10130d15743183fba6d53dd2194a3dcb2f1c2d119fe7f752"
+      "sha256": "a0db979580bf284f3dfbd61b80af5950394bb03952b5b205fb61bff2a8fffd6a"
     },
     {
       "file": "src/daily-quests.js",
@@ -11,10 +11,10 @@
     },
     {
       "file": "src/game-actions.js",
-      "sha256": "57c70c6ac13afeaeedcd676a65222a256b9955e29accf4ec9bb7efdee0e10d33"
+      "sha256": "6ed2c31c06f67c92bc2722fcaa787838fce39975885c63853e63b76ed1a4cedb"
     }
   ],
-  "passed": 84,
+  "passed": 85,
   "failed": 0,
   "results": [
     {
@@ -138,7 +138,7 @@
       "ok": true,
       "detail": {
         "builders": 1,
-        "constructionSeconds": 12
+        "constructionSeconds": 60
       }
     },
     {
@@ -158,7 +158,7 @@
       "ok": true
     },
     {
-      "name": "published construction timers and gates apply to normal builds and upgrades",
+      "name": "published construction timers follow the displayed level and cover every upgrade",
       "ok": true
     },
     {
@@ -185,7 +185,7 @@
       "name": "an upgrade charges once and its stale action cannot buy a later level",
       "ok": true,
       "detail": {
-        "seconds": 3,
+        "seconds": 300,
         "cost": {
           "wood": 600
         }
@@ -200,7 +200,7 @@
       "ok": true,
       "detail": {
         "cost": {
-          "gems": 1
+          "gems": 12
         },
         "freedBuilders": 1
       }
@@ -290,6 +290,10 @@
     },
     {
       "name": "charted regions require a completed Radar and spend gold once across reloads",
+      "ok": true
+    },
+    {
+      "name": "new chart regions open from the neighbouring coast and persist by ID",
       "ok": true
     },
     {
