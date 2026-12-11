@@ -1,25 +1,24 @@
 const FriendNetworkUI=(()=>{
   const onlineEdition='https://rivalraiders.plexpoint.uk/';
   const cloud=CloudVillage;
-  let googleScript;
+  let googleScript,ownProfile=null,profileOwner=null,usernameChangeAvailableAt=null;
   const e=value=>UI.escape(String(value));
   const action=(label,id,style='',iconName='')=>'<button type="button" class="ui-button '+style+'" data-friend-action="'+id+'">'+(iconName?icon(iconName,22):'')+e(label)+'</button>';
   const submit=(label,style='primary')=>'<button type="submit" class="ui-button '+style+'">'+e(label)+'</button>';
-  function panel(title,html,wide=false){
-    const privacy=title==='Friends'||title==='Link Google account'?
-      '<footer class="friends-footer"><a class="ui-button friends-privacy" href="'+(cloud.hostEligible?'/privacy.html':onlineEdition+'privacy.html')+'" target="_blank" rel="noopener noreferrer">'+icon('shield',19)+'Privacy policy</a></footer>':'';
-    UI.modal(title,'<section class="friends-content"><p class="friends-feedback" role="status" hidden></p>'+html+privacy+'</section>',[],'friends');
-    if(wide)$('dialogPanel').classList.add('friends-wide');
+  function panel(title,html){
+    UI.modal(title,'<section class="friends-content"><p class="friends-feedback" role="status" hidden></p>'+html+'</section>',[],'friends');
     return $('panelbody').querySelector('.friends-content');
   }
+  const currentPanel=root=>root.isConnected&&UI.isModalOpen();
   function notice(root,message,error=false){
     const target=root.querySelector('.friends-feedback');
     target.textContent=message;
     target.hidden=!message;
     target.classList.toggle('error',error);
+    if(error)target.scrollIntoView?.({block:'nearest'});
   }
-  function control(root,id,callback){
-    root.querySelector('[data-friend-action="'+id+'"]').onclick=()=>work(root,callback);
+  function control(root,id,callback,feedbackRoot=root){
+    root.querySelector('[data-friend-action="'+id+'"]').onclick=()=>work(feedbackRoot,callback);
   }
   function form(root,id,callback){
     root.querySelector('#'+id).onsubmit=event=>{
@@ -29,7 +28,7 @@ const FriendNetworkUI=(()=>{
     };
   }
   async function work(root,callback){
-    const controls=[...root.querySelectorAll('button,input')].filter(node=>!node.disabled&&!node.readOnly);
+    const controls=[...root.querySelectorAll('button,input,textarea')].filter(node=>!node.disabled&&!node.readOnly);
     controls.forEach(node=>{node.disabled=true;});
     notice(root,'');
     try{await callback();}
@@ -58,18 +57,20 @@ const FriendNetworkUI=(()=>{
   async function renderGoogle(root,linkExisting=false){
     const button=root.querySelector('.friends-google-button');
     const retry=root.querySelector('[data-friend-action="retry-google"]');
+    const current=()=>button.isConnected&&!root.hidden;
     retry.hidden=true;button.textContent='Loading Google sign-in…';
     try{
-      const [google,{clientId,nonce}]=await Promise.all([loadGoogle(),cloud.api('auth/google/challenge','POST',{link:linkExisting})]);
-      if(!root.isConnected||!UI.isModalOpen())return;
+      const [google,{clientId,nonce}]=await Promise.all([
+        loadGoogle(),cloud.api('auth/google/challenge','POST',{link:linkExisting},linkExisting?cloud.legacyKey:null)
+      ]);
+      if(!current())return;
       button.textContent='';
       google.initialize({client_id:clientId,nonce,ux_mode:'popup',callback:({credential})=>{
-        if(!root.isConnected||!UI.isModalOpen())return;
+        if(!current())return;
         button.hidden=true;
         work(root,async()=>{
           try{
             await cloud.signInWithGoogle(credential,nonce,linkExisting);
-            if(root.isConnected&&UI.isModalOpen())await showFriends();
           }catch(error){
             button.textContent='';retry.hidden=false;
             throw error;
@@ -79,7 +80,7 @@ const FriendNetworkUI=(()=>{
       const width=Math.min(340,Math.floor(button.clientWidth));
       google.renderButton(button,{size:'large',theme:'filled_blue',text:'signin_with',shape:'pill',width});
     }catch(error){
-      if(root.isConnected){button.textContent='';retry.hidden=false;notice(root,error.message,true);}
+      if(current()){button.textContent='';retry.hidden=false;notice(root,error.message,true);}
     }
   }
   const googleControls=()=>'<div class="friends-section friends-google"><div class="friends-google-button" aria-live="polite"></div>'+
@@ -91,195 +92,325 @@ const FriendNetworkUI=(()=>{
     });
     return renderGoogle(root,linkExisting);
   }
-  function linkGoogle(){
-    const root=panel('Link Google account','<p>Choose the Google account you use for Google Play. Once linked, it opens this village on your other devices.</p>'+
-      googleControls()+'<div class="friends-actions">'+action('Back to friends','back')+'</div>');
-    control(root,'back',showFriends);
-    return setupGoogle(root,true);
-  }
-  function guests(available,googleEnabled=false){
-    const html=available?
-      '<p>Save this village online to play it across devices and visit friends.</p>'+
-      (googleEnabled?googleControls():'<p>Google sign-in is temporarily unavailable.</p>'):
-      '<p>Open Rival Raiders online to sign in and visit friends.</p>'+
-      '<a class="ui-button primary" href="'+onlineEdition+'" target="_blank" rel="noopener noreferrer">Open online edition</a>';
-    const root=panel('Friends',html);
-    if(googleEnabled)setupGoogle(root);
-  }
-  function villageStatus(){
-    if(cloud.phase==='conflict')return 'Cloud save needs attention';
-    if(cloud.lastError)return cloud.lastError;
-    if(cloud.phase==='offline')return 'Waiting for connection';
-    return cloud.link.dirty?'Saving to the cloud…':'Cloud save up to date';
-  }
-  function refreshSyncStatus(){
-    const node=$('friends-sync-status');
-    if(node&&cloud.link&&!node.closest('.friends-content').querySelector('[data-friend-action="recover"]')&&cloud.phase==='conflict'){
-      showFriends();return;
+  function requireSignIn(message='',linkExisting=!!cloud.legacyKey){
+    const root=$('requiredSignIn');
+    if(!root)return;
+    root.hidden=false;
+    const heading=linkExisting?'Link your village':'Sign in to play';
+    const description=linkExisting?'Sign in with Google to keep this village, progress and friends.':'Use your Google account to open your village.';
+    const controls=cloud.hostEligible?
+      googleControls()+(cloud.legacyKey?action(linkExisting?'Open a different village':'Link this village','switch-sign-in','ghost'):''):
+      '<a class="ui-button primary" href="'+onlineEdition+'">Open Rival Raiders online</a>';
+    root.innerHTML='<h2 id="signInHeading" tabindex="-1">'+heading+'</h2><p>'+description+'</p>'+
+      '<p class="friends-feedback" role="status" hidden></p>'+controls+
+      '<a class="sign-in-privacy" href="'+(cloud.hostEligible?'/privacy.html':onlineEdition+'privacy.html')+'" target="_blank" rel="noopener noreferrer">Privacy policy</a>';
+    if(message)notice(root,message);
+    root.querySelector('#signInHeading').focus({preventScroll:true});
+    if(cloud.hostEligible){
+      if(cloud.legacyKey)control(root,'switch-sign-in',()=>requireSignIn('',!linkExisting));
+      void setupGoogle(root,linkExisting);
     }
-    if(node&&cloud.link)node.textContent=villageStatus();
   }
-  async function copy(root,id,success){
-    const field=root.querySelector('#'+id);
-    field.focus();field.select();
-    try{await navigator.clipboard.writeText(field.value);notice(root,success);}
-    catch{notice(root,'Selected. Use your device’s copy command.');}
+  async function loadProfile(){
+    const owner=cloud.link?.player.id;
+    if(!owner)return null;
+    const {profile,usernameChangeAvailableAt:availableAt}=await cloud.api('profile');
+    if(cloud.link?.player.id===owner){
+      ownProfile=profile;profileOwner=owner;usernameChangeAvailableAt=availableAt;UI.updateHUD();
+    }
+    return profile;
+  }
+  function avatar(profile,source=profile?.avatar){
+    const preset=raiderAvatarPresets.has(profile?.avatarPreset)?profile.avatarPreset:'';
+    const image=source||raiderPortraitArt[preset]||(preset==='raider'?'/rival-raiders-192.png':'');
+    if(image)return '<img class="player-avatar" src="'+e(image)+'" alt="" decoding="async">';
+    return '<span class="player-avatar" data-avatar-preset="'+preset+'" aria-hidden="true">'+icon(preset||'friends',34)+'</span>';
+  }
+  function identity(profile,{name,playerLevel},detail=''){
+    const rank=Number.isSafeInteger(playerLevel)&&playerLevel>0?
+      '<span class="village-rank friend-player-level" aria-hidden="true">'+e(playerLevel)+'</span>'+
+      '<span class="visually-hidden">Player level '+e(playerLevel)+'</span>':'';
+    return '<div class="player-identity"><div class="friend-avatar">'+avatar(profile)+rank+'</div><div><strong>'+
+      e(name||(profile?'@'+profile.username:'Player'))+'</strong>'+
+      (profile&&name?'<small>@'+e(profile.username)+'</small>':'')+(detail?'<small>'+e(detail)+'</small>':'')+'</div></div>';
+  }
+  async function makeProfilePicture(file){
+    if(!/^image\/(?:jpeg|png|webp|gif)$/.test(file.type)||file.size>10*1024*1024){
+      throw new Error('Choose a JPG, PNG, WebP or GIF up to 10 MB.');
+    }
+    const image=await createImageBitmap(file).catch(()=>{throw new Error('That picture could not be opened.');});
+    try{
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=192;
+      const ctx=canvas.getContext('2d'),side=Math.min(image.width,image.height);
+      ctx.fillStyle='#f4ead5';ctx.fillRect(0,0,192,192);
+      ctx.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,192,192);
+      return canvas.toDataURL('image/jpeg',.8).split(',')[1];
+    }finally{image.close();}
+  }
+  async function editProfile(){
+    const owner=cloud.link?.player.id;
+    if(!owner)return;
+    const back=()=>UI.showProfileOverview('accountProfile');
+    const pending=panel('Player profile','<p role="status">Loading your profile…</p>'+action('Back to profile','back','ghost'));
+    control(pending,'back',back);
+    let profile;
+    try{profile=await loadProfile();}
+    catch(error){
+      if(currentPanel(pending)){
+        pending.querySelector('[role="status"]:not(.friends-feedback)').hidden=true;
+        notice(pending,error.message,true);
+      }
+      return;
+    }
+    if(!currentPanel(pending)||cloud.link?.player.id!==owner)return;
+    const root=panel('Edit player profile',profileForm(profile,false,'Back to profile'));
+    bindProfileForm(root,profile,()=>currentPanel(root)&&cloud.link?.player.id===owner,async ({profile:saved,usernameChangeAvailableAt:availableAt})=>{
+      if(cloud.link?.player.id===owner){
+        ownProfile=saved;profileOwner=owner;usernameChangeAvailableAt=availableAt;UI.updateHUD();
+      }
+      await back();toast('Player profile saved');
+    },false,back);
+  }
+  function requireProfile(){
+    const setup=$('accountSetup'),profile={avatarPreset:'rook'};
+    setup.innerHTML='<h2 id="accountSetupTitle" tabindex="-1">Set up your account</h2>'+
+      '<p>Pick a username so friends can find you.</p><div class="friends-content">'+
+      '<p class="friends-feedback" role="status" hidden></p>'+profileForm(profile,true)+'</div>';
+    setup.hidden=false;
+    const root=setup.querySelector('.friends-content');
+    bindProfileForm(root,profile,()=>!setup.hidden&&cloud.phase==='setup',()=>cloud.checkSignIn(),true);
+    setup.querySelector('h2').focus({preventScroll:true});
+  }
+  const pictureGroups={crew:raiderCrew,companions:raiderCompanions,classic:legacyPortraits};
+  function profilePictures(selected){
+    const group=Object.keys(pictureGroups).find(key=>Object.hasOwn(pictureGroups[key],selected))||'crew';
+    const filters=Object.keys(pictureGroups).map(key=>'<button type="button" class="ui-button" data-picture-group="'+key+
+      '" aria-pressed="'+(key===group)+'">'+key[0].toUpperCase()+key.slice(1)+'</button>').join('');
+    const groups=Object.entries(pictureGroups).map(([key,options])=>'<div class="player-picture-grid" data-picture-grid="'+key+'"'+
+      (key===group?'':' hidden')+'>'+Object.entries(options).map(([id,option])=>'<button type="button" class="player-preset-choice" data-avatar-option="'+id+
+      '" aria-pressed="'+(selected===id)+'"'+(option.role?' title="'+e(option.role)+'"':'')+'>'+avatar({avatarPreset:id})+
+      '<span>'+e(option.name||option)+'</span></button>').join('')+'</div>').join('');
+    return '<fieldset class="player-picture-presets"><legend>Default pictures</legend><div class="player-picture-filters" role="group" aria-label="Picture categories">'+
+      filters+'</div>'+groups+'</fieldset>';
+  }
+  function profileForm(profile,setup=false,backLabel=''){
+    const locked=!setup&&usernameChangeAvailableAt>Date.now();
+    const timing=locked?'Next change available '+new Date(usernameChangeAvailableAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})+'.':
+      'You can change your username once every 30 days.';
+    return '<form id="friends-profile-form" class="player-profile-form">'+
+      '<div><label for="player-handle">Username</label><div class="friends-field"><input type="text" name="username" id="player-handle" value="'+
+      e(profile?.username||'')+'"'+(locked?' readonly':' required')+' pattern="[A-Za-z0-9_]{3,20}" aria-describedby="player-handle-status player-handle-help" autocomplete="username" autocapitalize="none" spellcheck="false"></div>'+
+      '<p id="player-handle-status" class="player-handle-status" role="status"></p>'+
+      '<small id="player-handle-help">'+(locked?'':'3–20 letters, numbers or underscores. ')+(setup?'':e(timing))+'</small>'+
+      '</div>'+
+      '<div class="player-picture-row"><div id="player-picture-preview" class="player-picture-preview">'+avatar(profile)+'</div>'+
+      '<div class="player-picture-controls"><label for="player-picture">Upload a picture</label>'+
+      '<input type="file" id="player-picture" accept="image/jpeg,image/png,image/webp,image/gif" aria-describedby="player-picture-help">'+
+      '<small id="player-picture-help">JPG, PNG, WebP or GIF up to 10 MB.</small>'+
+      (setup?'':'<div class="friends-actions" id="player-picture-remove"'+(profile?.avatar||profile?.avatarPreset?'':' hidden')+'>'+action('Remove picture','remove-picture','ghost')+'</div>')+'</div></div>'+
+      profilePictures(profile?.avatarPreset)+
+      '<div class="friends-actions profile-form-actions">'+(setup?action('Sign out','signout','ghost')+submit('Start playing'):
+        action(backLabel,'back')+submit('Save profile'))+'</div></form>';
+  }
+  function bindProfileForm(root,profile,isOpen,onSaved,setup=false,onBack){
+    const file=root.querySelector('#player-picture'),preview=root.querySelector('#player-picture-preview');
+    const remove=root.querySelector('#player-picture-remove');
+    const choices=[...root.querySelectorAll('[data-avatar-option]')];
+    const filters=[...root.querySelectorAll('[data-picture-group]')],grids=[...root.querySelectorAll('[data-picture-grid]')];
+    for(const filter of filters)filter.onclick=()=>{
+      for(const option of filters)option.setAttribute('aria-pressed',String(option===filter));
+      for(const grid of grids)grid.hidden=grid.dataset.pictureGrid!==filter.dataset.pictureGroup;
+    };
+    const username=root.querySelector('#player-handle'),status=root.querySelector('#player-handle-status');
+    let picture,preset=setup?profile.avatarPreset:undefined,checkTimer,checkVersion=0;
+    const current=()=>root.isConnected&&isOpen();
+    function usernameFormatError(value){
+      if(!value)return 'Enter a username.';
+      if(/\s/.test(value))return 'Spaces aren’t allowed. Try an underscore instead.';
+      if(/[^a-z0-9_]/i.test(value))return 'Use only A–Z letters, numbers or underscores.';
+      if(value.length<3)return 'Use at least 3 characters.';
+      if(value.length>20)return 'Use 20 characters or fewer.';
+      return '';
+    }
+    function usernameStatus(message,kind=''){
+      if(status.textContent!==message)status.textContent=message;
+      status.dataset.kind=kind;
+      username.setCustomValidity(kind==='error'?message:'');
+      if(kind==='error')username.setAttribute('aria-invalid','true');
+      else username.removeAttribute('aria-invalid');
+    }
+    username.oninvalid=event=>{
+      event.preventDefault();
+      const error=usernameFormatError(username.value);
+      if(error)usernameStatus(error,'error');
+      username.focus();
+    };
+    username.oninput=()=>{
+      clearTimeout(checkTimer);
+      const value=username.value,version=++checkVersion;
+      const error=value&&usernameFormatError(value);
+      if(error){usernameStatus(error,'error');return;}
+      usernameStatus('');
+      if(!value)return;
+      if(value===profile?.username){
+        usernameStatus('Your current username','available');return;
+      }
+      checkTimer=setTimeout(async()=>{
+        if(!current())return;
+        usernameStatus('Checking availability…');
+        try{
+          const {available}=await cloud.api('profile/username?username='+encodeURIComponent(value));
+          if(version===checkVersion&&current())usernameStatus(available?'Username available':'That username is already taken.',available?'available':'error');
+        }catch{
+          if(version===checkVersion&&current())usernameStatus('Could not check. You can try saving.');
+        }
+      },400);
+    };
+    function choosePicture(profile,source){
+      preview.innerHTML=avatar(profile,source);
+      if(remove)remove.hidden=!source&&!profile?.avatarPreset;
+      for(const choice of choices)choice.setAttribute('aria-pressed',String(choice.dataset.avatarOption===profile?.avatarPreset));
+    }
+    for(const choice of choices)choice.onclick=()=>{
+      file.value='';
+      picture=null;preset=choice.dataset.avatarOption;
+      choosePicture({avatarPreset:preset});
+    };
+    file.onchange=()=>work(root,async()=>{
+      const selected=file.files[0];
+      if(!selected)return;
+      try{picture=await makeProfilePicture(selected);}
+      catch(error){file.value='';throw error;}
+      preset=null;
+      choosePicture(null,'data:image/jpeg;base64,'+picture);
+    });
+    if(setup)control(root,'signout',()=>cloud.disconnect());
+    else{
+      control(root,'remove-picture',()=>{
+        file.value='';picture=preset=null;choosePicture(null);
+      });
+      control(root,'back',onBack);
+    }
+    form(root,'friends-profile-form',async data=>{
+      clearTimeout(checkTimer);checkVersion++;
+      notice(root,'Saving your profile…');
+      let saved;
+      try{
+        saved=await cloud.api('profile','PUT',{username:data.get('username'),avatar:picture,avatarPreset:preset});
+      }catch(error){
+        if(error.status!==409||error.code)throw error;
+        notice(root,'');
+        usernameStatus(error.message,'error');
+        username.scrollIntoView({block:'nearest'});
+        return;
+      }
+      if(current())await onSaved(saved);
+    });
+  }
+  async function showPlayerProfile(previous,id,query=''){
+    const {profile,village,status}=await cloud.api('profiles/'+id);
+    if(!currentPanel(previous))return;
+    const relation={accepted:'Friend',received:'Friend request received',sent:'Friend request sent'}[status];
+    const remove={accepted:'Unfriend',received:'Decline request',sent:'Cancel request'}[status];
+    const stats=[['star','Player level',village.playerLevel],['home','Headquarters',village.hq],['build','Buildings',village.buildings]];
+    const root=panel('Player profile','<div class="friends-account player-profile-summary">'+identity(profile,village,relation)+
+      '</div><dl class="friend-profile-stats">'+stats.map(([art,label,value])=>'<div>'+icon(art,28)+'<dt>'+e(label)+'</dt><dd>'+
+      e(value.toLocaleString())+'</dd></div>').join('')+'</dl>'+
+      '<div class="friends-actions friend-profile-actions">'+action('Back to friends','back')+
+      (status==='accepted'?action('Scout','scout','primary','map'):'')+
+      (remove?'<button type="button" class="ui-button" data-friend-action="remove" aria-expanded="false" aria-controls="friendRemoveConfirm">'+e(remove)+'</button>':'')+
+      '</div>'+(remove?'<section class="friend-remove-confirm" id="friendRemoveConfirm" aria-labelledby="friendRemoveTitle" hidden>'+
+        '<h3 id="friendRemoveTitle">'+e(remove)+' '+e(profile?'@'+profile.username:village.name)+'?</h3>'+
+        '<div class="friends-actions">'+action('Cancel','cancel-remove')+action(remove,'confirm-remove','danger')+'</div></section>':''));
+    control(root,'back',()=>showFriends(query));
+    if(status==='accepted')control(root,'scout',()=>showBase(root,id,query));
+    if(remove){
+      const trigger=root.querySelector('[data-friend-action="remove"]'),confirmation=$('friendRemoveConfirm');
+      function showConfirmation(open){
+        confirmation.hidden=!open;
+        trigger.setAttribute('aria-expanded',String(open));
+        (open?confirmation.querySelector('[data-friend-action="cancel-remove"]'):trigger).focus();
+      }
+      trigger.onclick=()=>showConfirmation(confirmation.hidden);
+      confirmation.querySelector('[data-friend-action="cancel-remove"]').onclick=()=>showConfirmation(false);
+      control(root,'confirm-remove',async()=>{
+        await cloud.api('friends/'+id,'DELETE');
+        if(currentPanel(root))await showFriends(query);
+      });
+    }
   }
   function row(friend){
     const key=friend.id;
-    const status=friend.status==='accepted'?'Headquarters level '+friend.hq:friend.status==='received'?'Wants to add you':'Request sent';
+    const status=friend.status==='accepted'?'Headquarters level '+friend.hq:friend.status==='received'?'Friend request received':'Friend request sent';
     const main=friend.status==='received'?action('Accept','accept-'+key,'primary'):friend.status==='accepted'?action('Scout','scout-'+key,'primary','map'):'';
-    const removeLabel=friend.status==='accepted'?'Remove':friend.status==='received'?'Decline':'Cancel request';
-    return '<article class="friend-row"><div><strong>'+e(friend.name)+'</strong><small>'+status+'</small></div><div class="friends-actions">'+main+action(removeLabel,'remove-'+key,'ghost')+'</div></article>';
+    return '<article class="friend-row">'+identity(friend.profile,friend,status)+'<div class="friends-actions">'+
+      action('Profile','profile-'+key)+main+'</div></article>';
   }
-  async function showFriends(){
+  async function showFriends(query='',focusAction=''){
+    if(!cloud.verified)return;
     const initial=panel('Friends','<p role="status">Opening your friends list…</p>');
     try{
-      await cloud.check();
-      const [{friends},{google,googleLinked}]=await Promise.all([cloud.api('friends'),cloud.api('auth/methods')]);
-      if(!initial.isConnected)return;
-      const linkActions=google&&!googleLinked?action('Link Google account','link-google'):'';
-      const signOut=googleLinked?action('Sign out','signout','ghost'):'';
+      const {friends}=await cloud.api('friends');
+      if(!currentPanel(initial)||!cloud.verified)return;
       const root=panel('Friends',
-        '<div class="friends-account"><div><strong id="friends-sync-status">'+e(villageStatus())+'</strong><small>'+
-        (googleLinked?'Google account linked. Share your friend code to connect.':'Share your friend code to connect.')+'</small></div>'+
-        '<div class="friends-field"><input id="friends-code" value="'+e(cloud.link.player.friendCode)+'" aria-label="Your friend code" readonly>'+
-        action('Copy code','copy-code')+'</div></div>'+
-        '<div class="friends-actions">'+(cloud.phase==='conflict'?action('Load cloud village','recover','primary'):action('Sync now','sync'))+
-        linkActions+action('Raid log','raids')+'</div>'+
-        '<div class="friends-section"><h3>Add a friend</h3><form id="friends-add">'+
-        '<label for="friends-add-code">Friend code</label><div class="friends-field"><input id="friends-add-code" name="code" placeholder="8 characters" required maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false">'+submit('Send request')+'</div></form>'+
-        '<small>Accepted friends can scout your saved village and raid for a share of exposed resources.</small></div>'+
-        '<div class="friends-list">'+(friends.length?friends.map(row).join(''):'<p>No friends yet.</p>')+'</div>'+
-        (signOut?'<div class="friends-actions">'+signOut+'</div>':''));
-      control(root,'copy-code',()=>copy(root,'friends-code','Friend code copied.'));
-      if(linkActions)control(root,'link-google',linkGoogle);
-      control(root,'raids',()=>showRaids(root));
-      if(signOut)control(root,'signout',async()=>{await cloud.disconnect();await open();});
-      if(cloud.phase==='conflict'){
-        control(root,'recover',()=>{
-          UI.modal('Load cloud village?','<p>Open the latest online village on this device? A copy of this device’s progress is kept locally.</p>',[
-            {label:'Cancel',onClick:showFriends},
-            {label:'Load village',primary:true,onClick:async()=>{
-              try{await cloud.recover();await showFriends();}catch(error){toast(error.message);}
-            }}
-          ],'friends');
-        });
-      }else control(root,'sync',async()=>{await cloud.flush();if(root.isConnected)await showFriends();});
-      form(root,'friends-add',async data=>{
-        await cloud.api('friends','POST',{code:data.get('code')});
-        if(root.isConnected)await showFriends();
-      });
+        '<div class="friends-section"><form id="friends-search">'+
+        '<label for="friends-username">Find by username</label><div class="friends-field"><input id="friends-username" type="search" name="username" placeholder="@username" value="'+e(query)+'" required minlength="2" maxlength="21" autocapitalize="none" autocomplete="off" spellcheck="false">'+submit('Search')+'</div></form>'+
+        '<div id="friends-search-results" role="region" aria-label="Search results" aria-live="polite"></div></div>'+
+        '<div class="friends-list" role="region" aria-label="Your friends">'+(friends.length?friends.map(row).join(''):'<p>No friends yet.</p>')+'</div>');
+      const search=async term=>{
+        const results=root.querySelector('#friends-search-results');
+        results.textContent='Searching…';
+        try{
+          const {players}=await cloud.api('profiles?q='+encodeURIComponent(term));
+          if(!currentPanel(root))return;
+          const status={sent:'Request sent',received:'Incoming request',accepted:'Friends'};
+          results.innerHTML=players.length?players.map(player=>
+            '<article class="friend-row">'+identity(player,player,status[player.status])+'<div class="friends-actions">'+
+            action('Profile','view-'+player.id)+(!player.status?action('Add friend','add-'+player.id,'primary'):'')+'</div></article>').join(''):
+            '<p>No usernames found.</p>';
+          for(const player of players){
+            control(results,'view-'+player.id,()=>showPlayerProfile(root,player.id,term),root);
+            if(!player.status)control(results,'add-'+player.id,async()=>{
+              await cloud.api('friends','POST',{playerId:player.id});
+              if(currentPanel(root))await showFriends(term);
+            },root);
+          }
+        }catch(error){results.textContent='';throw error;}
+      };
+      form(root,'friends-search',data=>search(data.get('username').trim()));
       for(const friend of friends){
-        if(friend.status==='accepted')control(root,'scout-'+friend.id,()=>showBase(root,friend.id));
+        control(root,'profile-'+friend.id,()=>showPlayerProfile(root,friend.id,query));
+        if(friend.status==='accepted')control(root,'scout-'+friend.id,()=>showBase(root,friend.id,query));
         if(friend.status==='received')control(root,'accept-'+friend.id,async()=>{
-          await cloud.api('friends/'+friend.id+'/accept','POST');if(root.isConnected)await showFriends();
-        });
-        control(root,'remove-'+friend.id,async()=>{
-          await cloud.api('friends/'+friend.id,'DELETE');if(root.isConnected)await showFriends();
+          await cloud.api('friends/'+friend.id+'/accept','POST');if(currentPanel(root))await showFriends(query);
         });
       }
+      if(query)await work(root,()=>search(query));
+      if(focusAction)requestAnimationFrame(()=>{
+        if(currentPanel(root))Array.from(root.querySelectorAll('[data-friend-action]')).find(button=>button.dataset.friendAction===focusAction)?.focus({preventScroll:true});
+      });
     }catch(error){
-      if(!initial.isConnected)return;
-      const canSignOut=cloud.link.method==='google';
-      const root=panel('Friends','<div class="friends-actions">'+action('Retry','retry','primary')+(canSignOut?action('Sign out','signout'):'')+'</div>');
+      if(!currentPanel(initial)||!cloud.verified)return;
+      const root=panel('Friends','<div class="friends-actions">'+action('Retry','retry','primary')+'</div>');
       notice(root,error.message,true);
-      control(root,'retry',showFriends);
-      if(canSignOut)control(root,'signout',async()=>{await cloud.disconnect();await open();});
+      control(root,'retry',()=>showFriends(query));
     }
   }
-  const hasAttackSquad=()=>state.landingCraft.some(craft=>{
-    const troop=landingTroops[craft.squad?.type];
-    return (!craft.buildEndsAt||craft.buildEndsAt<=Date.now())&&troop?.damage&&troop.unlock<=state.level;
-  });
-  async function showBase(previous,friend){
-    const { name,base,cost,availableAt,chart }=await cloud.api('friends/'+friend+'/base');
-    if(!previous.isConnected)return;
-    const cooldown=Math.ceil((availableAt-Date.now())/60000);
-    const reason=cooldown>0?'Island recovering · '+cooldown+' min':
-      cloud.phase==='conflict'?'Load your latest cloud village to raid.':sandboxResources?'Turn off Sandbox to raid.':
-      !hasAttackSquad()?'Load attacking troops onto a landing craft first.':
-      state.res.gold<cost?'You need more gold to raid.':'';
-    const root=panel(name,
-      '<div class="friends-base-meta"><strong>Headquarters level '+base.hq+'</strong><small>'+base.buildings.length+' buildings</small></div>'+
-      '<canvas class="friends-chart" width="720" height="432" role="img" aria-label="Scouted layout of '+e(name)+'"></canvas>'+
-      '<p aria-live="polite">'+(reason?e(reason):'Raids use your currently loaded squads. A failed raid can cost troops.')+'</p>'+
-      '<div class="friends-actions">'+action('Friends','back')+action('Scout again','refresh','ghost')+
-      '<button type="button" class="ui-button gold" data-friend-action="attack" '+(reason?'disabled':'')+'>'+
-      'Attack '+icon('gold',23)+e(cost.toLocaleString())+'</button></div>',true);
-    control(root,'back',showFriends);
-    control(root,'refresh',()=>showBase(root,friend));
-    let requestId;
-    control(root,'attack',async()=>{
-      requestId??=crypto.randomUUID();
-      const result=await cloud.attack(friend,chart,requestId);
-      if(root.isConnected)showResult(name,result);
+  async function showBase(previous,friend,query){
+    const {name,base}=await cloud.api('friends/'+friend+'/base');
+    if(!currentPanel(previous))return;
+    SceneTravel.go(()=>{
+      if(!currentPanel(previous))return;
+      UI.closeModal();
+      ArchipelagoView.visitFriend(friend,name,base,()=>showFriends(query,'scout-'+friend));
     });
-    drawBase(root.querySelector('canvas'),base);
-  }
-  function drawBase(canvas,base){
-    const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-    const roads=new Set(base.paths),buildings=base.buildings.filter(b=>Object.hasOwn(types,b.type));
-    const left=Math.min(...buildings.map(b=>b.x))-3,top=Math.min(...buildings.map(b=>b.y))-3;
-    const right=Math.max(...buildings.map(b=>b.x+types[b.type].size))+3;
-    const bottom=Math.max(...buildings.map(b=>b.y+types[b.type].size))+3;
-    const [midX,midY]=iso((left+right)/2,(top+bottom)/2);
-    const span=right-left+bottom-top,ratio=Math.min((w-35)/(span*32),(h-54)/(span*16+105),1);
-    const background=ctx.createLinearGradient(0,0,w,h);
-    background.addColorStop(0,'#13566f');background.addColorStop(1,'#258c92');
-    ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
-    ctx.translate(w/2-midX*ratio,h/2-midY*ratio+15);ctx.scale(ratio,ratio);
-    for(let x=left;x<right;x++)for(let y=top;y<bottom;y++){
-      const surface=land(x,y),a=iso(x,y),b=iso(x+1,y),c=iso(x+1,y+1),d=iso(x,y+1);
-      if(!surface)continue;
-      const color=roads.has(x+','+y)?'#dcb879':surface===1?'#ecd294':rand(x,y,122)>.5?'#84b64d':'#8abd50';
-      poly(ctx,[a,b,c,d],color);
-      ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
-    }
-    const cache=new Map(),sorted=buildings.sort((a,b)=>a.x+a.y+types[a.type].size-b.x-b.y-types[b.type].size);
-    for(const b of sorted){
-      const size=types[b.type].size,[x,y]=iso(b.x+size/2,b.y+size/2);
-      if(b.building){
-        ctx.fillStyle='#e0b270';ctx.beginPath();ctx.ellipse(x,y,size*21,size*10,0,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#8d5e37';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-7,y+4);ctx.lineTo(x-7,y-17);
-        ctx.lineTo(x+7,y-17);ctx.lineTo(x+7,y+4);ctx.stroke();
-        continue;
-      }
-      try{
-        const model=modelSprite(b.type,b.l,'full',2,{rotation:b.r},cache);
-        ctx.fillStyle='#2c4d2a43';ctx.beginPath();ctx.ellipse(x+7,y+2,size*24,size*11,0,0,Math.PI*2);ctx.fill();
-        ctx.drawImage(model.cv,x+model.x,y+model.y,model.w,model.h);
-      }catch{
-        ctx.fillStyle='#275c4e';ctx.fillRect(x-7,y-14,14,14);
-      }
-    }
-  }
-  function showResult(name,result){
-    const root=panel(result.won?'Raid won':'Raid repelled',
-      '<p>'+e(result.won?'You defeated '+name+'.':name+' held the line.')+'</p>'+
-      (result.casualties?'<p>'+result.casualties+' troops lost.</p>':'')+
-      '<div class="friends-section"><h3>Raid loot</h3>'+
-      UI.costMarkup(result.loot,{reward:true,freeLabel:'No loot collected'})+'</div>'+
-      '<div class="friends-actions">'+action('Back to friends','back','primary')+'</div>');
-    control(root,'back',showFriends);
-  }
-  async function showRaids(previous){
-    const { raids }=await cloud.api('raids');
-    if(!previous.isConnected)return;
-    const root=panel('Raid log',
-      '<div class="friends-list">'+(raids.length?raids.map(r=>
-        '<article class="friend-row"><div><strong>'+e(r.incoming?'Defense against '+r.name:'Raid on '+r.name)+'</strong>'+
-        '<small>'+e(new Date(r.at).toLocaleString())+' · '+(r.incoming?(r.won?'Base raided':'Defended'):(r.won?'Victory':'Repelled'))+'</small></div>'+
-        UI.costMarkup(r.loot,{reward:true,freeLabel:'No loot'})+'</article>').join(''):'<p>No raids yet.</p>')+'</div>'+
-      '<div class="friends-actions">'+action('Back to friends','back','primary')+'</div>');
-    control(root,'back',showFriends);
   }
   async function open(){
-    if(cloud.link){await showFriends();return;}
-    if(!cloud.hostEligible){guests(false);return;}
-    const root=panel('Friends','<p role="status">Connecting to Rival Raiders…</p>');
-    const status=await cloud.api('health').catch(()=>null);
-    if(root.isConnected)guests(!!status?.multiplayer,status?.google);
+    if(cloud.verified)await showFriends();
   }
-  return {open,refreshSyncStatus};
+  return {
+    open,loadProfile,editProfile,requireSignIn,requireProfile,avatar,
+    get profile(){return cloud.link&&cloud.link.player.id===profileOwner?ownProfile:null;}
+  };
 })();

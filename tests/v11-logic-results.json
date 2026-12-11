@@ -3,18 +3,18 @@
   "sources": [
     {
       "file": "src/game-core.js",
-      "sha256": "a0db979580bf284f3dfbd61b80af5950394bb03952b5b205fb61bff2a8fffd6a"
+      "sha256": "45f6b6a26bc5fec21c3cc76eee7881909cb8e065ef3221ff559f740cd14687e9"
     },
     {
       "file": "src/daily-quests.js",
-      "sha256": "506c516bdc9986f3b402e9200f001d4057fd01a61ed1a955f1a6a0663e64136b"
+      "sha256": "dddb465fb7186e67d1a3b06f552f155c012f986e5545352379c8b1d5a6da61df"
     },
     {
       "file": "src/game-actions.js",
-      "sha256": "6ed2c31c06f67c92bc2722fcaa787838fce39975885c63853e63b76ed1a4cedb"
+      "sha256": "5009f014632f203dcfd29d4653c89e7f17fc89ebe0e1f270d32dd8da206860f3"
     }
   ],
-  "passed": 85,
+  "passed": 100,
   "failed": 0,
   "results": [
     {
@@ -64,7 +64,7 @@
       "ok": true
     },
     {
-      "name": "village customization preserves level 25, resources and layout across save and reload",
+      "name": "village customization preserves legacy Headquarters progress, resources and layout across reload",
       "ok": true
     },
     {
@@ -158,11 +158,31 @@
       "ok": true
     },
     {
+      "name": "instant construction and upgrade spend only crystals and cannot complete twice",
+      "ok": true
+    },
+    {
+      "name": "Headquarters previews the unlocks granted by every upgrade",
+      "ok": true
+    },
+    {
+      "name": "the Build menu and Headquarters preview agree at every named building unlock",
+      "ok": true
+    },
+    {
       "name": "published construction timers follow the displayed level and cover every upgrade",
       "ok": true
     },
     {
+      "name": "all mine types have paid placements, Headquarters limits and upgraded stats with fixed art",
+      "ok": true
+    },
+    {
       "name": "a multi-day upgrade survives a reload and completes once while offline",
+      "ok": true
+    },
+    {
+      "name": "a compact Headquarters upgrade keeps its deadline, squad and earned benefits",
       "ok": true
     },
     {
@@ -206,7 +226,15 @@
       }
     },
     {
-      "name": "crystal speedup rejects insufficient currency and stale completed jobs",
+      "name": "the timer remains inspectable without crystals and a stale confirmation cannot charge",
+      "ok": true
+    },
+    {
+      "name": "cancelling a saved building job refunds half of each paid resource and releases its builder once",
+      "ok": true
+    },
+    {
+      "name": "cancelling an upgrade preserves the building or crew and rolls back a failed save",
       "ok": true
     },
     {
@@ -297,7 +325,15 @@
       "ok": true
     },
     {
-      "name": "future AI results remove the marker once and award only unlocked materials",
+      "name": "older charted regions keep their third site while future discoveries have two",
+      "ok": true
+    },
+    {
+      "name": "AI victories turn the base into a camp and award only unlocked materials",
+      "ok": true
+    },
+    {
+      "name": "liberated camps earn gold offline and can repel raids or be reclaimed",
       "ok": true
     },
     {
@@ -317,11 +353,11 @@
       "ok": true
     },
     {
-      "name": "one Radar can be built free at Headquarters level 1 and upgrades while offline",
+      "name": "new villages build their first Radar free at Headquarters level 1 and upgrade it while offline",
       "ok": true
     },
     {
-      "name": "the Vault unlocks at Headquarters level 2 and saves its gold and material reserves",
+      "name": "a Vault protects resources without adding storage capacity",
       "ok": true
     },
     {
@@ -329,15 +365,23 @@
       "ok": true
     },
     {
+      "name": "gunboat research charges once and upgrades only the selected ability after reload",
+      "ok": true
+    },
+    {
+      "name": "home defenses use the published stats for their displayed level",
+      "ok": true
+    },
+    {
       "name": "a Rocket Launcher builds with iron at Headquarters 13 and upgrades within its 15-level cap",
       "ok": true
     },
     {
-      "name": "one Iron Mine unlocks at Headquarters 3 and keeps iron in a separate balance",
+      "name": "one Iron Mine unlocks at Headquarters 10 and keeps iron in a separate balance",
       "ok": true
     },
     {
-      "name": "Iron Storage unlocks at Headquarters 4 and expands only iron capacity",
+      "name": "Iron Storage unlocks at Headquarters 9 and expands only iron capacity",
       "ok": true
     },
     {
@@ -361,11 +405,15 @@
       "ok": true
     },
     {
-      "name": "sandbox funds an entire upgrade chain without changing wallet or persisting the toggle",
+      "name": "Creative finishes an entire upgrade chain immediately without spending resources",
       "ok": true
     },
     {
-      "name": "a working market sells only the stone that fits and charges the matching gold",
+      "name": "older Creative construction and upgrades finish once when the village loads",
+      "ok": true
+    },
+    {
+      "name": "market trades are atomic, limited per offer and refreshed at local midnight",
       "ok": true
     },
     {
@@ -385,11 +433,23 @@
       "ok": true
     },
     {
+      "name": "existing crews that exceed the new limit refund the paid space once",
+      "ok": true
+    },
+    {
+      "name": "retired and oversized squads return their paid gold once without changing craft levels",
+      "ok": true
+    },
+    {
+      "name": "craft upgrades cost resources, finish offline, and expand one craft at a time",
+      "ok": true
+    },
+    {
       "name": "the daily quest pool has over 100 distinct tasks and rotates four eligible quests without yesterday’s repeats",
       "ok": true,
       "detail": {
-        "templates": 161,
-        "offered": 126
+        "templates": 164,
+        "offered": 125
       }
     },
     {

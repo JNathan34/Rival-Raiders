@@ -1,20 +1,32 @@
 # Rival Raiders multiplayer
 
-Open **Friends** in the [Cloudflare edition](https://rivalraiders.plexpoint.uk/). Choose **Sign in with Google** with the account you use for Google Play. If this browser is already connected to a village created before Google sign-in, select **Link Google account** to keep your village, friend code and friends. Share your friend code to add other players.
+Open [Rival Raiders](https://rivalraiders.plexpoint.uk/) and sign in with Google before playing. If this browser still has the old account key for a village, the sign-in screen offers to link that village to Google so you can keep your progress and friends.
+
+After signing in for the first time, choose a unique username and a default picture or upload your own. Choose **Start playing** to save your profile and open the island. Open the player and island profile from the top-left corner to edit your player details. You can change your picture at any time and change your username once every 30 days. Use **Find by username** in **Friends** to send a friend request.
 
 The [original address](https://frontier-islands-multiplayer.jacobnathan1718.workers.dev/) still serves the game. Sign in with the same Google account to open your cloud village at either address. Browser-only villages stay at the address where you created them.
 
 ## Friends and raids
 
-Enter a friend's code and have them accept the request. Accepted friends can scout each other's saved building and path layouts. Either player can remove the friendship at any time. To launch a raid, complete a landing craft, load an attacking squad and bring the gold shown on the Attack button.
+Search for a player's username and send a friend request. Once they accept, choose **Scout** to visit their saved Survival base, pan around, and inspect its buildings. Friend visits are read-only. Open their **Profile** to see their player level and Headquarters level or choose **Unfriend**.
 
-The server resolves the raid using the loaded troops and the saved defenses. A failed raid can cost troops. A successful raid can transfer a limited share of exposed gold, wood, stone or iron into the attacker's available storage. The Vault protects its reserves and a share of the rest. Raiding the same island again takes a 30-minute recovery period. The raid log records both attacks and defenses.
+You can attack rival outposts from the archipelago. Choose a spot inside the shoreline zone to deploy each craft, and use Flares to direct troops once you unlock them. Destroy the Headquarters before time runs out.
+
+The Worker also exposes player raid endpoints. It charges gold on departure and verifies battle orders before saving casualties and loot. Loot transfers only into available storage. The Vault protects its reserves and a share of exposed resources. Player raid endpoints enforce a 30-minute recovery period.
 
 ## Saves
 
-The online game saves to your device immediately and starts sending committed changes to the cloud. A connection failure keeps the local save and triggers automatic retries. **Sync now** in Friends retries pending changes. If both devices changed the same village, the game keeps a local backup before loading the latest cloud village.
+Committed changes save to the server. Returning to the game checks the server before you can play. Your browser keeps display and audio preferences and the sign-in cookie. Changes awaiting a server response stay in memory while the game is open. If your connection drops, keep the game open and reconnect to finish saving. One device can play at a time. Switching devices pauses play on the previous device and keeps it signed in. Choose **Play here** to load the latest cloud save on that device.
 
-This version supports friend raids and cloud saves. Combat resolves immediately without an interactive battlefield. The regular village simulation still runs on the device, so the service is intended for play between friends. Friend raids use server-side results, loot limits and save checks. Competitive play would require moving the village economy and progress validation to the server.
+Open **Settings → Islands** to switch between Survival and Creative. Creative starts with a Headquarters, unlimited resources and all buildings unlocked. Tap a clear plot to build instantly or tap Upgrade to apply the next level immediately. Each island has its own cloud save, and friends scout your Survival island.
+
+## Reward codes
+
+Open the daily chest on your Survival island and choose **Redeem code**. Each account can claim a code once. Codes are case-insensitive and add the full reward to the island's balance.
+
+The `reward_codes` table stores offers. To add one, use an uppercase code of 3–32 letters, digits or hyphens and a JSON object with positive amounts for `gold`, `wood`, `stone`, `iron`, `wheat` or `gems`. The optional `expires_at` field accepts a Unix timestamp in milliseconds. To retire an existing code, set its expiry in the past so its claim history is preserved.
+
+Friend raids use a snapshot of the defender’s layout at departure. Keep the game open until the result is saved. The departure fee stays spent if you leave partway through.
 
 ## Run locally
 
@@ -27,7 +39,7 @@ npx wrangler d1 migrations apply frontier-islands-player-data --local
 npx wrangler dev --local --ip 127.0.0.1 --port 8787
 ```
 
-Visit [the local game](http://127.0.0.1:8787/) and open Friends. With the Worker running, execute `node tests/multiplayer_regressions.mjs` from a separate shell to exercise a pair of disposable villages through the full HTTP API. `npm test` exercises the single-player game and offline packaging. Cloudflare configuration and database migrations live at the repository root and under `multiplayer/migrations`.
+Configure Google sign-in for the local origin, then open the local game and check **Friends**. `npm run test:multiplayer` exercises two disposable villages through the Worker with a local D1 database and test-signed Google credentials. `npm test` exercises gameplay, the interface and packaging. Database migrations live under `multiplayer/migrations`.
 
 To deploy against the configured Cloudflare account, run the build, apply the D1 migrations with `--remote`, then run `npx wrangler deploy`.
 

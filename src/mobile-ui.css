@@ -5,10 +5,10 @@
   .interface-layer {
     --tap: calc(44px / var(--ui-zoom, .9));
     --mobile-gap: calc(8px / var(--ui-zoom, .9));
-    --safe-top: max(var(--mobile-gap), calc(env(safe-area-inset-top) / var(--ui-zoom, .9)));
-    --safe-right: max(var(--mobile-gap), calc(env(safe-area-inset-right) / var(--ui-zoom, .9)));
-    --safe-bottom: max(var(--mobile-gap), calc(env(safe-area-inset-bottom) / var(--ui-zoom, .9)));
-    --safe-left: max(var(--mobile-gap), calc(env(safe-area-inset-left) / var(--ui-zoom, .9)));
+    --safe-top: max(var(--mobile-gap), calc(var(--safe-edge-top) / var(--ui-zoom, .9)));
+    --safe-right: max(var(--mobile-gap), calc(var(--safe-edge-right) / var(--ui-zoom, .9)));
+    --safe-bottom: max(var(--mobile-gap), calc(var(--safe-edge-bottom) / var(--ui-zoom, .9)));
+    --safe-left: max(var(--mobile-gap), calc(var(--safe-edge-left) / var(--ui-zoom, .9)));
     --mobile-copy: max(15px, calc(13px / var(--ui-zoom, .9)));
     --mobile-heading: clamp(19px, 4.2cqw, 24px);
   }
@@ -19,15 +19,17 @@
   .overlay {
     top: calc(var(--visible-top, 0px) / var(--ui-zoom, .9));
     bottom: calc(var(--visible-bottom, 0px) / var(--ui-zoom, .9));
+    left: calc(var(--visible-left, 0px) / var(--ui-zoom, .9));
+    right: calc(var(--visible-right, 0px) / var(--ui-zoom, .9));
   }
   .dialog-panel:not(.catalog-panel) {
     width: min(100%, var(--mobile-panel-width, 510px));
-    max-height: min(100%, calc(82dvh / var(--ui-zoom, .9)));
+    max-height: min(100%, calc(calc(82 * var(--game-dvh)) / var(--ui-zoom, .9)));
     border-width: 2px;
     border-radius: 19px;
   }
   .dialog-panel:is(.wide, .settings-panel, .profile-panel, .building-panel, .resource-panel,
-    .daily-quests-panel, .troop-panel, .friends-wide, .elemental-panel, .showroom-panel) {
+    .daily-quests-panel, .troop-panel, .elemental-panel, .showroom-panel) {
     --mobile-panel-width: 690px;
   }
   .dialog-panel:not(.catalog-panel) .dialog-header {
@@ -61,7 +63,7 @@
   .panelbody, .showroom-map, .chart-details { scroll-padding-block: 8px 13px; }
   .dialog-panel .dialog-footer { padding: 7px 10px 9px; gap: var(--mobile-gap); }
   .dialog-panel .dialog-footer .ui-button { flex: 1 1 auto; min-width: 0; }
-  .dialog-panel :is(.ui-button, .quality-choice, .motion-toggle, input:not([type="radio"]), select, .profile-choice > span),
+  .dialog-panel :is(.ui-button, .quality-choice, input:not([type="radio"]), select, .profile-choice > span),
   .chart-details :is(.ui-button, select), .edit-panel .ui-button, .placement-actions .ui-button {
     min-height: var(--tap);
   }
@@ -136,7 +138,7 @@
     top: -10px;
     z-index: 2;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0,1fr));
+    grid-template-columns: repeat(3, minmax(0,1fr));
     gap: 4px;
     padding: 2px 0 8px;
     background: var(--paper);
@@ -151,24 +153,21 @@
   }
   .settings-navigation [aria-pressed="true"] { background: var(--teal-surface); color: #122f46; }
   .settings-board { grid-template-columns: minmax(0,1fr); }
-  .settings-board[data-settings-active="village"] > :not([data-settings-section="village"]),
+  .settings-board[data-settings-active="island"] > :not([data-settings-section="island"]),
   .settings-board[data-settings-active="display"] > :not([data-settings-section="display"]),
-  .settings-board[data-settings-active="audio"] > :not([data-settings-section="audio"]),
-  .settings-board[data-settings-active="advanced"] > :not([data-settings-section="advanced"]) { display: none; }
+  .settings-board[data-settings-active="audio"] > :not([data-settings-section="audio"]) { display: none; }
   .settings-section > h3 { position: absolute; clip-path: inset(50%); }
   .setting-card { padding: 7px 8px; }
   .settings-section h3, .profile-fieldset legend { font-size: 19px; }
   .setting-label h4, .ui-size-card .setting-label label { font-size: 17px; }
   .setting-label p { font-size: var(--mobile-copy); }
-  .village-settings { grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--mobile-gap); }
-  .village-settings .settings-tile {
+  .settings-tile {
     min-height: var(--tap);
     gap: 5px;
     padding-inline: 6px;
     font-size: var(--mobile-copy);
   }
-  .village-settings .settings-tile > .fi-icon { width: 24px; height: 24px; }
-  .village-settings .population-entry { grid-column: auto; }
+  .settings-tile > .fi-icon { width: 24px; height: 24px; }
   .profile-intro { margin-bottom: 9px; }
   .profile-preview { min-height: 63px; padding: 6px 9px; }
   .profile-name label { font-size: 16px; }
@@ -207,20 +206,15 @@
   .building-stage > img { height: 130px; }
   .building-upgrade .upgrade-start { min-height: var(--tap); }
   .building-description { font-size: var(--mobile-copy); }
-  .troop-manifest { margin-bottom: 7px; padding: 5px 8px; }
   .troop-info { padding: 7px 8px; }
-  .troop-option { grid-template-rows: 55px 1fr auto; }
-  .troop-mini { height: 50px; }
   .troop-quantity .ui-button { min-width: var(--tap); }
   .friends-content { min-width: 0; }
-  .friends-content .friends-privacy { min-height: var(--tap); }
-  .showroom-controls { gap: 6px 8px; padding: 6px 8px; }
-  .showroom-controls label { flex: 1 1 110px; }
-  .showroom-controls select { width: 100%; }
 
   .game-hud {
-    --hud-bottom: var(--safe-bottom);
     --utility-size: var(--tap);
+  }
+  .game-hud, .archipelago {
+    --hud-bottom: var(--safe-bottom);
     --dock-height: max(47px, var(--tap));
   }
   .hud-top { inset: var(--safe-top) var(--safe-right) auto var(--safe-left); }
@@ -235,24 +229,18 @@
     right: var(--safe-right);
   }
   .spot-actions { --spot-size: max(58px, var(--tap)); --spot-icon: 34px; }
-  .placement-actions .icon-only { width: var(--tap); min-width: var(--tap); }
 
-  .chart-head, .chart-controls { left: var(--safe-left); right: var(--safe-right); }
-  .chart-head { top: var(--safe-top); }
+  .chart-head { top: var(--safe-top); left: var(--safe-left); right: var(--safe-right); }
   .chart-heading { padding: 6px 9px; }
   .chart-heading h1 { font-size: var(--mobile-heading); }
   .chart-heading p { margin-top: 3px; }
-  .chart-controls { bottom: var(--safe-bottom); }
-  .chart-zoom { gap: var(--mobile-gap); }
-  .chart-zoom button, .chart-dismiss { width: var(--tap); height: var(--tap); }
+  .chart-dismiss { width: var(--tap); height: var(--tap); }
   .chart-pin { width: var(--tap); height: var(--tap); }
   .chart-pin[data-kind="fog"] { min-height: var(--tap); }
-  .chart-controls .map-button { min-height: var(--tap); padding: 5px 10px; font-size: 17px; }
-  .chart-controls .map-button .fi-icon { width: 27px; height: 27px; }
   .chart-details {
     top: auto;
     left: var(--safe-left);
-    bottom: calc(var(--safe-bottom) + var(--tap) + var(--mobile-gap));
+    bottom: calc(var(--hud-bottom) + var(--dock-height) + var(--mobile-gap));
     width: calc(100% - var(--safe-left) - var(--safe-right));
     max-height: 54%;
     overscroll-behavior: contain;
@@ -267,37 +255,35 @@
   .chart-actions .ui-button { flex: 1 1 auto; max-width: 100%; white-space: normal; }
 }
 
-@media (max-width: 600px) and (orientation: portrait) {
+@container game-viewport (max-width: 600px) and (orientation: portrait) {
   .hud-utilities { grid-auto-flow: row; }
 }
 
-@media (orientation: landscape) and (max-height: 550px) and (any-pointer: coarse) {
+@media (any-pointer: coarse) {
+@container game-viewport (orientation: landscape) and (max-height: 550px) {
   .dialog-panel:not(.catalog-panel) { max-height: 100%; }
   .catalog-panel {
-    --model-height: clamp(48px, 17dvh, 71px);
-    --card-height: clamp(144px, calc(100dvh - 132px), 199px);
+    --model-height: clamp(48px, calc(17 * var(--game-dvh)), 71px);
+    --card-height: clamp(144px, calc(calc(100 * var(--game-dvh)) - 132px), 199px);
   }
   .catalog-panel .build-card-copy { padding-inline: 9px; }
   .daily-reward-display { grid-template-columns: auto minmax(0,1fr); }
-  .building-stage { min-height: 0; align-self: start; }
-  .building-stage > img { height: clamp(118px, 42dvh, 182px); }
-  .building-preview-label { inset: 7px auto auto 9px; }
-  .troop-portrait { min-height: 114px; padding: 6px; }
-  .troop-hero { height: 104px; }
+  .building-stage { min-height: 0; }
+  .building-stage > img { height: clamp(88px, calc(29 * var(--game-dvh)), 150px); }
   .chart-details {
     width: min(380px, 52%);
-    max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - var(--tap) - 74px);
+    max-height: calc(100% - var(--safe-top) - var(--hud-bottom) - var(--dock-height) - 74px);
   }
 }
 
-@media (orientation: landscape) and (min-width: 600px) and (max-height: 550px) and (any-pointer: coarse) {
+@container game-viewport (orientation: landscape) and (min-width: 600px) and (max-height: 550px) {
   .audio-options, .profile-intro, .daily-quests-panel .goal-list {
     grid-template-columns: repeat(2, minmax(0,1fr));
   }
-  .building-overview, .troop-picker { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); }
+  .building-overview { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); }
   .troop-preview { display: block; }
   .resource-sheet { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .resource-sheet .storage-card { grid-row: 1 / span 4; align-self: start; }
   .resource-sheet .storage-card ~ * { grid-column: 2; }
-  .showroom-controls label:first-child { width: auto; }
+}
 }

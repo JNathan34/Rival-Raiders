@@ -1,8 +1,8 @@
 {
   "file": "dist/frontier-gameplay-v11.html",
-  "sourceSha256": "43da8283e105a8b1c2fe6a15447ca5400101fa9e71547b0a5cb2079e62929143",
+  "sourceSha256": "f47d83186b778fa278963c143ded3bd0221ac8481a1f5862cf8aa46ac55444ab",
   "kind": "Packaged actual game/UI with native Canvas and DOM-lite; actual DOM/CSS exports, no browser layout/device compatibility claim",
-  "passed": 32,
+  "passed": 43,
   "failed": 0,
   "snapshotDirectory": "tests/ui-snapshots",
   "results": [
@@ -14,12 +14,28 @@
       "name": "packaged desktop HTML warms and binds every HUD control to actual SVG icons",
       "ok": true,
       "detail": {
-        "frames": 171,
-        "wallMs": 4370.6304
+        "frames": 173,
+        "wallMs": 4439.108899999999
       }
     },
     {
-      "name": "Support builds the craft and its own panel switches from construction to troop loading",
+      "name": "landing craft construction, info, upgrade and crew have distinct actions",
+      "ok": true
+    },
+    {
+      "name": "reinforce all restores lost troops from home and the map and only charges for missing troops",
+      "ok": true
+    },
+    {
+      "name": "Creative places buildings, upgrades and launches landing craft without an order dialog",
+      "ok": true
+    },
+    {
+      "name": "Gunboat shows the supplied ability art, level effects and research requirements",
+      "ok": true
+    },
+    {
+      "name": "Creative gunboat research and raid abilities follow its completed Headquarters level",
       "ok": true
     },
     {
@@ -27,11 +43,35 @@
       "ok": true
     },
     {
-      "name": "village badge shows player level and previews the username and crest before saving",
+      "name": "map water follows the same camera as the islands through zoom and pinch",
       "ok": true
     },
     {
-      "name": "world selection opens building stats and the upgrade preview from one action",
+      "name": "selecting a rival animates only its island and settles without moving the marker",
+      "ok": true
+    },
+    {
+      "name": "the chart animates only the ocean while idle and stops drawing it when hidden",
+      "ok": true
+    },
+    {
+      "name": "scouting pans and shows raid stats only when a building is selected",
+      "ok": true
+    },
+    {
+      "name": "the profile tracks player XP and opens island editing from both the profile and Settings",
+      "ok": true
+    },
+    {
+      "name": "world selection keeps separate Info and Upgrade buttons anchored to the building",
+      "ok": true
+    },
+    {
+      "name": "the Sawmill info uses wood labels and icons without a collection button",
+      "ok": true
+    },
+    {
+      "name": "every producer explains its output and uses its own resource icon throughout its info panel",
       "ok": true
     },
     {
@@ -39,11 +79,11 @@
       "ok": true
     },
     {
-      "name": "Settings opens a read-only map with each building’s available levels",
+      "name": "the read-only showroom includes harbour models and opens an interactive level viewer",
       "ok": true
     },
     {
-      "name": "catalogue groups all constructible buildings in four categories and searches across them",
+      "name": "catalogue hides filled slots, sorts buildable cards first, and searches across categories",
       "ok": true
     },
     {
@@ -67,11 +107,15 @@
       "ok": true
     },
     {
-      "name": "Watchtower uses Upgrade for its stats and Details at maximum level",
+      "name": "Watchtower Info shows its current stats, while Upgrade explains the requirement",
       "ok": true
     },
     {
-      "name": "live job Finish now button opens crystal confirmation and frees the builder",
+      "name": "the highlighted stopwatch opens a live timer even with no crystals",
+      "ok": true
+    },
+    {
+      "name": "the X confirms a half refund before cancelling a Residence upgrade",
       "ok": true
     },
     {
@@ -87,7 +131,7 @@
       "ok": true
     },
     {
-      "name": "settings buttons persist high/balanced detail and island motion",
+      "name": "settings persist the Low graphics preset and restore animation on High",
       "ok": true
     },
     {
@@ -146,9 +190,9 @@
       "name": "all live SVG IDs are unique and every paint reference resolves",
       "ok": true,
       "detail": {
-        "svgs": 84,
-        "uniqueIDs": 440,
-        "paintReferences": 66
+        "svgs": 86,
+        "uniqueIDs": 434,
+        "paintReferences": 68
       }
     },
     {
@@ -159,10 +203,10 @@
           390,
           844
         ],
-        "models": 13,
+        "models": 10,
         "warm": {
-          "frames": 156,
-          "wallMs": 4396.043199999998
+          "frames": 158,
+          "wallMs": 4183.3501
         }
       }
     }

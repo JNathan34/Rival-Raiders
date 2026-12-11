@@ -1,5 +1,14 @@
 # Changelog
 
+## Development update · 2026-12-11
+
+- Added cloud transitions between the village, archipelago, scouting, and raids. Scout by tapping a building to inspect its level, combat stats, and range.
+- Updated landing craft and troop selection, added fleet reinforcement, and animated ramps, wake, and troop disembarkation. Troops keep a consistent scale on deck and ashore.
+- Added Gunboat support with visible projectiles and Headquarters unlocks, and updated defense and mine behavior in raids.
+- Refined construction, upgrade progress, builder availability, the placement panel, and dock upgrade signs.
+- Added daily marketplace trades, player progression in the village profile, and an interactive model viewer in the showroom.
+- Refreshed the GitHub screenshots for the village, harbour, build menu, scouting, and raids.
+
 ## Development update · 2026-12-10
 
 - Renamed the game to **Rival Raiders**, launched the branded address, and added a new logo, app icon and harbour loading screen.

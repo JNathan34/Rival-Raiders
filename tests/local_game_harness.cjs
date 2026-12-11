@@ -32,6 +32,12 @@ function loadGame(file,{width=1280,height=800,dpr=2,saved={},now=Date.now(),html
   setAttribute(k,v){v=String(v);this.attributes[k]=v;if(k==='id')this.id=v;else if(k==='class')this.className=v;else if(k==='hidden')this.hidden=true;else if(k==='disabled')this.disabled=true;else if(k==='value')this.value=v;else if(k==='checked')this.checked=true;else if(k.startsWith('data-'))this.dataset[k.slice(5).replace(/-([a-z])/g,(_,x)=>x.toUpperCase())]=v}
   getAttribute(k){if(k==='id')return this.id||null;if(k==='class')return this.className||null;if(k.startsWith('data-'))return this.dataset[k.slice(5).replace(/-([a-z])/g,(_,x)=>x.toUpperCase())]??null;return this.attributes[k]??null}hasAttribute(k){return this.getAttribute(k)!==null}
   removeAttribute(k){delete this.attributes[k];if(k==='hidden')this.hidden=false;if(k==='disabled')this.disabled=false;if(k==='id')this.id='';if(k==='class')this.className='';if(k.startsWith('data-'))delete this.dataset[k.slice(5).replace(/-([a-z])/g,(_,x)=>x.toUpperCase())]}
+  toggleAttribute(name,force){
+   const present=this.hasAttribute(name),enabled=force===undefined?!present:Boolean(force);
+   if(enabled&&!present)this.setAttribute(name,'');
+   else if(!enabled&&present)this.removeAttribute(name);
+   return enabled;
+  }
   addEventListener(k,fn,options){if(!this.listeners.has(k))this.listeners.set(k,[]);this.listeners.get(k).push({fn,once:!!options?.once})}removeEventListener(k,fn){this.listeners.set(k,(this.listeners.get(k)||[]).filter(v=>v.fn!==fn))}
   dispatchEvent(e){e.target??=this;e.currentTarget=this;e.preventDefault??=()=>{e.defaultPrevented=true};e.stopPropagation??=()=>{e._stop=true};this['on'+e.type]?.(e);for(const entry of [...(this.listeners.get(e.type)||[])]){entry.fn.call(this,e);if(entry.once)this.removeEventListener(e.type,entry.fn)}if(!e._stop&&e.bubbles!==false&&this.parentElement)this.parentElement.dispatchEvent(e);return !e.defaultPrevented}
   click(){if(!this.disabled)this.dispatchEvent({type:'click',target:this,bubbles:true})}focus(){if(document)document.activeElement=this}blur(){if(document?.activeElement===this)document.activeElement=null}scrollIntoView(){}
@@ -50,12 +56,19 @@ function loadGame(file,{width=1280,height=800,dpr=2,saved={},now=Date.now(),html
  parseFragment((html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1]||html).replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/gi,'').replace(/<style(?:\s[^>]*)?>[\s\S]*?<\/style>/gi,''),body);
  class ClockDate extends Date{constructor(...args){super(...(args.length?args:[now+clock]))}static now(){return now+clock}}
  const sandbox={console,document,Element,HTMLElement:Element,Image:Canvas.Image,ImageData:Canvas.ImageData,Path2D:Canvas.Path2D,HTMLCanvasElement:Canvas.Canvas,OffscreenCanvas:class{constructor(w,h){return Canvas.createCanvas(w,h)}},devicePixelRatio:dpr,innerWidth:width,innerHeight:height,performance,Math,Date:ClockDate,URL,Uint8Array,Uint8ClampedArray,Float32Array,Map,Set,JSON,parseInt,Number,Boolean,String,Array,Object,Promise,Intl,Error,structuredClone,location:{href:'http://local.test/game.html',search:'',hash:'',reload(){}},navigator:{hardwareConcurrency:8,deviceMemory:8,maxTouchPoints:0,userAgent:'Local Canvas test harness'},
- localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k),clear:()=>storage.clear()},
+ localStorage:{get length(){return storage.size},key:i=>[...storage.keys()][i]??null,getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k),clear:()=>storage.clear()},
  requestAnimationFrame:fn=>{const id=counter++;frames.set(id,fn);return id},cancelAnimationFrame:id=>frames.delete(id),
  setTimeout:(fn,delay=0)=>{const id=counter++;timers.set(id,{fn,at:clock+delay});return id},clearTimeout:id=>timers.delete(id),
  setInterval:(fn,delay)=>{const id=counter++;intervals.set(id,{fn,delay:Math.max(1,delay),last:clock});return id},clearInterval:id=>intervals.delete(id),
  ResizeObserver:class{constructor(fn){this.fn=fn}observe(){}disconnect(){}},matchMedia:q=>({matches:q.includes('max-width')?width<=760:false,media:q,addEventListener(){},removeEventListener(){}}),listeners:new Map(),addEventListener:Element.prototype.addEventListener,removeEventListener:Element.prototype.removeEventListener,dispatchEvent:Element.prototype.dispatchEvent,postMessage(){},getComputedStyle:()=>({getPropertyValue:()=>''}),atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64')};
- sandbox.window=sandbox;sandbox.parent=sandbox;sandbox.self=sandbox;const context=vm.createContext(sandbox),scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]);const start=performance.now();for(const s of scripts)vm.runInContext(s,context,{timeout:120000,filename:file});const initMs=performance.now()-start;
+ sandbox.window=sandbox;sandbox.parent=sandbox;sandbox.self=sandbox;const context=vm.createContext(sandbox),scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]);const start=performance.now();for(const s of scripts)vm.runInContext(s,context,{timeout:120000,filename:file});
+ // Canvas and UI fixtures exercise gameplay after the separately tested Google gate.
+ if(vm.runInContext('typeof CloudVillage!=="undefined"&&typeof startVillage==="function"',context)){
+   const fixture=saved['frontier-strategy-v11'];
+   if(fixture)vm.runInContext(`state=validateVillage(JSON.parse(${JSON.stringify(fixture)}))||state;syncLookups();markWorld()`,context);
+   vm.runInContext('startVillage()',context,{timeout:120000,filename:file});
+ }
+ const initMs=performance.now()-start;
  const run=s=>vm.runInContext(s,context,{timeout:120000});
  function frame(ms=1000){clock=ms;const callbacks=[...frames.values()];frames.clear();for(const cb of callbacks)cb(ms);return ids.get('world')}
  function warm(maxFrames=160){const started=performance.now();let count=0;while(run("typeof worldReady!=='undefined'&&!worldReady")&&count<maxFrames)frame((++count)*17);if(run("typeof worldReady!=='undefined'&&!worldReady"))throw Error('World did not finish warm-up');frame((count+1)*17);return {frames:count,wallMs:performance.now()-started}}

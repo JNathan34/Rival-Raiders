@@ -1,4 +1,5 @@
 // Animated character meshes use the same projection and depth buffer as the village.
+const troopStyledVillagers=true; // Switch off to restore the original village models.
 const villagerKits={
   resident:[['#a54d55','#44445d','#e9ba89','#674637','#e1bfa0'],['#7061a1','#484e64','#ac7254','#3e302c','#a9b4bf']],
   farmer:[['#759250','#525b38','#c5895a','#705037','#d6ac61'],['#839859','#565447','#ddaa81','#7b5138','#e3bb70']],
@@ -7,6 +8,30 @@ const villagerKits={
   trader:[['#955b87','#414d58','#dfa981','#51342d','#d9b76c'],['#a86e47','#4a555e','#aa765a','#392e2b','#d9bc79']],
   builder:[['#436a88','#3f5060','#e4aa7d','#563b2c','#f2bd4c'],['#327c7d','#485568','#ba815c','#48352c','#efab3e']],
   guard:[['#387e82','#354f60','#d99c73','#593e36','#338687'],['#3f777a','#3f5463','#ac7455','#4d3529','#3f8b86']]
+};
+const villagerWorkwear={
+  resident:{accent:'#ffd2a1',trim:'#813844',palette:[
+    ['#bd5148','#4e596e','#e6a284','#513226','#653c30'],
+    ['#a85561','#53546c','#b97762','#472d2b','#573331']
+  ]},
+  farmer:{accent:'#f0c66f',trim:'#917044'},
+  woodworker:{accent:'#df9864',trim:'#81404b',palette:[
+    ['#b66a48','#4a5363','#e4a37c','#614237','#883545'],
+    ['#a56549','#514539','#996149','#473630','#773041']
+  ]},
+  miner:{accent:'#d9c2a0',trim:'#263e4f',boots:'#313244',palette:[
+    ['#69475e','#46516a','#c68960','#3e342a','#34596c'],
+    ['#75545d','#48566b','#e4b68d','#593e33','#36566b']
+  ]},
+  trader:{accent:'#f2c77d',trim:'#683752',palette:[
+    ['#8e5785','#414d58','#dfa981','#51342d','#75416c'],
+    ['#9a586d','#4a555e','#aa765a','#392e2b','#7e435f']
+  ]},
+  builder:{accent:'#f6d388',trim:'#a45625',boots:'#765039',palette:[
+    ['#416c8b','#3f5060','#e4aa7d','#563b2c','#ffbf35'],
+    ['#427d83','#485568','#ba815c','#48352c','#f6b62f']
+  ]},
+  guard:{accent:'#f0a234',trim:'#415e7b'}
 };
 const villagerDirections=12,villagerFrames=8,villagerTurn=Math.PI*2,villagerSprites=new Map();
 const villagerToolArc=[1.05,1.55,1.92,1.84,1.32,.59,-.08,.45];
@@ -22,7 +47,9 @@ const landingTroopKits={
 
 function villagerMesh(role,variant,direction,action,frame){
   const unit=landingTroopKits[role],heavy=role==='gunner';
-  const [shirt,trousers,skin,hair,hat]=(unit||villagerKits[role])[variant];
+  const troopStyle=troopStyledVillagers&&!unit;
+  const workwear=troopStyle?villagerWorkwear[role]:null;
+  const [shirt,trousers,skin,hair,hat]=(workwear?.palette||unit||villagerKits[role])[variant];
   const faces=[],angle=direction*villagerTurn/villagerDirections;
   const cos=Math.cos(angle),sin=Math.sin(angle);
   const phase=frame*villagerTurn/villagerFrames;
@@ -36,7 +63,7 @@ function villagerMesh(role,variant,direction,action,frame){
   const reach=harvesting?harvestReach[frame]:delivering?frame/(villagerFrames-1):working?(1-Math.cos(phase))*.5:0;
   const lift=walking?.014*Math.abs(Math.cos(phase)):0;
   const bend=.070*reach+(feeding?.039*millReach[frame]:0)+(climbing?.022:0)+(swinging?.023*Math.max(0,toolX):0);
-  const boot='#594432',leather='#73503a';
+  const boot=workwear?.boots??'#594432',leather='#73503a';
 
   function face(points,material){
     const p=points.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z]);
@@ -83,20 +110,99 @@ function villagerMesh(role,variant,direction,action,frame){
       return position.map((value,j)=>value+r*([u,v,w][j]*Math.cos(t)+out[j]*Math.sin(t)));
     })),color);
   }
+  function troopPart(part,origin,scale){
+    const [vertices,triangles,tints]=villagerTroopParts[part];
+    const colors={shirt,skin,hair,hat,...workwear};
+    const points=[];
+    const fittedHead=part==='head'&&role!=='resident'&&role!=='guard';
+    for(let i=0;i<vertices.length;i+=3){
+      const height=vertices[i+1]/1000;
+      const crown=fittedHead?Math.max(0,height-1.74):0;
+      const width=1-crown*.72;
+      points.push([
+        origin[0]+vertices[i+2]*scale[0]*width/1000,
+        origin[1]+vertices[i]*scale[1]*width/1000,
+        origin[2]+(height-crown*.58)*scale[2]
+      ]);
+    }
+    const palette=tints.map(tint=>{
+      if(typeof tint==='string')return '#'+tint;
+      const [channel,shade]=tint,rgb=parseInt(colors[channel].slice(1),16),light=.68+shade/320;
+      return '#'+[rgb>>16,rgb>>8&255,rgb&255].map(value=>
+        Math.min(255,Math.round(value*light)).toString(16).padStart(2,'0')).join('');
+    });
+    for(let i=0;i<triangles.length;i+=4)
+      face([points[triangles[i]],points[triangles[i+1]],points[triangles[i+2]]],palette[triangles[i+3]]);
+  }
+
+  function workClothes(){
+    const x=bend*.71,z=lift-reach*.022;
+    if(role==='builder'){
+      // Two bright panels and contrasting tape make the vest read at village zoom.
+      for(const y of [-.092,.026]){
+        box(x+.071,y,.287+z,.065,.066,.145,'#e8792d');
+        box(x+.133,y,.332+z,.018,.065,.029,'#ffe6a1');
+      }
+      box(x-.138,-.105,.300+z,.070,.210,.124,'#d96d2e');
+      box(x-.143,-.097,.343+z,.020,.194,.029,'#ffe6a1');
+      box(x-.037,.088,.247+z,.113,.077,.093,'#835539');
+      box(x-.028,.092,.319+z,.096,.065,.022,'#c68849');
+      box(x+.117,-.029,.264+z,.034,.058,.025,'#f2c16d');
+    }else if(role==='miner'){
+      box(x-.192,-.100,.252+z,.113,.200,.179,'#3c4e60');
+      box(x-.202,-.077,.278+z,.033,.154,.110,'#7f6651');
+      box(x-.193,-.089,.415+z,.105,.178,.032,'#665171');
+      for(const y of [-.080,.080]){
+        limb([x+.133,y,.287+z],[x+.072,y,.442+z],.018,.025,'#8e7159',6);
+        box(x+.120,y-.016,.345+z,.032,.032,.040,'#d2a66a');
+      }
+      box(x+.090,-.043,.306+z,.042,.086,.057,'#394659');
+    }else if(role==='farmer'){
+      box(x+.077,-.091,.272+z,.055,.182,.118,'#a97545');
+      box(x+.130,-.045,.289+z,.024,.090,.046,'#ce9b63');
+      for(const y of [-.070,.070])
+        limb([x+.125,y,.377+z],[x+.047,y,.436+z],.015,.019,'#d4a56a',6);
+    }else if(role==='woodworker'){
+      box(x+.076,-.092,.248+z,.060,.184,.150,'#815139');
+      box(x+.130,-.075,.279+z,.024,.149,.045,'#bb8556');
+      box(x+.139,-.009,.274+z,.016,.026,.057,'#ead3a4');
+      for(const y of [-.068,.068])
+        limb([x+.117,y,.371+z],[x+.046,y,.443+z],.012,.016,'#c39162',6);
+    }else if(role==='trader'){
+      limb([x-.044,-.093,.445+z],[x+.120,.075,.311+z],.017,.019,'#e8ae70',6);
+      box(x-.094,.065,.277+z,.132,.094,.107,'#997455');
+      box(x+.030,.083,.319+z,.021,.062,.041,'#ddae6f');
+    }else if(role==='resident'){
+      oval(x-.059,.097,.299+z,.067,.062,.063,'#ad694c');
+      limb([x+.035,-.090,.439+z],[x+.110,.077,.289+z],.015,.016,'#e4b78c',6);
+      box(x+.129,-.052,.336+z,.022,.029,.031,'#f3c488');
+    }else if(role==='guard'){
+      box(x+.083,-.076,.333+z,.049,.152,.067,'#4f9095');
+      box(x+.130,-.061,.380+z,.020,.061,.025,'#dfb765');
+      box(x-.097,.090,.271+z,.088,.066,.108,'#3c596c');
+    }
+  }
 
   for(const side of [-1,1]){
     const stride=step*side*(climbing?.040:.107),high=walking?Math.max(0,side*Math.cos(phase))*(climbing?.125:.059):0;
     const y=side*.060,foot=[stride,y,.065+high],knee=[stride*.58+.019,y,.159+high*.45];
     limb([-.008,y,.256+lift],knee,.047,.040,trousers);
     limb(knee,foot,.040,.033,trousers);
-    box(stride-.044,y-.043,high,.135,.086,.074,boot);
+    if(troopStyle)profile(stride+.022,y,[[high,.055,.049],[high+.020,.085,.055],
+      [high+.061,.080,.052],[high+.089,.054,.045]],boot);
+    else box(stride-.044,y-.043,high,.135,.086,.074,boot);
+    if(troopStyle&&role==='miner')oval(knee[0]+.028,y,knee[2],.034,.047,.034,'#7b8595',7);
   }
   oval(bend*.34,0,.263+lift,.072,.106,.060,trousers);
-  profile(bend*.76,0,[[.263+lift,.071,.100],[.313+lift,.082,.114],[.42+lift-reach*.022,.091,.128],
-    [.463+lift-reach*.027,.071,.087]],shirt);
-  profile(bend*.30,0,[[.270+lift,.075,.105],[.294+lift,.080,.109]],leather);
-  box(bend*.3+.069,-.028,.271+lift,.035,.056,.026,'#c8a878');
-  if(role==='builder'){
+  if(troopStyle)troopPart('uniform',[bend*.71,0,.143+lift-reach*.022],[.30,.33,.307]);
+  else{
+    profile(bend*.76,0,[[.263+lift,.071,.100],[.313+lift,.082,.114],[.42+lift-reach*.022,.091,.128],
+      [.463+lift-reach*.027,.071,.087]],shirt);
+    profile(bend*.30,0,[[.270+lift,.075,.105],[.294+lift,.080,.109]],leather);
+    box(bend*.3+.069,-.028,.271+lift,.035,.056,.026,'#c8a878');
+  }
+  if(troopStyle)workClothes();
+  else if(role==='builder'){
     const vest=variant?'#e4a645':'#ed9947';
     profile(bend*.73,0,[[.318+lift,.087,.116],[.385+lift,.093,.128],[.435+lift,.082,.115]],vest);
     profile(bend*.73,0,[[.345+lift,.093,.124],[.365+lift,.095,.128]],'#f9db8a');
@@ -123,7 +229,8 @@ function villagerMesh(role,variant,direction,action,frame){
   const cargoDrop=delivering?.10*reach:0;
   const feedGrip=[.15+.20*(millReach[frame]||0),0,action==='feedHigh'?.53:.35];
   const harvestGrip=[.15+.19*reach,0,.363-.116*reach];
-  const grip=[.18+.065*toolX,hammering?.14:.065,.412+.145*toolZ];
+  const toolSide=troopStyle?(hammering?.226:.199):(hammering?.14:.065);
+  const grip=[.18+.065*toolX,toolSide,.412+.145*toolZ];
   for(const side of [-1,1]){
     const swing=-step*side*.077,shoulder=[bend,side*.113,.419+lift-reach*.028];
     const waving=greeting&&side===1;
@@ -142,9 +249,10 @@ function villagerMesh(role,variant,direction,action,frame){
     if(role==='medic'||role==='engineer')hand=[.181,side*.102,.325];
     if(swinging&&(side===1||!hammering))hand=side===1?grip:
       [grip[0]-.103*toolX,grip[1]-.046,grip[2]-.103*toolZ];
-    limb(shoulder,elbow,.043,.032,shirt);
+    limb(shoulder,elbow,troopStyle?.056:.043,.032,shirt);
     limb(elbow,hand,.029,.024,skin);
-    oval(...hand,.030,.027,.031,skin,6);
+    const workGloves=workwear&&role!=='resident'&&role!=='trader';
+    oval(...hand,troopStyle?.039:.030,troopStyle?.036:.027,.031,workGloves?leather:skin,6);
     if(role==='guard'||unit)oval(...shoulder,.056,heavy?.076:.060,.045,unit?hat:'#497f88',7);
     if(binoculars)limb([.128,side*.042,.564+lift],[.241,side*.042,.564+lift],.027,.033,'#46576a');
   }
@@ -251,6 +359,62 @@ function villagerMesh(role,variant,direction,action,frame){
   }
 
   const headX=.012+bend*1.27,headZ=.547+lift-reach*.066;
+  if(troopStyle){
+    const origin=[headX,0,headZ-.405];
+    troopPart('head',origin,[.33,.32,.286]);
+    const hatProfile=(rings,color,x=0,y=0,sides=12)=>profile(headX+x,y,
+      rings.map(([z,depth,width])=>[headZ+z,depth,width]),color,sides);
+    if(role==='builder'){
+      // Forward brim, domed crown and raised rib of a construction hard hat.
+      hatProfile([[.092,.192,.169],[.111,.212,.179],[.127,.169,.164]],'#d6811f',.037);
+      hatProfile([[.111,.169,.165],[.158,.165,.163],[.206,.134,.147],[.234,.085,.099],
+        [.243,.043,.056]],hat,-.006);
+      limb([headX+.143,0,headZ+.163],[headX+.073,0,headZ+.232],.022,.019,'#ffdc6b',6);
+      limb([headX+.073,0,headZ+.232],[headX-.091,0,headZ+.235],.019,.017,'#ffdc6b',6);
+      box(headX+.161,-.032,headZ+.134,.030,.064,.025,'#fff1be');
+    }else if(role==='miner'){
+      // Low steel shell with a deep rim and a forward-mounted round lamp.
+      hatProfile([[.079,.173,.177],[.115,.174,.181],[.134,.165,.173]],'#202d3d',.010,0,10);
+      hatProfile([[.111,.166,.172],[.153,.161,.169],[.187,.137,.151],[.205,.091,.106],
+        [.207,.060,.077]],hat,-.011,0,10);
+      limb([headX+.138,0,headZ+.145],[headX+.211,0,headZ+.145],.040,.054,'#354457',10);
+      limb([headX+.209,0,headZ+.145],[headX+.227,0,headZ+.145],.054,.049,'#bfb6a1',10);
+      limb([headX+.227,0,headZ+.145],[headX+.237,0,headZ+.145],.037,.033,'#ffedbd',10);
+      for(const y of [-.166,.166])oval(headX+.012,y,headZ+.084,.057,.026,.055,'#354257',8);
+    }else if(role==='farmer'){
+      // Wide turned brim with two woven bands around a short straw crown.
+      hatProfile([[.083,.239,.252],[.096,.260,.276],[.112,.264,.272],[.122,.227,.234]],'#bc8641',.018,0,16);
+      hatProfile([[.106,.260,.272],[.118,.254,.264],[.128,.218,.222]],'#ecc37a',.019,0,16);
+      hatProfile([[.111,.155,.159],[.178,.142,.149],[.199,.121,.128],[.209,.091,.098]],hat,-.011,0,14);
+      hatProfile([[.127,.153,.159],[.154,.148,.154]],'#93613b',-.009,0,14);
+      oval(headX+.004,.143,headZ+.143,.034,.020,.024,'#e8ba6e',7);
+    }else if(role==='woodworker'){
+      // Fitted bandana and a tied knot off to one side.
+      hatProfile([[.086,.162,.171],[.106,.168,.174],[.119,.159,.167]],'#592e3e',.004);
+      hatProfile([[.105,.166,.173],[.153,.151,.158],[.185,.124,.136],[.198,.065,.087]],hat,-.011);
+      limb([headX+.131,-.069,headZ+.139],[headX+.059,-.135,headZ+.173],.009,.010,'#be6d68',6);
+      oval(headX-.118,.157,headZ+.101,.045,.047,.025,'#b75e64',8);
+      limb([headX-.123,.157,headZ+.095],[headX-.178,.180,headZ+.027],.023,.010,hat,6);
+      limb([headX-.122,.168,headZ+.096],[headX-.139,.202,headZ+.044],.023,.010,'#693641',6);
+    }else if(role==='trader'){
+      // Soft asymmetric beret with an edge band and a small gilt clasp.
+      hatProfile([[.105,.158,.161],[.126,.166,.167]],'#4d2d54',-.011);
+      hatProfile([[.123,.174,.180],[.151,.189,.196],[.182,.170,.186],[.195,.128,.151],
+        [.205,.069,.100]],hat,-.029,.026);
+      oval(headX+.135,-.084,headZ+.148,.022,.038,.031,'#e5b869',8);
+      oval(headX+.154,-.085,headZ+.153,.010,.016,.014,'#fff1b1',6);
+    }else if(role==='resident'){
+      // Hair is the silhouette here. A side part and two warmer locks catch the light.
+      const sweep=variant?'#694039':'#80503a';
+      oval(headX-.037,0,headZ+.128,.137,.152,.071,hair,10);
+      oval(headX+.036,-.052,headZ+.141,.127,.093,.060,sweep,10);
+      oval(headX+.079,.050,headZ+.110,.073,.071,.044,hair,9);
+      oval(headX-.010,-.132,headZ+.061,.057,.030,.055,hair,8);
+    }else if(role==='guard'){
+      troopPart('helmet',origin,[.33,.32,.286]);
+    }
+    return faces;
+  }
   oval(headX,0,headZ,.090,.094,.102,skin,10);
   oval(headX-.049,0,headZ+.024,.064,.093,.076,hair);
   oval(headX+.089,0,headZ-.012,.023,.025,.026,skin,6);
@@ -285,19 +449,55 @@ function villagerMesh(role,variant,direction,action,frame){
 }
 
 const landingTroopSprites=new Map();
-function landingTroopSprite(type,direction=0){
-  const key=type+':'+direction;
+function raiderSprite(character,direction=0,resolution=12){
+  const key=character+':'+direction+':'+resolution;
+  const cached=landingTroopSprites.get(key);
+  if(cached)return cached;
+  const models=character==='tank'?tankModels:raiderModels;
+  const angle=direction*villagerTurn/villagerDirections,cos=Math.cos(angle),sin=Math.sin(angle);
+  const mesh=importedMesh(character,1,models);
+  const faces=direction?mesh.map(face=>({...face,p:face.p.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z])})):mesh;
+  const sprite=rasterModel(character,faces,resolution,false,false);
+  landingTroopSprites.set(key,sprite);
+  return sprite;
+}
+function landingTroopSprite(type,direction=0,resolution=12){
+  const character=type==='tank'?type:landingTroops[type]?.character;
+  if(character)return raiderSprite(character,direction,resolution);
+  const key=type+':'+direction+':'+resolution;
   if(!landingTroopSprites.has(key)){
-    let faces;
-    if(type==='tank'){
-      const angle=direction*villagerTurn/villagerDirections,cos=Math.cos(angle),sin=Math.sin(angle);
-      faces=importedMesh('tank',1,tankModels).map(face=>({
-        ...face,p:face.p.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z])
-      }));
-    }else faces=villagerMesh(type,0,direction,'idle',0);
-    landingTroopSprites.set(key,rasterModel(type,faces,12,false,false));
+    const role=Object.hasOwn(landingTroopKits,type)?type:'infantry';
+    landingTroopSprites.set(key,rasterModel(type,villagerMesh(role,0,direction,'idle',0),resolution,false,false));
   }
   return landingTroopSprites.get(key);
+}
+
+const landingTroopSheets=new Map();
+const troopSheetCell=128;
+function landingTroopSheet(type,variant='sheets'){
+  const artwork=landingTroops[type]?.artwork;
+  const url=typeof troopArtwork==='undefined'?null:troopArtwork[artwork]?.[variant];
+  if(!url)return null;
+  const key=type+':'+variant;
+  if(!landingTroopSheets.has(key)){
+    const image=new Image();
+    image.src=url;
+    landingTroopSheets.set(key,image);
+  }
+  return landingTroopSheets.get(key);
+}
+function landingTroopFrame(type,heading,walkFrame=-1,actionFrame=-1){
+  const direction=(Math.round(heading*villagerDirections/villagerTurn)+villagerDirections)%villagerDirections;
+  let sheet=actionFrame<0?null:landingTroopSheet(type,'actions');
+  let row=actionFrame;
+  if(!sheet?.complete||sheet.naturalWidth!==12*troopSheetCell||sheet.naturalHeight!==12*troopSheetCell){
+    sheet=landingTroopSheet(type);
+    if(!sheet?.complete||sheet.naturalWidth!==12*troopSheetCell||sheet.naturalHeight!==9*troopSheetCell)
+      return landingTroopSprite(type,direction,3);
+    row=walkFrame<0?0:1+walkFrame%villagerFrames;
+  }
+  return {cv:sheet,source:[direction*troopSheetCell,row*troopSheetCell,troopSheetCell,troopSheetCell],
+    x:-32,y:-148/3,w:64,h:64,headY:-33};
 }
 
 function villagerSprite(role,variant,heading,action,frame){
@@ -321,7 +521,8 @@ function paintVillager(ctx,sprite,x,y,size,alpha=1,shadow=true){
     ctx.fillStyle='#30452d45';
     ctx.beginPath();ctx.ellipse(.8,.8,6.6,3.0,0,0,villagerTurn);ctx.fill();
   }
-  ctx.drawImage(sprite.cv,sprite.x,sprite.y,sprite.w,sprite.h);
+  if(sprite.source)ctx.drawImage(sprite.cv,...sprite.source,sprite.x,sprite.y,sprite.w,sprite.h);
+  else ctx.drawImage(sprite.cv,sprite.x,sprite.y,sprite.w,sprite.h);
   ctx.restore();
 }
 

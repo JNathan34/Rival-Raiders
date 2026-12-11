@@ -9,11 +9,16 @@ const root=path.resolve(__dirname,'..'),corePath=path.join(root,'src/game-core.j
 const questPath=path.join(root,'src/daily-quests.js'),quests=fs.readFileSync(questPath,'utf8');
 const archipelago=fs.readFileSync(path.join(root,'src/archipelago.js'),'utf8');
 const elemental=fs.readFileSync(path.join(root,'src/elemental-statues.js'),'utf8');
-const core=fs.readFileSync(corePath,'utf8'),actions=fs.readFileSync(actionPath,'utf8'),icons=fs.readFileSync(path.join(root,'src/ui-icons.js'),'utf8'),NOW=1800000000000;
+const headquarters=fs.readFileSync(path.join(root,'src/headquarters-progression.mjs'),'utf8').replace(/^export /gm,'');
+const mines=fs.readFileSync(path.join(root,'src/mine-rules.mjs'),'utf8').replace(/^export /gm,'');
+const defenses=fs.readFileSync(path.join(root,'src/defense-stats.mjs'),'utf8').replace(/^export /gm,'');
+const playerProgression=fs.readFileSync(path.join(root,'src/player-progression.mjs'),'utf8').replace(/^export /gm,'');
+const roster=fs.readFileSync(path.join(root,'src/raider-roster.mjs'),'utf8').replace(/^export /gm,'');
+const core=fs.readFileSync(corePath,'utf8').replace('/*__HEADQUARTERS_PROGRESSION__*/',headquarters).replace('/*__MINE_RULES__*/',mines).replace('/*__DEFENSE_STATS__*/',defenses).replace('/*__PLAYER_PROGRESSION__*/',playerProgression).replace('/*__RAIDER_ROSTER__*/',roster),actions=fs.readFileSync(actionPath,'utf8'),icons=fs.readFileSync(path.join(root,'src/ui-icons.js'),'utf8'),NOW=1800000000000;
 const audio=fs.readFileSync(path.join(root,'src/game-audio.js'),'utf8');
 const stubs=`width=1280;height=800;fit=1;scale=1;let qualityMode='high',ambientMotion=true,worldReady=true,renderActive=true;
 const __calls=[],__toasts=[];let __modal=null;
-const UI={init(){},costMarkup(){return ''},updateHUD(){},updatePlacement(){},updateEditToolbar(){},closeCatalog(){},hideSelection(){},selectBuilding(b){this.showBuilding(b)},selectObstacle(n){this.showObstacle(n)},showBuilding(b){__calls.push(['building',b?.id])},showObstacle(){},showArmy(){},refreshSelection(){},toast(s){__toasts.push(s)},closeModal(){__modal=null},modal(title,html,buttons){__modal={title,html,buttons}},isModalOpen(){return !!__modal},isCatalogOpen(){return false}};
+const UI={init(){},costMarkup(){return ''},updateHUD(){},updatePlacement(){},updateEditToolbar(){},closeCatalog(){},hideSelection(){},selectBuilding(b){this.showBuilding(b)},selectObstacle(n){this.showObstacle(n)},showBuilding(b){__calls.push(['building',b?.id])},showObstacle(){},showLandingCraftUpgrade(){},showArmy(){},refreshSelection(){},toast(s){__toasts.push(s)},closeModal(){__modal=null},modal(title,html,buttons){__modal={title,html,buttons}},isModalOpen(){return !!__modal},isCatalogOpen(){return false}};
 function art(){return ''}function warmWorld(){}function saveVisualSettings(){}function objects(){return []}function objectModelSprite(){return {x:0,y:0,w:64,h:64}}function modelHit(){return false}function harbourHit(){return null}
 `;
 function load(saved=existingVillage,now=NOW){return loadGame(corePath,{now,dpr:1,saved,html:'<!doctype html><body><canvas id="world"></canvas><script>'+core.replace('/*__ELEMENTAL_STATUES__*/',elemental).replace('/*__AUDIO_ENGINE__*/',audio).replace('/*__DAILY_QUESTS__*/',quests).replace('/*__ARCHIPELAGO__*/',archipelago).replace('/*__VISUAL_ENGINE__*/',stubs).replace('/*__UI_ENGINE__*/',icons).replace('/*__ACTIONS__*/',actions)+'</script></body>'})}
@@ -152,10 +157,11 @@ test('migrated custom foundations stay cleared after their building moves',()=>{
 
 test('valid v11 save wins over legacy data and remains stable on reload',()=>{const g=load();g.run('state.res.gold=9876;save()');const legacy='{"res":{"gold":1}}';const next=load({...Object.fromEntries(g.storage),'frontier-strategy-v10':legacy});assert.equal(next.run('state.res.gold'),9876);assert.deepEqual(layout(buildings(next)),layout(buildings(g)));assert.equal(next.storage.get('frontier-strategy-v10'),legacy)});
 
-test('village customization preserves level 25, resources and layout across save and reload',()=>{
+test('village customization preserves legacy Headquarters progress, resources and layout across reload',()=>{
   const old=state(load());
   delete old.profile;
   delete old.playerXp;
+  old.buildingProgressionRevision=2;
   old.level=25;
   old.buildings.find(b=>b.type==='hq').l=25;
   const g=load({'frontier-strategy-v11':JSON.stringify(old)});
@@ -169,6 +175,7 @@ test('village customization preserves level 25, resources and layout across save
   assert.deepEqual(loaded.res,old.res);
   assert.deepEqual(layout(loaded.buildings),layout(old.buildings));
   assert.equal(loaded.level,25);
+  assert.equal(g.run('headquartersProgress()'),25);
   assert.equal(g.run("normalizeVillageProfile({crest:'constructor',color:'coral'}).crest"),'oak');
   assert.equal(g.run("normalizeVillageProfile({crest:'constructor',color:'coral'}).color"),'teal');
   assert.equal(g.run("A.setVillageProfile({name:'Longstanding Village Bay'})"),false);
@@ -378,9 +385,9 @@ test('Headquarters gates new slots and keeps earlier villages with extra buildin
     type,[1,2,3,4,6,10,21,25].map(level=>buildingCountLimit(type,level))
   ]))`);
   assert.deepEqual(caps,{
-    quarry:[0,1,1,1,1,1,1,1],ironmine:[0,0,1,1,1,1,1,1],mine:[0,0,0,0,1,1,1,1],
-    woodstorage:[0,1,1,1,2,3,4,4],goldstorage:[1,1,1,1,2,3,4,4],
-    stonestorage:[0,0,1,1,1,2,4,4],ironstorage:[0,0,0,1,1,2,4,4]
+    quarry:[0,0,0,0,0,1,1,1],ironmine:[0,0,0,0,0,1,1,1],mine:[0,0,0,0,1,1,1,1],
+    woodstorage:[0,1,1,1,2,3,4,4],goldstorage:[0,0,1,1,2,3,4,4],
+    stonestorage:[0,0,0,0,1,2,4,4],ironstorage:[0,0,0,0,0,2,4,4]
   });
   assert.deepEqual(json(g,"[upgradeQuote('hq',1).cost,upgradeQuote('lumber',1).cost,types.quarry.cost,types.ironmine.cost]"),
     [{wood:600},{wood:200},{wood:200},{wood:600,stone:200}]);
@@ -408,6 +415,63 @@ test('completed Headquarters levels 6 and 11 unlock permanent builder slots',()=
   }
 });
 
+test('instant construction and upgrade spend only crystals and cannot complete twice',()=>{
+  const g=load();
+  g.run("state.level=getBuilding('b3').l=3;Object.assign(state.res,{gold:0,wood:0,gems:500});A.build('farm')");
+  choose(g,tile(g,'farm'));
+  assert(!g.run('placementInfo().valid'));
+  assert(g.run('placementInfo().instant.allowed'));
+  const buildPrice=g.run('placementInfo().instant.cost.gems'),before=res(g);
+  const count=g.run('state.buildings.length'),xp=g.run('state.playerXp');
+  g.run('A.instantPlacement();__instantCommit=__modal.buttons.at(-1).onClick');
+  assert.deepEqual(res(g),before);
+  confirm(g);
+  assert.deepEqual(res(g),{...before,gems:before.gems-buildPrice});
+  assert.equal(g.run('state.buildings.length'),count+1);
+  assert.equal(g.run('state.buildings.at(-1).buildEndsAt'),undefined);
+  assert.equal(g.run('state.playerXp'),xp+10);
+  g.run('__instantCommit()');
+  assert.equal(g.run('state.res.gems'),before.gems-buildPrice);
+
+  const upgradePrice=g.run("upgradeInfo(getBuilding('b3')).instant.cost.gems");
+  g.run("A.instantUpgrade('b3',3);__instantCommit=__modal.buttons.at(-1).onClick");
+  confirm(g);
+  assert.equal(g.run('state.level'),4);
+  assert.equal(g.run("getBuilding('b3').buildEndsAt"),undefined);
+  assert.equal(g.run('builderInfo().used'),0);
+  assert.equal(g.run('state.playerXp'),xp+30);
+  g.run('__instantCommit()');
+  assert.deepEqual(res(g),{...before,gems:before.gems-buildPrice-upgradePrice});
+});
+
+test('Headquarters previews the unlocks granted by every upgrade',()=>{
+  const g=load();
+  const levelTwo=json(g,'headquartersUnlocks(1,2)');
+  assert(levelTwo.buildings.some(b=>b.type==='woodstorage'&&b.newBuilding));
+  assert(levelTwo.buildings.some(b=>b.type==='cottage'&&b.added===1&&!b.newBuilding));
+  assert(levelTwo.troops.includes('gunner'));
+  const later=json(g,'headquartersStages.slice(1).map((to,index)=>headquartersUnlocks(headquartersStages[index],to))');
+  assert(later.every(level=>level.upgrades.some(item=>item.type==='landingCraft')));
+  assert.equal(later[4].builders,1);
+  assert(later[2].buildings.some(b=>b.type==='landingCraft'&&b.added===1));
+});
+
+test('the Build menu and Headquarters preview agree at every named building unlock',()=>{
+  const g=load({}),unlocks={goldstorage:3,landmine:4,mortar:4,machinegun:4,stonestorage:6,cannon:6,
+    quarry:7,ironstorage:9,flamethrower:9,ironmine:10,antitankmine:10,rocketlauncher:13,emplauncher:17,empmine:21};
+  g.run('Object.assign(state.res,{gold:1000000,wood:1000000,stone:1000000,iron:1000000})');
+  for(const [type,level] of Object.entries(unlocks)){
+    const key=JSON.stringify(type);
+    g.run(`state.level=getBuilding('b3').l=${level-1}`);
+    assert.equal(g.run(`buildInfo(${key}).reason`),'Requires Headquarters level '+level,type);
+    g.run(`state.level=getBuilding('b3').l=${level}`);
+    assert.equal(g.run(`buildInfo(${key}).allowed`),true,type);
+    assert.equal(g.run(`headquartersUnlocks(${level-1},${level}).buildings.some(b=>b.type===${key}&&b.newBuilding)`),true,type);
+  }
+  assert(g.run("[6,7,8,9].every(level=>!upgradeQuote('hq',level).cost.iron)"));
+  assert(g.run("upgradeQuote('hq',10).cost.iron>0"));
+});
+
 test('published construction timers follow the displayed level and cover every upgrade',()=>{
   const g=load();
   assert.deepEqual(json(g,`['tower','cottage','quarry','ironmine','emplauncher'].map(type=>types[type].buildSeconds)`),
@@ -424,8 +488,38 @@ test('published construction timers follow the displayed level and cover every u
   assert.equal(g.run("durationLabel(upgradeQuote('hq',24).seconds)"),'2d 20h');
 });
 
+test('all mine types have paid placements, Headquarters limits and upgraded stats with fixed art',()=>{
+  const g=load({});rich(g);
+  const types=['landmine','antitankmine','empmine'];
+  for(const [index,type] of types.entries()){
+    const hq=[4,10,21][index],limit=[6,1,3][index],key=JSON.stringify(type);
+    g.run(`state.level=getBuilding('b3').l=${hq};state.res.iron=60000`);
+    assert.equal(g.run(`buildInfo(${key}).maxCount`),limit);
+    const cost=json(g,`buildInfo(${key}).cost`);
+    assert.deepEqual(cost,index===2?{iron:50000}:{wood:20});
+    const before=res(g),plot=tile(g,type);
+    g.run(`A.build(${key})`);choose(g,plot);assert(g.run('A.confirm()'));
+    changedCost(before,res(g),cost);
+    const id=g.run('state.buildings.at(-1).id');
+    assert(!g.run(`getBuilding('${id}').buildEndsAt`));
+    g.run(`state.res.gold=1000000;A.upgrade('${id}',1)`);
+    assert.equal(g.run(`getBuilding('${id}').upgradeTo`),2);
+    g.tick(g.run(`upgradeQuote(${key},1).seconds`)*1000);
+    const old=json(g,`buildingStats({type:${key},l:1})`);
+    const upgraded=json(g,`buildingStats(getBuilding('${id}'))`);
+    assert(upgraded.mineDamage>old.mineDamage);
+    assert.equal(upgraded.triggerRange,old.triggerRange);
+    assert.equal(upgraded.blastRange,old.blastRange);
+    assert.equal(g.run(`buildingModelLevel(${key},2)`),1);
+    if(type==='empmine')assert.equal(upgraded.shockDuration,6.5);
+  }
+  assert.deepEqual(json(g,`${JSON.stringify(types)}.map(type=>buildingCountLimit(type,25))`),[24,10,6]);
+  assert.deepEqual(json(g,`${JSON.stringify(types)}.map(type=>buildingLevelCap(type))`),[25,21,8]);
+});
+
 test('a multi-day upgrade survives a reload and completes once while offline',()=>{
-  const g=load(),savedStart=g.run(`state.level=getBuilding('b3').l=24;A.toggleSandbox();A.upgrade('b3',24);getBuilding('b3').buildEndsAt`);
+  const g=load(),savedStart=g.run(`state.level=getBuilding('b3').l=24;
+    Object.assign(state.res,{wood:1000000,stone:1000000,iron:1000000});A.upgrade('b3',24);getBuilding('b3').buildEndsAt`);
   const committed=Object.fromEntries(g.storage),xp=g.run('state.playerXp');
   assert.equal(savedStart-NOW,244800000);
   const running=load(committed,NOW+12*3600000);
@@ -440,22 +534,49 @@ test('a multi-day upgrade survives a reload and completes once while offline',()
   assert.equal(reopened.run('state.playerXp'),earned);
 });
 
+test('a compact Headquarters upgrade keeps its deadline, squad and earned benefits',()=>{
+  const old=state(load());
+  old.buildingProgressionRevision=3;
+  old.level=12;
+  old.landingCraft=[{berth:1,squad:{type:'infantry',count:10,paid:300}}];
+  const hall=old.buildings.find(b=>b.type==='hq');
+  const ends=NOW+3_600_000;
+  Object.assign(hall,{l:12,upgradeTo:13,buildEndsAt:ends,jobStartedAt:NOW-3_600_000,jobDuration:7_200_000});
+  const prior=load({'frontier-strategy-v11':JSON.stringify(old)});
+  assert.deepEqual(json(prior,"[state.level,getBuilding('b3').upgradeTo]"),[14,17]);
+  const running=load(Object.fromEntries(prior.storage),NOW+1000);
+  assert.deepEqual(json(running,"[state.level,getBuilding('b3').upgradeTo,getBuilding('b3').buildEndsAt]"),[14,17,ends]);
+  hall.workFromStatLevel=16;
+  const g=load({'frontier-strategy-v11':JSON.stringify(old)});
+  assert.deepEqual(json(g,"[state.level,getBuilding('b3').upgradeTo,getBuilding('b3').buildEndsAt,getBuilding('b3').jobDuration]"),
+    [16,17,ends,7_200_000]);
+  assert.equal(g.run('headquartersProgress()'),16);
+  assert.equal(g.run('builderInfo().total'),4);
+  assert.equal(g.run('state.landingCraft[0].squad.count'),10);
+  const finished=load(Object.fromEntries(g.storage),ends+1);
+  assert.equal(finished.run('state.level'),17);
+  assert.equal(finished.run('headquartersProgress()'),17);
+  assert.equal(finished.run('builderInfo().used'),0);
+  assert.deepEqual(res(finished),old.res);
+});
+
 test('sandbox opens all build tiers, upgrade gates and berths without raising headquarters',()=>{
   const g=load(),before=res(g);
   assert.equal(g.run("buildInfo('emplauncher').locked"),true);
-  g.run('A.toggleSandbox()');
+  g.run('sandboxResources=!sandboxResources');
   assert(g.run("Object.keys(types).filter(activeBuildingType).every(type=>!buildInfo(type).locked&&buildInfo(type).maxCount>0)"));
   assert(g.run("buildInfo('emplauncher').allowed"));
   assert.equal(g.run('landingCraftBuildInfo().maxCount'),4);
   assert.equal(g.run('builderInfo().total'),5);
   assert.equal(g.run('state.level'),1);
   g.run("const towerCap=buildingLevelCap('tower');getBuilding('b9').l=towerCap-1;A.upgrade('b9',towerCap-1)");
-  assert.equal(g.run("getBuilding('b9').upgradeTo"),15);
+  assert.equal(g.run("getBuilding('b9').l"),15);
+  assert.equal(g.run("getBuilding('b9').buildEndsAt"),undefined);
   assert.deepEqual(res(g),before);
-  g.run('A.toggleSandbox()');
+  g.run('sandboxResources=!sandboxResources');
   assert.equal(g.run("buildInfo('emplauncher').locked"),true);
   assert.equal(g.run('builderInfo().total'),1);
-  assert.equal(g.run("getBuilding('b9').upgradeTo"),15);
+  assert.equal(g.run("getBuilding('b9').l"),15);
 });
 
 test('shorter building progressions preserve maximum benefits and carry legacy jobs through reload',()=>{
@@ -474,6 +595,7 @@ test('shorter building progressions preserve maximum benefits and carry legacy j
   assert.deepEqual(json(migrated,"[getBuilding('b6').l,getBuilding('b6').upgradeTo,getBuilding('b6').buildEndsAt,getBuilding('b6').jobDuration,getBuilding('b6').storedYield]"),
     [12,13,NOW+60000,120000,6200]);
   assert.equal(migrated.run('state.level'),25);
+  assert.equal(migrated.run('headquartersProgress()'),25);
   assert.equal(migrated.run('state.playerXp'),420);
   assert.equal(migrated.run('armyInfo().count'),238);
   assert.equal(migrated.run('armyInfo().capacity'),240);
@@ -504,7 +626,7 @@ test('retained model numbers define every regular cap and keep the requested saw
   const shortened={cottage:7,farm:6,barracks:7,goldstorage:7,woodstorage:7,stonestorage:7,ironstorage:6,bunker:5,armycamp:5,market:5,builderhut:5};
   assert.deepEqual(json(g,`Object.fromEntries(${JSON.stringify(Object.keys(shortened))}.map(type=>[type,buildingLevelCap(type)]))`),shortened);
   assert(g.run(`${JSON.stringify(Object.keys(shortened))}.every(type=>buildingStatLevel(type,buildingLevelCap(type))===25)`));
-  assert(g.run("Object.keys(types).filter(type=>activeBuildingType(type)&&type!=='hq').every(type=>buildingLevelCap(type)<=20)"));
+  assert(g.run("Object.keys(types).filter(type=>activeBuildingType(type)&&type!=='hq'&&!Object.hasOwn(mineRules,type)).every(type=>buildingLevelCap(type)<=20)"));
   assert(g.run(`Object.entries(buildingModelLevels).every(([type,models])=>
     models.every((model,index)=>index===0||model>models[index-1])&&
     Array.from({length:models.length-1},(_,i)=>upgradeQuote(type,i+1)).every((quote,index,quotes)=>
@@ -571,7 +693,47 @@ test('upgrade sign availability follows Headquarters milestones, costs and curre
 
 test('confirmed crystal speedup completes the job, releases its builder and cannot double-charge',()=>{const g=load();rich(g);const id=g.run("state.buildings.find(b=>b.type==='hq').id");g.run(`A.upgrade('${id}',1)`);assert.equal(g.run('builderInfo().used'),1);const info=json(g,`finishJobInfo(getBuilding('${id}'))`),before=state(g);assert.equal(info.cost.gems,12);g.run(`A.finishJob('${id}')`);assert.deepEqual(state(g),before);g.run('__speedup=__modal.buttons.at(-1).onClick');confirm(g);assert.equal(g.run(`getBuilding('${id}').l`),2);assert.equal(g.run('state.level'),2);assert.equal(g.run('builderInfo().used'),0);assert.equal(g.run('state.res.gems'),before.res.gems-info.cost.gems);const done=state(g);g.run('__speedup()');assert.deepEqual(state(g),done);return {cost:info.cost,freedBuilders:1}});
 
-test('crystal speedup rejects insufficient currency and stale completed jobs',()=>{const g=load();rich(g);const id=g.run("state.buildings.find(b=>b.type==='hq').id");g.run(`A.upgrade('${id}',1)`);g.run('state.res.gems=0');const poor=state(g);g.run(`A.finishJob('${id}')`);assert.deepEqual(state(g),poor);assert.equal(g.run('__modal'),null);g.run('state.res.gems=25');g.run(`A.finishJob('${id}');__lateSpeedup=__modal.buttons.at(-1).onClick`);g.tick(g.run(`getBuilding('${id}').jobDuration`));const completed=state(g);g.run('__lateSpeedup()');assert.deepEqual(state(g),completed);assert.equal(g.run('state.res.gems'),25)});
+test('the timer remains inspectable without crystals and a stale confirmation cannot charge',()=>{const g=load();rich(g);const id=g.run("state.buildings.find(b=>b.type==='hq').id");g.run(`A.upgrade('${id}',1)`);g.run('state.res.gems=0');const poor=state(g);g.run(`A.finishJob('${id}')`);assert.deepEqual(state(g),poor);assert(g.run('__modal.buttons.at(-1).disabled()'));assert(g.run("__modal.html.includes('Time remaining')"));g.run('state.res.gems=25');g.run(`A.finishJob('${id}');__lateSpeedup=__modal.buttons.at(-1).onClick`);g.tick(g.run(`getBuilding('${id}').jobDuration`));const completed=state(g);g.run('__lateSpeedup()');assert.deepEqual(state(g),completed);assert.equal(g.run('state.res.gems'),25)});
+
+test('cancelling a saved building job refunds half of each paid resource and releases its builder once',()=>{
+  const g=load();rich(g);
+  g.run("state.level=getBuilding('b3').l=3");
+  const plot=tile(g,'farm'),wallet=res(g);
+  g.run("A.build('farm')");choose(g,plot);assert(g.run('A.confirm()'));
+  const id=g.run('state.buildings.at(-1).id'),xp=g.run('state.playerXp');
+  const reopened=load(Object.fromEntries(g.storage),NOW+1000);
+  assert.deepEqual(json(reopened,`getBuilding('${id}').jobCost`),{gold:100,wood:75});
+  reopened.run(`A.cancelJob('${id}');__cancel=__modal.buttons.at(-1).onClick`);
+  assert.equal(reopened.run('builderInfo().used'),1);
+  confirm(reopened);
+  assert.equal(reopened.run(`!!getBuilding('${id}')`),false);
+  assert(reopened.run(`canPlace('farm',${plot[0]},${plot[1]})`));
+  assert.equal(reopened.run('builderInfo().used'),0);
+  assert.equal(reopened.run('state.playerXp'),xp);
+  assert.deepEqual(res(reopened),{...wallet,gold:wallet.gold-50,wood:wallet.wood-38});
+  const stopped=state(reopened);
+  reopened.run('__cancel()');
+  assert.deepEqual(state(reopened),stopped);
+  assert.deepEqual(state(load(Object.fromEntries(reopened.storage),NOW+1000)),stopped);
+});
+
+test('cancelling an upgrade preserves the building or crew and rolls back a failed save',()=>{
+  const g=load();rich(g);
+  g.run("state.level=getBuilding('b3').l=3;A.upgrade('b1',1)");
+  const paid=json(g,"getBuilding('b1').jobCost"),afterPayment=res(g);
+  g.run("A.cancelJob('b1');const saveItem=localStorage.setItem;localStorage.setItem=()=>{throw Error('Save failed')}");
+  confirm(g);
+  assert.equal(g.run("getBuilding('b1').upgradeTo"),2);
+  assert.deepEqual(res(g),afterPayment);
+  g.run("localStorage.setItem=saveItem;A.cancelJob('b1')");
+  confirm(g);
+  assert.deepEqual(json(g,"[getBuilding('b1').l,getBuilding('b1').upgradeTo,builderInfo().used]"),[1,null,0]);
+  for(const [key,amount] of Object.entries(paid))assert.equal(res(g)[key],afterPayment[key]+Math.floor(amount/2));
+
+  g.run("state.landingCraft=[{berth:1,l:1,squad:{type:'infantry',count:5,paid:150}}];upgradeLandingCraft(1,1);A.cancelJob(1)");
+  confirm(g);
+  assert.deepEqual(json(g,'landingCraftAt(1)'),{berth:1,l:1,squad:{type:'infantry',count:5,paid:150}});
+});
 
 test('layout move, undo, redo and cancellation are transactional and resource-free',()=>{const g=load();g.run("state.buildings.find(b=>b.type==='tower').l=3");const before=state(g),id=g.run("state.buildings.find(b=>b.type==='tower').id");g.run('A.enterEdit()');const p=tile(g,'tower',`getBuilding('${id}')`);g.run(`A.move('${id}')`);choose(g,p);assert(g.run('A.confirm()'));assert.deepEqual(layout(buildings(g)),layout(before.buildings));assert.deepEqual(res(g),before.res);assert.deepEqual(json(g,`[getBuilding('${id}').x,getBuilding('${id}').y]`),p);g.run('A.undo()');assert.deepEqual(layout(json(g,'editSession.draft')),layout(before.buildings));assert(g.run('editInfo().canRedo'));g.run('A.redo()');assert.deepEqual(json(g,`[getBuilding('${id}').x,getBuilding('${id}').y]`),p);g.run('A.cancelEdit()');confirm(g);assert.equal(g.run('editSession'),null);assert.deepEqual(layout(buildings(g)),layout(before.buildings));assert.deepEqual(res(g),before.res);return {movedBuilding:id,tile:p,preservedLevel:3}});
 
@@ -738,7 +900,7 @@ test('collection gives the clicked producer first use of storage, then leaves ex
 test('dedicated stores expand only their own resource after construction and keep capacity during upgrades',()=>{
   const g=load(),entries=[['goldstorage','gold',15000],['woodstorage','wood',25000],['stonestorage','stone',8000]];
   rich(g);
-  g.run("state.level=getBuilding('b3').l=3");
+  g.run("state.level=getBuilding('b3').l=6");
   for(const [type,key,amount] of entries){
     const before=json(g,'resourceCaps()');
     g.run(`A.build('${type}')`);choose(g,tile(g,type));
@@ -760,7 +922,7 @@ test('storage levels use distinct capacity curves and preserve existing balances
   const g=load({}),old=state(g);
   old.res.gold=55000;
   const resumed=load({'frontier-strategy-v11':JSON.stringify(old)});
-  assert.deepEqual(json(resumed,'[state.res.gold,resourceCaps().gold]'),[55000,45000]);
+  assert.deepEqual(json(resumed,'[state.res.gold,resourceCaps().gold]'),[55000,30000]);
   assert.equal(resumed.run('addResources({gold:1}).gold'),0);
   assert.equal(resumed.run('state.res.gold'),55000);
   const curves={
@@ -785,7 +947,8 @@ test('charted regions require a completed Radar and spend gold once across reloa
   assert.equal(res(g).gold,before-300);
   const reloaded=load(Object.fromEntries(g.storage),NOW+3000);
   assert.deepEqual(json(reloaded,'state.archipelago.opened'),['north']);
-  assert(reloaded.run("archipelagoSiteVisible(chartSites.get('north-0'))"));
+  assert.deepEqual(json(reloaded,"archipelagoSites.filter(site=>site.region==='north'&&archipelagoSiteVisible(site)).map(site=>site.id)"),['north-0','north-1']);
+  assert(!reloaded.run("archipelagoSiteCharted(chartSites.get('north-2'))"));
   assert(!reloaded.run("archipelagoSiteVisible(chartSites.get('east-0'))"));
 });
 
@@ -801,22 +964,81 @@ test('new chart regions open from the neighbouring coast and persist by ID',()=>
   assert(g.run(`revealArchipelagoRegion('${region}')`));
   const reloaded=load(Object.fromEntries(g.storage));
   assert.deepEqual(json(reloaded,'state.archipelago.opened'),['north',region]);
-  assert(reloaded.run(`archipelagoSiteVisible(chartSites.get('${region}-0'))`));
+  assert.deepEqual(json(reloaded,`archipelagoSites.filter(site=>site.region==='${region}'&&archipelagoSiteVisible(site)).map(site=>site.id)`),
+    [region+'-0',region+'-1']);
 });
 
-test('future AI results remove the marker once and award only unlocked materials',()=>{
+test('older charted regions keep their third site while future discoveries have two',()=>{
+  const old=load({});
+  old.run("state.buildings.push({id:'b24',type:'radar',x:22,y:42,l:2});state.archipelago.opened=['north','east'];state.archipelago.defeated=['east-2'];delete state.archipelago.legacyOpened;state.res.gold=5000;save()");
+  const g=load(Object.fromEntries(old.storage));
+  assert.deepEqual(json(g,"[getBuilding('b24').x,getBuilding('b24').y,archipelagoRadarLevel()]"),[22,42,2]);
+  assert(g.run("archipelagoSiteVisible(chartSites.get('north-2'))"));
+  assert.deepEqual(json(g,'state.archipelago.defeated'),['east-2']);
+  assert(g.run("revealArchipelagoRegion('west')"));
+  const reloaded=load(Object.fromEntries(g.storage));
+  assert.deepEqual(json(reloaded,'state.archipelago.legacyOpened'),['north','east']);
+  assert(reloaded.run("archipelagoSiteVisible(chartSites.get('north-2'))"));
+  assert(!reloaded.run("archipelagoSiteVisible(chartSites.get('west-2'))"));
+});
+
+test('AI victories turn the base into a camp and award only unlocked materials',()=>{
   const g=load(),before=res(g);
   g.run("state.archipelago.materials={stone:false,iron:false}");
   assert.deepEqual(json(g,"Object.keys(archipelagoReward(chartSites.get('breaker')))"),['gold','wood']);
   assert(g.run("resolveArchipelagoBattle('breaker',true)"));
   assert(!g.run("resolveArchipelagoBattle('breaker',true)"));
   assert(!g.run("resolveArchipelagoBattle('west-0',true)"));
-  assert(!g.run("archipelagoSiteVisible(chartSites.get('breaker'))"));
+  assert(g.run("archipelagoSiteVisible(chartSites.get('breaker'))&&state.archipelago.camps.breaker.owned"));
   assert(res(g).gold>before.gold&&res(g).wood>before.wood);
   assert.equal(res(g).stone,before.stone);
   const reloaded=load(Object.fromEntries(g.storage));
-  assert(!reloaded.run("archipelagoSiteVisible(chartSites.get('breaker'))"));
+  assert(reloaded.run("archipelagoSiteVisible(chartSites.get('breaker'))&&state.archipelago.camps.breaker.owned"));
   assert(!reloaded.run("Object.hasOwn(archipelagoReward(chartSites.get('west-0')),'iron')"));
+});
+
+test('liberated camps earn gold offline and can repel raids or be reclaimed',()=>{
+  const g=load();
+  assert(g.run("resolveArchipelagoBattle('breaker',true)"));
+  const saved=Object.fromEntries(g.storage),wallet=res(g).gold;
+  const camp="state.archipelago.camps.breaker";
+  const first=g.run(camp+'.nextRaidAt');
+  assert(first>=NOW+3*86400000&&first<NOW+6*86400000);
+  const afterHour=load(saved,NOW+3600000);
+  const rate=g.run("campGoldRate(chartSites.get('breaker'))");
+  assert.equal(afterHour.run(camp+'.stock'),rate);
+  assert.equal(res(afterHour).gold,wallet);
+
+  // Pick a date for each seeded result. The outcome cannot change on reload.
+  const [held,fallen]=json(g,"[true,false].map(wantsOwned=>{"+
+    "const site=chartSites.get('breaker'),seed=state.archipelago.camps.breaker;"+
+    "for(let i=0;i<96;i++){const at=seed.nextRaidAt+i*3600000,copy={...seed,nextRaidAt:at};"+
+    "advanceCamp(site,copy,at,false);if(copy.owned===wantsOwned)return at;}})");
+  assert(held&&fallen);
+  const saveWithRaid=at=>{
+    const data=state(g);data.archipelago.camps.breaker.nextRaidAt=at;
+    return {'frontier-strategy-v11':JSON.stringify(data)};
+  };
+  const repelled=load(saveWithRaid(held),held);
+  const report='['+camp+'.owned,'+camp+'.lastRaidAt,'+camp+'.stock]';
+  assert.deepEqual(json(repelled,report),[true,held,rate*72]);
+  assert(repelled.run(camp+'.nextRaidAt')>=held+3*86400000);
+  const captured=load(saveWithRaid(fallen),fallen+3600000);
+  assert.deepEqual(json(captured,report),[false,fallen,rate*72]);
+  const reopened=load(Object.fromEntries(captured.storage),fallen+2*3600000);
+  assert(!reopened.run(camp+'.owned'));
+  assert.equal(reopened.run(camp+'.stock'),rate*72);
+  assert(reopened.run("resolveArchipelagoBattle('breaker',true)"));
+  assert(!reopened.run("resolveArchipelagoBattle('breaker',true)"));
+  assert.deepEqual(json(reopened,'state.archipelago.defeated'),['breaker']);
+  assert.equal(reopened.run(camp+'.stock'),rate*72);
+  assert(g.run("(()=>{const camp={...state.archipelago.camps.breaker,nextRaidAt:"+fallen+"};"+
+    "advanceCamp(chartSites.get('breaker'),camp,"+fallen+",true);return camp.owned&&!camp.lastRaidAt;})()"));
+
+  const legacy=state(g);delete legacy.archipelago.camps;
+  const migrated=load({'frontier-strategy-v11':JSON.stringify(legacy)});
+  assert(migrated.run(camp+'.owned'));
+  assert.equal(res(migrated).gold,wallet);
 });
 
 test('captured resource bases have one chosen upgrade, valid moves and offline stock',()=>{
@@ -839,12 +1061,20 @@ test('captured resource bases have one chosen upgrade, valid moves and offline s
   assert.equal(outpost.stock,rate*8);
   assert.deepEqual([outpost.layout[1].x,outpost.layout[1].y,outpost.layout[1].l],[...plot,producer.l+1]);
   assert.equal(reloaded.run('state.res.stone'),g.run('state.res.stone'));
+  const collected=reloaded.run(`collectOutpost('${id}')`);
+  assert.equal(collected,rate*8);
+  assert.equal(reloaded.run('state.res.stone'),g.run('state.res.stone')+collected);
+  assert.equal(reloaded.run(`collectOutpost('${id}')`),0);
   assert(reloaded.run(`resolveArchipelagoBattle('${id}',false)`));
   assert(!reloaded.run(`moveOutpostBuilding('${id}','${producer.id}',1,1)`));
   reloaded.tick(3600000);
-  assert.equal(reloaded.run(`state.archipelago.outposts.${id}.stock`),rate*8);
+  assert.equal(reloaded.run(`state.archipelago.outposts.${id}.stock`),0);
   assert(reloaded.run(`resolveArchipelagoBattle('${id}',true)`));
   assert(reloaded.run(`state.archipelago.outposts.${id}.chooseUpgrade`));
+  const reclaimed=load(saved,NOW+97*3600000);
+  assert.equal(reclaimed.run(`state.archipelago.outposts.${id}.owned`),false);
+  assert.equal(reclaimed.run(`state.archipelago.outposts.${id}.stock`),rate*72);
+  assert(reclaimed.run(`resolveArchipelagoBattle('${id}',true)`));
 });
 
 test('the Sculptor unlocks at HQ 5 and grants its first stones once after construction',()=>{
@@ -929,8 +1159,9 @@ test('Water, Fire and Air bonuses feed defense, squad stats and raid rewards',()
  assert.equal(g.run('state.elemental.stones.water[0]'),1);
 });
 
-test('one Radar can be built free at Headquarters level 1 and upgrades while offline',()=>{
-  const g=load();
+test('new villages build their first Radar free at Headquarters level 1 and upgrade it while offline',()=>{
+  const g=load({});
+  assert.equal(g.run('archipelagoRadarLevel()'),0);
   assert.equal(g.run("buildInfo('radar').allowed"),true);
   rich(g);
   g.run("A.build('radar')");
@@ -938,11 +1169,15 @@ test('one Radar can be built free at Headquarters level 1 and upgrades while off
   choose(g,plot);
   assert(g.run('A.confirm()'));
   assert.deepEqual(res(g),before);
+  assert.equal(g.run('archipelagoRadarLevel()'),0);
   assert.equal(g.run("buildInfo('radar').maxCount"),1);
   const buildEnd=g.run("state.buildings.find(b=>b.type==='radar').buildEndsAt");
   const built=load(Object.fromEntries(g.storage),buildEnd+1);
   const id=built.run("state.buildings.find(b=>b.type==='radar').id");
   assert.deepEqual(json(built,`[getBuilding('${id}').x,getBuilding('${id}').y,getBuilding('${id}').l]`),[...plot,1]);
+  assert.equal(built.run('archipelagoRadarLevel()'),1);
+  assert(built.run("revealArchipelagoRegion('north')"));
+  assert(!built.run("revealArchipelagoRegion('west')"));
   assert.equal(built.run(`upgradeInfo(getBuilding('${id}')).reason`),'Requires Headquarters level 5');
   assert.equal(built.run("buildInfo('radar').reason"),'Building limit reached');
   assert.equal(built.run(`getBuilding('${id}').buildEndsAt`),undefined);
@@ -951,10 +1186,12 @@ test('one Radar can be built free at Headquarters level 1 and upgrades while off
   assert.equal(upgradeEnd,buildEnd+1+15*60000);
   const upgraded=load(Object.fromEntries(built.storage),upgradeEnd+1);
   assert.equal(upgraded.run(`getBuilding('${id}').l`),2);
+  assert.deepEqual(json(upgraded,'state.archipelago.opened'),['north']);
+  assert(upgraded.run("revealArchipelagoRegion('west')"));
   assert.equal(upgraded.run("buildingLevelCap('radar')"),5);
 });
 
-test('the Vault unlocks at Headquarters level 2 and saves its gold and material reserves',()=>{
+test('a Vault protects resources without adding storage capacity',()=>{
   const g=load(),before=json(g,'resourceCaps()');
   assert.equal(g.run("buildInfo('bunker').reason"),'Requires Headquarters level 2');
   rich(g);
@@ -967,16 +1204,20 @@ test('the Vault unlocks at Headquarters level 2 and saves its gold and material 
   assert.equal(g.run("buildInfo('bunker').reason"),'Building limit reached');
   assert.deepEqual(json(g,'resourceCaps()'),before);
   g.tick(g.run("types.bunker.buildSeconds")*1000);
-  const expanded=(gold,material)=>({...before,gold:before.gold+gold,wood:before.wood+material,stone:before.stone+material,iron:before.iron+material});
-  assert.deepEqual(json(g,'resourceCaps()'),expanded(5000,5000));
+  assert.deepEqual(json(g,'resourceCaps()'),before);
   const id=g.run("state.buildings.find(b=>b.type==='bunker').id");
+  assert.equal(g.run("homeRaidExposure('gold').fullReserve"),5000);
   g.run(`state.level=getBuilding('b3').l=3;A.upgrade('${id}',1)`);
   assert.equal(g.run(`getBuilding('${id}').upgradeTo`),2);
-  assert.deepEqual(json(g,'resourceCaps()'),expanded(5000,5000));
+  assert.deepEqual(json(g,'resourceCaps()'),before);
   g.tick(g.run("upgradeQuote('bunker',1).seconds")*1000);
-  assert.deepEqual(json(g,'resourceCaps()'),expanded(20000,10000));
+  assert.deepEqual(json(g,'resourceCaps()'),before);
+  g.run("state.res.gold=resourceCaps().gold+3000;save()");
   const next=load(Object.fromEntries(g.storage));
-  assert.deepEqual(json(next,'resourceCaps()'),expanded(20000,10000));
+  assert.deepEqual(json(next,'resourceCaps()'),before);
+  assert.equal(next.run("homeRaidExposure('gold').fullReserve"),20000);
+  assert.equal(next.run('state.res.gold'),before.gold+3000);
+  assert.equal(next.run("addResources({gold:100}).gold"),0);
   assert.deepEqual(json(next,`[getBuilding('${id}').x,getBuilding('${id}').y,getBuilding('${id}').l]`),[...plot,2]);
 });
 
@@ -1000,6 +1241,28 @@ test('a home raid takes only unprotected resources on defeat and cannot charge t
   assert.deepEqual(res(reopened),res(g));
 });
 
+test('gunboat research charges once and upgrades only the selected ability after reload',()=>{
+  const g=load();
+  g.run("state.level=getBuilding('b3').l=4;state.res.gold=3000");
+  assert.equal(g.run("gunboatResearchInfo('artillery').cost.gold"),1300);
+  assert(g.run("startGunboatResearch('artillery',1)"));
+  assert.equal(g.run('state.res.gold'),1700);
+  assert.equal(g.run("startGunboatResearch('medkit',1)"),false);
+  assert.equal(g.run("gunboatResearchInfo('artillery').level"),1);
+  const reopened=load(Object.fromEntries(g.storage));
+  assert.equal(reopened.run('state.gunboat.abilityResearch.type'),'artillery');
+  reopened.tick(600000);
+  assert.equal(reopened.run("gunboatResearchInfo('artillery').level"),2);
+  assert.equal(reopened.run("gunboatResearchInfo('medkit').level"),1);
+  assert.equal(reopened.run('state.gunboat.abilityResearch'),undefined);
+  assert.equal(reopened.run('state.res.gold'),1700);
+});
+
+test('home defenses use the published stats for their displayed level',()=>{
+  const g=load();
+  assert.deepEqual(json(g,"buildingStats({type:'tower',l:3})"),{health:2010,damage:48,range:'Medium'});
+});
+
 test('a Rocket Launcher builds with iron at Headquarters 13 and upgrades within its 15-level cap',()=>{
   const g=load();
   rich(g);
@@ -1016,35 +1279,35 @@ test('a Rocket Launcher builds with iron at Headquarters 13 and upgrades within 
   assert.equal(g.run('builderInfo().used'),1);
   g.tick(g.run("types.rocketlauncher.buildSeconds")*1000);
   assert.equal(g.run('builderInfo().used'),0);
-  assert.equal(g.run(`buildingStats(getBuilding('${id}')).range`),10);
+  assert.equal(g.run(`buildingStats(getBuilding('${id}')).range`),'Very long');
   g.run(`A.upgrade('${id}',1)`);
   g.tick(g.run("upgradeQuote('rocketlauncher',1).seconds")*1000);
   assert.equal(g.run(`getBuilding('${id}').l`),2);
 
   const saved=load(Object.fromEntries(g.storage));
   assert.deepEqual(json(saved,`[getBuilding('${id}').x,getBuilding('${id}').y,getBuilding('${id}').l]`),[...plot,2]);
-  saved.run(`getBuilding('${id}').l=3`);
+  saved.run(`getBuilding('${id}').l=3;getBuilding('b3').l=state.level=11`);
   assert.equal(saved.run(`upgradeInfo(getBuilding('${id}')).reason`),'Requires Headquarters level 14');
-  saved.run(`getBuilding('${id}').l=14; getBuilding('b3').l=state.level=18; sandboxResources=true; A.upgrade('${id}',14)`);
+  saved.run(`getBuilding('${id}').l=14; getBuilding('b3').l=state.level=14; sandboxResources=true; A.upgrade('${id}',14)`);
   saved.tick(saved.run("upgradeQuote('rocketlauncher',14).seconds")*1000);
   assert.equal(saved.run(`getBuilding('${id}').l`),15);
   assert.equal(saved.run(`upgradeInfo(getBuilding('${id}')).reason`),'Maximum level reached');
 });
 
-test('one Iron Mine unlocks at Headquarters 3 and keeps iron in a separate balance',()=>{
+test('one Iron Mine unlocks at Headquarters 10 and keeps iron in a separate balance',()=>{
   const old=state(load());
   old.productionRevision=2;
   delete old.res.iron;
   const g=load({'frontier-strategy-v11':JSON.stringify(old)});
   assert.deepEqual(res(g),{...old.res,iron:0});
   assert.deepEqual(layout(buildings(g)),layout(old.buildings));
-  assert.equal(g.run("buildInfo('ironmine').reason"),'Requires Headquarters level 3');
+  assert.equal(g.run("buildInfo('ironmine').reason"),'Requires Headquarters level 10');
   rich(g);
-  g.run("A.upgrade('b3',1)");
-  g.tick(g.run("getBuilding('b3').jobDuration"));
-  assert.equal(g.run("buildInfo('ironmine').reason"),'Requires Headquarters level 3');
-  g.run("A.upgrade('b3',2)");
-  g.tick(g.run("upgradeQuote('hq',2).seconds")*1000);
+  g.run("state.level=getBuilding('b3').l=9;Object.assign(state.res,upgradeQuote('hq',9).cost);state.res.iron=0");
+  assert.equal(g.run("buildInfo('ironmine').reason"),'Requires Headquarters level 10');
+  g.run("A.upgrade('b3',9)");
+  g.tick(g.run("upgradeQuote('hq',9).seconds")*1000);
+  rich(g);
   assert(g.run("buildInfo('ironmine').allowed"));
   g.run("A.build('ironmine')");
   choose(g,tile(g,'ironmine'));
@@ -1064,7 +1327,7 @@ test('one Iron Mine unlocks at Headquarters 3 and keeps iron in a separate balan
   assert.equal(g.run('state.res.iron'),20000);
   assert.equal(g.run(`getBuilding('${id}').storedYield`),1);
 
-  g.run(`state.level=getBuilding('b3').l=6;A.upgrade('${id}',1)`);
+  g.run(`A.upgrade('${id}',1)`);
   g.tick(g.run("upgradeQuote('ironmine',1).seconds")*1000);
   assert.equal(g.run('resourceRates().iron'),210);
   const next=load(Object.fromEntries(g.storage));
@@ -1072,18 +1335,18 @@ test('one Iron Mine unlocks at Headquarters 3 and keeps iron in a separate balan
   assert.equal(next.run(`getBuilding('${id}').l`),2);
 });
 
-test('Iron Storage unlocks at Headquarters 4 and expands only iron capacity',()=>{
+test('Iron Storage unlocks at Headquarters 9 and expands only iron capacity',()=>{
   const g=load(),type='ironstorage',before=json(g,'resourceCaps()');
-  assert.equal(g.run("buildInfo('ironstorage').reason"),'Requires Headquarters level 4');
+  assert.equal(g.run("buildInfo('ironstorage').reason"),'Requires Headquarters level 9');
   rich(g);
-  g.run("getBuilding('b3').l=state.level=4;state.res.iron=1200;A.build('ironstorage')");
+  g.run("getBuilding('b3').l=state.level=9;state.res.iron=0;A.build('ironstorage')");
   const plot=tile(g,type);
   choose(g,plot);assert(g.run('A.confirm()'));
   const id=g.run("state.buildings.find(b=>b.type==='ironstorage').id");
   assert.deepEqual(json(g,'resourceCaps()'),before);
   g.tick(g.run("types.ironstorage.buildSeconds")*1000);
   assert.deepEqual(json(g,'resourceCaps()'),{...before,iron:28000});
-  g.run(`state.level=getBuilding('b3').l=6;A.upgrade('${id}',1)`);
+  g.run(`state.res.iron=1200;A.upgrade('${id}',1)`);
   assert.equal(g.run(`getBuilding('${id}').upgradeTo`),2);
   assert.equal(g.run('resourceCaps().iron'),28000);
   g.tick(g.run("upgradeQuote('ironstorage',1).seconds")*1000);
@@ -1162,49 +1425,104 @@ test('fresh sawmill produces 120 planks per hour without rounding away short tic
   assert.deepEqual(json(g,"[1,2,3].map(level=>productionRate('lumber',level))"),[120,210,360]);
 });
 
-test('sandbox funds an entire upgrade chain without changing wallet or persisting the toggle',()=>{
+test('Creative finishes an entire upgrade chain immediately without spending resources',()=>{
   let g=load();
   const wallet=res(g);
-  g.run('A.toggleSandbox()');
-  for(let level=2;level<=25;level++){
+  g.run('sandboxResources=!sandboxResources');
+  const cap=g.run("buildingLevelCap('hq')");
+  for(let level=2;level<=cap;level++){
+    const before=g.run('state.playerXp'),gain=g.run(`buildingXp('hq',true)*(buildingStatLevel('hq',${level})-headquartersProgress())`);
     g.run(`A.upgrade('b3',${level-1})`);
-    if(level===25){
-      const pending=load(Object.fromEntries(g.storage));
-      assert.equal(pending.run("getBuilding('b3').upgradeTo"),25);
-      assert.equal(pending.run('sandboxResources'),false);
-    }
-    g.run("A.finishJob('b3')");confirm(g);
     assert.equal(g.run('state.level'),level);
+    assert.equal(g.run('state.playerXp'),before+gain);
+    assert.equal(g.run('builderInfo().used'),0);
+    assert.equal(g.run("getBuilding('b3').upgradeTo"),undefined);
   }
   assert.equal(g.run("upgradeInfo(getBuilding('b3')).maxed"),true);
   assert.deepEqual(res(g),wallet);
   g=load(Object.fromEntries(g.storage));
-  assert.equal(g.run('state.level'),25);
+  assert.equal(g.run('state.level'),cap);
   assert.equal(g.run('sandboxResources'),false);
   assert.equal(g.run("upgradeInfo({type:'cottage',l:buildingLevelCap('cottage')-1}).requiredLevel"),24);
 });
 
-test('a working market sells only the stone that fits and charges the matching gold',()=>{
-  const g=load(),[x,y]=tile(g,'market');
-  assert.equal(g.run('A.buyStone()'),false);
-  g.run(`state.buildings.push({id:'b500',type:'market',x:${x},y:${y},l:1,r:0,storedYield:0});state.res.stone=19990`);
-  const before=res(g);
-  assert.equal(g.run('A.buyStone()'),true);
-  assert.deepEqual(res(g),{...before,stone:20000,gold:before.gold-20});
-  assert.equal(g.run('A.buyStone()'),false);
+test('older Creative construction and upgrades finish once when the village loads',()=>{
+  const g=load();
+  g.run(`const due=Date.now()+7200000;
+    Object.assign(getBuilding('b3'),{upgradeTo:2,buildEndsAt:due,jobDuration:7200000,jobStartedAt:Date.now()});
+    state.landingCraft=[{berth:1,l:1,buildEndsAt:due,jobDuration:7200000}];
+    advanceSimulation();`);
+  assert.equal(g.run('builderInfo().used'),2);
+  g.run('sandboxResources=true;advanceSimulation()');
+  assert.equal(g.run('state.level'),2);
+  assert.deepEqual(json(g,'state.landingCraft'),[{berth:1,l:1}]);
+  const xp=g.run('state.playerXp');
+  assert.equal(g.run('builderInfo().used'),0);
+  g.run('advanceSimulation()');
+  assert.equal(g.run('state.playerXp'),xp);
+});
+
+test('market trades are atomic, limited per offer and refreshed at local midnight',()=>{
+  const midnight=new Date(2027,0,15).getTime(),g=load({},midnight-1000),[x,y]=tile(g,'market');
+  assert.equal(g.run("A.tradeAtMarket('invalid')"),false);
+  g.run(`state.buildings.push({id:'b500',type:'market',x:${x},y:${y},l:1,r:0,storedYield:0});
+    state.playerXp=0;Object.assign(state.res,{gold:6000,wood:6000,wheat:6000,stone:resourceCaps().stone-10});
+    advanceSimulation();markWorld()`);
+  const offers=json(g,'marketplaceOffers(state.marketplace)');
+  assert.equal(offers.length,3);
+  const stone=offers[0],before=res(g);
+  assert.equal(stone.reward,'stone');
+  const accept=(game,key)=>game.run('A.tradeAtMarket('+JSON.stringify(key)+')');
+  assert(!accept(g,stone.key));
+  assert.deepEqual(res(g),before);
+  g.run("state.res.stone=0;const persistMarket=localStorage.setItem;localStorage.setItem=()=>{throw Error('Test save failure')}");
+  const initial=res(g);
+  assert(!accept(g,stone.key));
+  assert.deepEqual(res(g),initial);
+  assert.equal(g.run('state.marketplace.used[0]'),0);
+  g.run('localStorage.setItem=persistMarket');
+  assert(accept(g,stone.key));
+  assert.deepEqual(res(g),{...initial,[stone.payment]:initial[stone.payment]-stone.price,stone:stone.amount});
+  assert(!accept(g,stone.key));
+  assert.equal(g.run('state.marketplace.used[0]'),1);
+  for(let trade=1;trade<stone.limit;trade++)assert(g.run('A.tradeAtMarket(marketplaceOffers(state.marketplace)[0].key)'));
+  assert(!g.run('A.tradeAtMarket(marketplaceOffers(state.marketplace)[0].key)'));
+  g.run('state.playerXp=2000;save()');
+  const saved=Object.fromEntries(g.storage),reopened=load(saved,midnight-500);
+  assert.equal(reopened.run('marketplaceOffers(state.marketplace)[0].remaining'),0);
+  assert.equal(reopened.run('state.marketplace.level'),1);
+  assert.equal(reopened.run('dailyQuestResetAt(state.marketplace.day)'),midnight);
+  reopened.run("getBuilding('b500').l=2;advanceSimulation()");
+  assert.equal(reopened.run('marketplaceOffers(state.marketplace)[0].remaining'),1);
+  const tomorrow=load(saved,midnight+100);
+  assert(!accept(tomorrow,stone.key));
+  assert.deepEqual(json(tomorrow,'state.marketplace.used'),[0,0,0]);
+  assert.equal(tomorrow.run('state.marketplace.level'),21);
+  assert(tomorrow.run('marketplaceOffers(state.marketplace)[0].amount')>stone.amount);
+  assert.equal(tomorrow.run("getBuilding('b500').storedYield"),0);
+
+  const legacy=state(g);
+  legacy.productionRevision=4;
+  legacy.buildings.find(b=>b.type==='market').storedYield=318;
+  const migrated=load({'frontier-strategy-v11':JSON.stringify(legacy)},midnight-500);
+  assert.equal(migrated.run('state.res.gold'),legacy.res.gold+318);
+  assert.equal(migrated.run("getBuilding('b500').storedYield"),0);
+  const again=load(Object.fromEntries(migrated.storage),midnight-400);
+  assert.equal(again.run('state.res.gold'),legacy.res.gold+318);
 });
 
 test('editing cannot buy buildings, clear trees, or spend on upgrades',()=>{const g=load();rich(g);const tree=g.run('nodes.find(n=>nodeAt(n.x,n.y)).id'),hq=g.run("state.buildings.find(b=>b.type==='hq').id");g.run('A.enterEdit()');const before=state(g);g.run(`A.build('tower');A.clearTree('${tree}');A.upgrade('${hq}',1)`);assert.deepEqual(state(g),before);assert.equal(g.run('selection'),null);assert.equal(g.run('__modal'),null)});
 
 test('landing craft reserve the next berth in order and share builders with land construction',()=>{
-  const g=load();rich(g);
+  const g=load({});rich(g);
+  assert.deepEqual(json(g,'state.landingCraft'),[{berth:1,l:1}]);
+  assert.equal(g.run('builderInfo().used'),0);
   g.run("state.level=getBuilding('b3').l=6");
-  assert.deepEqual(json(g,'state.landingCraft'),[]);
   const before=state(g),cost=json(g,'buildInfo("landingCraft").cost');
-  assert.deepEqual(cost,{wood:550,gold:220});
+  assert.deepEqual(cost,{wood:900,gold:350});
   assert(g.run("A.build('landingCraft')"));
   assert.equal(g.run('selection'),null);
-  assert.equal(g.run('state.landingCraft[0].berth'),1);
+  assert.equal(g.run('state.landingCraft[1].berth'),2);
   changedCost(before.res,res(g),cost);
   g.run("A.build('tower')");choose(g,tile(g,'tower'));assert(g.run('A.confirm()'));
   assert.deepEqual(json(g,'builderInfo()'),{used:2,total:2,free:0});
@@ -1213,15 +1531,12 @@ test('landing craft reserve the next berth in order and share builders with land
   assert.equal(g.run("A.build('landingCraft')"),false);
   assert.deepEqual(res(g),locked.res);
   g.tick(g.run('landingCraftSeconds*1000'));
-  assert.deepEqual(json(g,'state.landingCraft'),[{berth:1}]);
+  assert.deepEqual(json(g,'state.landingCraft'),[{berth:1,l:1},{berth:2,l:1}]);
   assert.deepEqual(json(g,'builderInfo()'),{used:0,total:2,free:2});
   assert.equal(g.run('state.buildings.length'),before.buildings.length+1);
   assert.equal(g.run('state.troops'),before.troops);
   g.run("state.level=getBuilding('b3').l=1");
-  assert.deepEqual(json(g,'buildInfo("landingCraft").cost'),{wood:900,gold:350});
-  assert(g.run("A.build('landingCraft')"));
   assert.equal(g.run("buildInfo('landingCraft').reason"),'More slots at Headquarters level 4');
-  g.tick(g.run('landingCraftSeconds*1000'));
   g.run("state.level=getBuilding('b3').l=4");
   assert(g.run("A.build('landingCraft')"));
   assert.equal(g.run("buildInfo('landingCraft').reason"),'More slots at Headquarters level 6');
@@ -1240,7 +1555,7 @@ test('older landing craft keep their berth and new launches fill empty berths ac
   const legacy=load({'frontier-strategy-v11':JSON.stringify(old)});
   assert.deepEqual(json(legacy,'state.landingCraft'),[]);
   const legacyLaunch=load({'frontier-strategy-v11':JSON.stringify({...old,landingCraft:[{berth:2,buildEndsAt:NOW+1500}]})});
-  assert.deepEqual(json(legacyLaunch,'landingCraftAt(2)'),{berth:2,buildEndsAt:NOW+1500,jobDuration:3000});
+  assert.deepEqual(json(legacyLaunch,'landingCraftAt(2)'),{berth:2,l:1,buildEndsAt:NOW+1500,jobDuration:3000});
   const g=load({'frontier-strategy-v11':JSON.stringify({...old,landingCraft:[{berth:4}]})});rich(g);
   assert.equal(g.run("buildInfo('landingCraft').berth.id"),1);
   g.run("state.level=getBuilding('b3').l=10");
@@ -1251,44 +1566,117 @@ test('older landing craft keep their berth and new launches fill empty berths ac
   assert.equal(running.run('landingCraftAt(1).jobDuration'),120000);
   assert.equal(running.run('builderInfo().used'),1);
   const complete=load(fullSave,finish+1);
-  assert.deepEqual(json(complete,'state.landingCraft'),[{berth:1},{berth:4}]);
+  assert.deepEqual(json(complete,'state.landingCraft'),[{berth:1,l:1},{berth:4,l:1}]);
   assert.equal(complete.run("buildInfo('landingCraft').berth.id"),2);
   assert.deepEqual(res(complete),res(g));
   assert.equal(complete.run('builderInfo().used'),0);
 });
 
 test('landing squads respect capacity and Headquarters gates and save separately per craft',()=>{
-  const g=load();rich(g);
-  g.run("state.level=getBuilding('b3').l=10;A.build('landingCraft');A.build('landingCraft')");
-  assert.equal(g.run("A.loadLandingSquad(1,'infantry',4)"),false);
+  const g=load({});rich(g);
+  g.run("state.level=getBuilding('b3').l=10;A.build('landingCraft')");
+  assert.equal(g.run("landingSquadQuote(landingCraftAt(1),'infantry',6).max"),5);
+  assert.deepEqual(json(g,"Object.keys(landingTroops).map(type=>[1,4,10].map(level=>landingSquadCapacity(type,level)))"),
+    [[5,8,14],[1,2,3],[2,4,7],[0,1,2],[1,2,4],[1,1,2],[0,1,1]]);
+  assert.equal(g.run("A.loadLandingSquad(2,'infantry',4)"),false);
   g.tick(g.run('landingCraftSeconds*1000'));
   const before=res(g);
+  assert.equal(g.run("A.loadLandingSquad(2,'infantry',4)"),false);
   assert.equal(g.run("A.loadLandingSquad(1,'tank',2)"),false);
   assert.equal(g.run("A.loadLandingSquad(1,'unknown',1)"),false);
   assert.equal(g.run("A.loadLandingSquad(1,'infantry',-1)"),false);
+  assert.equal(g.run("A.loadLandingSquad(1,'tank',1)"),false);
+  assert.equal(g.run("A.loadLandingSquad(1,'gunner',4)"),false);
   assert.deepEqual(res(g),before);
-  assert.equal(g.run("A.loadLandingSquad(1,'tank',1)"),true);
+  g.run('landingCraftAt(1).l=4');
+  assert.equal(g.run("A.loadLandingSquad(1,'valka',2)"),true);
   assert.equal(g.run("A.loadLandingSquad(2,'infantry',5)"),true);
   assert.equal(g.run("A.loadLandingSquad(2,'infantry',5)"),false);
-  assert.equal(g.run('state.res.gold'),before.gold-900);
+  assert.equal(g.run('state.res.gold'),before.gold-1700);
   const saved=load(Object.fromEntries(g.storage),NOW+g.run('landingCraftSeconds*1000'));
   assert.deepEqual(json(saved,'state.landingCraft'),[
-    {berth:1,squad:{type:'tank',count:1,paid:750}},
-    {berth:2,squad:{type:'infantry',count:5,paid:150}}
+    {berth:1,l:4,squad:{type:'valka',count:2,paid:1600}},
+    {berth:2,l:1,squad:{type:'infantry',count:5,paid:100}}
   ]);
   assert.equal(saved.run("A.loadLandingSquad(1,'gunner',2)"),true);
-  assert.equal(saved.run('state.res.gold'),before.gold-350);
-  assert.equal(saved.run("A.loadLandingSquad(1,'',0)"),true);
+  assert.equal(saved.run('state.res.gold'),before.gold-700);
   assert.equal(saved.run("A.loadLandingSquad(1,'',0)"),false);
-  assert.equal(saved.run('state.res.gold'),before.gold-150);
+  assert.equal(saved.run("A.loadLandingSquad(1,'gunner',0)"),false);
+  assert.deepEqual(json(saved,'landingCraftAt(1).squad'),{type:'gunner',count:2,paid:600});
+  assert.equal(saved.run('state.res.gold'),before.gold-700);
   saved.run('state.level=1');
-  assert.equal(saved.run("A.loadLandingSquad(1,'tank',1)"),false);
-  saved.run('A.toggleSandbox()');
-  assert.equal(saved.run("A.loadLandingSquad(1,'tank',1)"),true);
+  assert.equal(saved.run("A.loadLandingSquad(1,'valka',1)"),false);
+  saved.run('sandboxResources=!sandboxResources');
+  assert.equal(saved.run("A.loadLandingSquad(1,'valka',2)"),true);
   assert.equal(saved.run('landingCraftAt(1).squad.paid'),0);
-  saved.run('A.toggleSandbox()');
-  assert.equal(saved.run("A.loadLandingSquad(1,'',0)"),true);
-  assert.equal(saved.run('state.res.gold'),before.gold-150);
+  saved.run('sandboxResources=!sandboxResources');
+  assert.equal(saved.run("A.loadLandingSquad(1,'',0)"),false);
+  assert.deepEqual(json(saved,'landingCraftAt(1).squad'),{type:'valka',count:2,paid:0});
+  assert.equal(saved.run('state.res.gold'),before.gold-100);
+  saved.run("landingCraftAt(2).squad={type:'infantry',count:4,paid:120};save()");
+  const oldCredit=load(Object.fromEntries(saved.storage),NOW+g.run('landingCraftSeconds*1000'));
+  assert.equal(oldCredit.run("landingSquadQuote(landingCraftAt(2),'infantry',5).cost"),20);
+  assert.equal(oldCredit.run("A.loadLandingSquad(2,'infantry',5)"),true);
+  assert.deepEqual(json(oldCredit,'landingCraftAt(2).squad'),{type:'infantry',count:5,paid:140});
+});
+
+test('existing crews that exceed the new limit refund the paid space once',()=>{
+  const legacy=state(load());
+  legacy.level=legacy.buildings.find(b=>b.type==='hq').l=8;
+  legacy.res.gold=100;
+  legacy.landingCraft=[{berth:1,squad:{type:'medic',count:3,paid:630}}];
+  const g=load({'frontier-strategy-v11':JSON.stringify(legacy)});
+  assert.deepEqual(json(g,'landingCraftAt(1).squad'),{type:'medic',count:2,paid:420});
+  assert.equal(g.run('state.res.gold'),310);
+  const reloaded=load(Object.fromEntries(g.storage));
+  assert.equal(reloaded.run('state.res.gold'),310);
+  assert.deepEqual(json(g,"validateVillage("+JSON.stringify(legacy)+",false,true).landingCraft"),[{...legacy.landingCraft[0],l:11}]);
+});
+
+test('retired and oversized squads return their paid gold once without changing craft levels',()=>{
+  const legacy=state(load());
+  delete legacy.troopBalance;
+  legacy.level=legacy.buildings.find(b=>b.type==='hq').l=21;
+  legacy.res.gold=100;
+  legacy.landingCraft=[
+    {berth:1,l:4,squad:{type:'tank',count:1,paid:750}},
+    {berth:2,l:12,squad:{type:'nyx',count:5,paid:800}},
+    {berth:3,l:1,squad:{type:'talon',count:3,paid:240}}
+  ];
+  const g=load({'frontier-strategy-v11':JSON.stringify(legacy)});
+  assert.deepEqual(json(g,'state.landingCraft'),[
+    {berth:1,l:4},{berth:2,l:12,squad:{type:'nyx',count:2,paid:320}},{berth:3,l:1}
+  ]);
+  assert.equal(g.run('state.troopBalance'),2);
+  const reloaded=load(Object.fromEntries(g.storage));
+  assert.equal(g.run('state.res.gold'),1570);
+  assert.equal(reloaded.run('state.res.gold'),1570);
+});
+
+test('craft upgrades cost resources, finish offline, and expand one craft at a time',()=>{
+  const g=load({});rich(g);
+  assert.equal(g.run('landingCraftUpgradeInfo(landingCraftAt(1)).reason'),'Requires Headquarters level 2');
+  g.run("state.level=getBuilding('b3').l=2;state.landingCraft.push({berth:2,l:1});loadLandingSquad(1,'infantry',5)");
+  const before=state(g);
+  assert(g.run('upgradeLandingCraft(1,1)'));
+  assert.equal(g.run('state.res.wood'),before.res.wood-250);
+  assert.equal(g.run('builderInfo().used'),1);
+  assert.equal(g.run("loadLandingSquad(1,'infantry',6)"),false);
+  const fullSave=Object.fromEntries(g.storage);
+  const running=load(fullSave,NOW+1000);
+  assert.deepEqual(json(running,"[landingCraftAt(1).l,landingCraftAt(1).upgradeTo,landingCraftAt(1).squad.count]"),[1,2,5]);
+  const finished=load(fullSave,NOW+4000);
+  assert.deepEqual(json(finished,"[landingCraftAt(1).l,landingCraftAt(2).l,state.playerXp,builderInfo().used]"),[2,1,before.playerXp+1,0]);
+  assert(finished.run("loadLandingSquad(1,'infantry',6)"));
+  assert.equal(finished.run("loadLandingSquad(2,'infantry',6)"),false);
+  const next=load(Object.fromEntries(finished.storage),NOW+5000);
+  assert.equal(next.run('state.playerXp'),before.playerXp+1);
+  const wallet=res(next);
+  next.run('sandboxResources=true');
+  assert(next.run('upgradeLandingCraft(1,2)'));
+  assert.equal(next.run('landingCraftAt(1).l'),3);
+  assert.equal(next.run('builderInfo().used'),0);
+  assert.deepEqual(res(next),wallet);
 });
 
 test('the daily quest pool has over 100 distinct tasks and rotates four eligible quests without yesterday’s repeats',()=>{
@@ -1453,8 +1841,9 @@ test('trade, training, and timed construction advance eligible daily steps throu
   const [x,y]=tile(g,'market');
   g.run(`state.buildings.push({id:'b500',type:'market',x:${x},y:${y},l:1,r:0,storedYield:0});markWorld()`);
   assignQuest(g,'stone-order',[2_500]);
-  assert(g.run('A.buyStone()'));
-  assert.equal(g.run('state.dailyQuests.quests[0].steps[0].progress'),2_500);
+  const offer=json(g,'marketplaceOffers(marketplaceBoard())[0]');
+  assert(g.run('A.tradeAtMarket('+JSON.stringify(offer.key)+')'));
+  assert.equal(g.run('state.dailyQuests.quests[0].steps[0].progress'),offer.amount);
   assignQuest(g,'guard-recruits',[2]);
   g.run('A.train()');
   assert.equal(g.run('state.dailyQuests.quests[0].steps[0].progress'),1);

@@ -68,6 +68,7 @@ function surveyCord(faces,a,b){
   });
 }
 function constructionSprite(o,step){
+  if(Object.hasOwn(mineRules,o.type))return objectModelSprite(o);
   const size=types[o.type].size,target=o.building.upgradeTo||o.l,options=objectModelOptions(o);
   const key=[o.type,o.l,target,step,options.mask??'',options.rotation||0].join(':');
   return worksiteSprite(key,()=>{
@@ -94,37 +95,49 @@ function constructionSprite(o,step){
     return {type:o.type,faces,scaffoldLift};
   });
 }
-function landingConstructionSprite(step){
-  return worksiteSprite('landing:'+step,()=>{
-    const hull=mesh('landingCraft');
-    const deck=step===3?[...hull]:partialStructure(hull,[-.02,.34,.75,2][step]);
-    if(step<3){
-      for(const x of [.47,2.16])deck.push(...siteProp('siteScaffold',x,.49,.12,.78,step===0?.37:.54,false,.70));
-    }
-    deck.push(...siteProp('siteSupplies',.48,.19,step<2?.20:.41,.66,.73,false,.65));
+function landingConstructionSprite(step,tier){
+  return worksiteSprite('landing:'+tier+':'+step,()=>{
+    const [length,beam,height]=landingCraftModelScales[tier-1];
+    const hull=mesh('landingCraft',tier,{ramp:true,lights:'red'});
+    const deck=step===3?[...hull]:partialStructure(hull,[-.02,.34,.75,2][step]*height);
+    deck.push(...siteProp('siteSupplies',.48*length,.19*beam,(step<2?.20:.41)*height,.66*length,.73*height,false,.65));
     return {type:'landingCraft',faces:deck};
   });
 }
 function drawConstructionSite(o,step,ctx=c){
   const sprite=constructionSprite(o,step);
   const [x,y]=iso(o.x,o.y),size=types[o.type].size;
-  ctx.fillStyle='#38472e38';ctx.beginPath();ctx.ellipse(x+6,y+size*16+2,size*17+8,size*7,0,0,Math.PI*2);ctx.fill();
+  if(!Object.hasOwn(mineRules,o.type)){
+    ctx.fillStyle='#38472e38';ctx.beginPath();ctx.ellipse(x+6,y+size*16+2,size*17+8,size*7,0,0,Math.PI*2);ctx.fill();
+  }
   ctx.drawImage(sprite.cv,x+sprite.x,y+sprite.y,sprite.w,sprite.h);
 }
-function drawConstructionProgress(o,now){
-  if(scale<.36)return;
-  const phase=buildingPhase(o.building,now),sprite=constructionSprite(o,phase.step);
-  const [x,y]=iso(o.x,o.y),label=constructionLabel(phase);
-  c.save();c.translate(x+sprite.x+sprite.w*.5,y+Math.min(sprite.y-8,-35));c.scale(1/Math.sqrt(scale),1/Math.sqrt(scale));
-  c.font='800 11px Nunito, system-ui';
+const constructionBadgeFont='800 11px Nunito, system-ui';
+function constructionBadgeWidth(label){
+  c.save();
+  c.font=constructionBadgeFont;
   const width=Math.max(81,c.measureText(label).width+20);
+  c.restore();
+  return width;
+}
+function drawConstructionProgressBadge(x,y,label,progress,badgeScale=1/Math.sqrt(scale)){
+  const width=constructionBadgeWidth(label);
+  c.save();c.translate(x,y);c.scale(badgeScale,badgeScale);
+  c.font=constructionBadgeFont;
   c.lineWidth=1.3;
   roundBox(c,-width/2,-17,width,23,6,'#234944','#d2af6c');
   c.fillStyle='#ffefd5';c.textAlign='center';c.fillText(label,0,-5);
   roundBox(c,5-width/2,0,width-10,3,1.5,'#172f2a');
-  const fill=(width-10)*phase.progress;
+  const fill=(width-10)*progress;
   if(fill>0)roundBox(c,5-width/2,0,fill,3,1.5,'#f9c568');
   c.restore();
+}
+function drawConstructionProgress(o,now){
+  if(scale<.36)return;
+  const phase=buildingPhase(o.building,now),sprite=constructionSprite(o,phase.step);
+  const [x,y]=iso(o.x,o.y);
+  drawConstructionProgressBadge(x+sprite.x+sprite.w*.5,y+Math.min(sprite.y-8,-35),
+    constructionLabel(phase),phase.progress);
 }
 
 const crewRoutes=new Map();
@@ -209,6 +222,7 @@ function constructionActors(o,now,wallNow){
   const step=buildingPhase(o.building,wallNow).step,b=o._bounds,size=types[o.type].size;
   const actors=[{z:o.z,sceneIndex:o._sceneIndex,bounds:[b.left,b.top,b.right,b.bottom],
     paint(){drawConstructionSite(o,step);}}];
+  if(qualityMode==='low')return actors;
   const phase=rand(o.x,o.y,623)*4200;
   const lift=constructionSprite(o,step).scaffoldLift;
   for(let i=0;i<(size>1?2:1);i++){

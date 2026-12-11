@@ -316,7 +316,7 @@ function quarryWorkerPreview(){
 }
 
 function quarryWorkActors({x,y,l,z}){
-  if(l!==1)return [];
+  if(l!==1||qualityMode==='low')return [];
   const cycle=Math.min(1,(villageClock%3100)/2400);
   const animate=islandCharactersMove();
   const frame=animate?Math.min(villagerFrames-1,Math.floor(cycle*villagerFrames)):0;
@@ -330,6 +330,7 @@ function quarryWorkActors({x,y,l,z}){
 function villageActors(now){
   const elapsed=villageLastFrame===undefined?0:now-villageLastFrame;
   villageLastFrame=now;
+  if(qualityMode==='low')return [];
   const plans=villageItineraries(),animate=islandCharactersMove();
   if(animate)villageClock+=Math.max(0,Math.min(elapsed,120));
   const actors=[];

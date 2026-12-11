@@ -337,7 +337,7 @@ function importedMesh(type,level,library=coastalModels){
 }
 const newBuildingModels=new Set(['hq','lumber','cottage','mine','ironmine','quarry','barracks','armycamp','radar','forge','tower','cannon','mortar','machinegun','flamethrower','rocketlauncher','emplauncher','landmine','antitankmine','empmine','wall','goldstorage','woodstorage','stonestorage','ironstorage','bunker','market','builderhut']);
 function buildingMesh(type, level = 1, options = {}) {
-  const lv=buildingModelLevel(type,level);
+  const lv=type==='raidSupplies'?level:buildingModelLevel(type,level);
   const imported=!newBuildingModels.has(type)&&typeof coastalModels!=='undefined'&&Object.hasOwn(coastalModels,type)?coastalModels[type].length:0;
   if(imported&&lv===1)return importedMesh(type,lv);
   const F=imported?importedMesh(type,Math.min(lv,imported)).map(face=>({...face})):[],PI=Math.PI;
@@ -533,6 +533,33 @@ function buildingMesh(type, level = 1, options = {}) {
   }
   function sack(x,y,z=0,s=.15,col='#d7bd86') {
     ellipsoid(x,y,z+s*.85,s*.83,s*.70,s*.88,col,10,6,.1);cyl(x,y,z+s*1.48,s*.34,s*.23,tint(col,.86),9,s*.27);cyl(x,y,z+s*1.60,s*.32,s*.05,'#846543',9);}
+  if(type==='raidSupplies'){
+    const drum=(x,y,col)=>{
+      cyl(x,y,.016,.163,.334,col,12);
+      for(const z of [.045,.182,.318])cyl(x,y,z,.173,.026,'#50605a',12);
+      cyl(x,y,.353,.142,.017,tint(col,1.18),12);
+      cyl(x+.046,y-.044,.371,.032,.014,'#b9b098',8);
+    };
+    if(level===4){
+      for(const [x,y,w,h] of [[.15,.24,.45,.075],[.52,.64,.39,.059],[.19,.79,.32,.08],[.54,.34,.24,.084]])
+        bevel(x,y,.012,w,h,.043,'#977346',.012);
+      bevel(.36,.37,.022,.24,.27,.085,'#675d50',.015);
+    }else if(level===2){
+      drum(.32,.31,'#647a58');drum(.64,.47,'#587485');drum(.34,.72,'#a4674d');
+      sack(.72,.78,.016,.14,'#b8a478');
+    }else{
+      for(const y of [.21,.42,.64])box(.13,y,.005,.71,.14,.045,'#886745');
+      crate(.19,.24,.049,.40);crate(.47,.48,.049,.33);
+      if(level===1){
+        crate(.26,.3,.451,.27);drum(.72,.31,'#577263');
+      }else{
+        bevel(.205,.24,.456,.36,.40,.08,'#72976e',.04);
+        box(.265,.24,.527,.045,.40,.012,'#c2a677');
+        box(.5,.48,.384,.226,.228,.026,'#977c56');
+      }
+    }
+    return F;
+  }
   function log(x,y,z,r=.105,len=.53) {
     tube([x,y,z+r],[x,y+len,z+r],r,r,'#8b5f36',12);
     const yy=y+len+.004;for(let i=0;i<4;i++){const rr=r*(1-i*.22);face(Array.from({length:16},(_,j)=>[x+Math.cos(j*PI/8)*rr,yy+i*.001,z+r+Math.sin(j*PI/8)*rr]),i%2?'#a57844':'#d6b77d',.002);}
@@ -718,56 +745,18 @@ function buildingMesh(type, level = 1, options = {}) {
     }
   }
   function headquartersProgression(){
-    // Body width and roof pitch change independently of the equipment. This keeps
-    // the coastal command post recognizable without repeating the same shell.
-    const layouts=[
-      ['lime',    2.02,1.72,.805,.352,'cedar',  'hip',   'stairs'],
-      ['lime',    1.93,1.82,.869,.413,'cedar',  'shed',  'hood'],
-      ['stone',   2.09,1.76,.906,.303,'amber',  'offset','porch'],
-      ['stone',   2.11,1.81,.941,.374,'copper', 'split', 'stairs'],
-      ['lime',    2.08,1.83,.993,.391,'cedar',  'hip',   'hood'],
-      ['lime',    2.13,1.78,1.018,.328,'harbor','split', 'porch'],
-      ['stone',   2.02,1.91,1.042,.388,'tide',  'shed',  'ramp'],
-      ['concrete',2.17,1.83,1.064,.332,'harbor','crown', 'hatch'],
-      ['concrete',2.14,1.87,1.092,.385,'tide',  'offset','porch'],
-      ['concrete',2.16,1.87,1.114,.351,'harbor','split', 'ramp'],
-      ['concrete',2.10,1.90,1.155,.380,'ocean', 'hip',   'hatch'],
-      ['steel',   2.16,1.77,1.186,.351,'tide',  'shed',  'hatch'],
-      ['concrete',2.17,1.91,1.195,.392,'harbor','crown', 'ramp'],
-      ['steel',   2.10,1.90,1.211,.338,'tide',  'offset','hatch'],
-      ['concrete',2.20,1.83,1.228,.366,'ocean', 'split', 'porch'],
-      ['steel',   2.19,1.90,1.251,.327,'harbor','crown', 'ramp'],
-      ['concrete',2.22,1.84,1.271,.454,'tide',  'offset','hatch'],
-      ['steel',   2.14,1.91,1.290,.336,'ocean', 'split', 'ramp'],
-      ['concrete',2.22,1.94,1.313,.373,'harbor','hip',   'hatch'],
-      ['steel',   2.19,1.85,1.327,.336,'tide',  'crown', 'ramp'],
-      ['concrete',2.24,1.94,1.348,.368,'ocean', 'offset','hatch'],
-      ['steel',   2.23,1.91,1.366,.353,'storm', 'split', 'hatch'],
-      ['concrete',2.21,1.96,1.384,.388,'harbor','hip',   'ramp'],
-      ['steel',   2.25,1.89,1.405,.338,'tide',  'shed',  'hatch'],
-      ['steel',   2.24,1.92,1.424,.393,'storm', 'crown', 'ramp']
-    ];
-    const [material,w,d,head,rise,paint,profile,entrance]=layouts[lv-1];
-    const palette={
-      cedar: ['#bc824b','#efbc74','#61524a'],
-      amber: ['#ca8644','#eabe76','#775640'],
-      copper:['#ad6845','#e4a66a','#714e42'],
-      harbor:['#287a9e','#8ed0d5','#405f6d'],
-      tide:  ['#278984','#88cec0','#3a5d62'],
-      ocean: ['#326fa4','#8ec2d8','#39526e'],
-      storm: ['#345e83','#90c6d8','#314e66']
-    }[paint];
-    const wall={
-      lime:'#efdbb5',stone:'#c6b397',concrete:'#e3d9be',steel:'#bdd3ce'
-    }[material];
-    const x=1.48-w*.5,y=1.285-d*.5;
-    hqHull(x,y,w,d,head,entrance,material,wall,palette);
-    const deck=hqRoof(x,y,w,d,head,rise,profile,palette,lv<=5);
-    hqEquipment(deck,palette,wall);
+    // The same coastal station carries every addition within its original footprint.
+    const w=2.10,d=1.79,head=.94,rise=.38,x=1.48-w*.5,y=1.285-d*.5,wood=lv<6;
+    const wall='#ded4ba',enemy=options.enemy;
+    const metal=enemy?['#b8463e','#eda693','#633b3b']:['#287a9e','#8ed0d5','#405f6d'];
+    const palette=wood?['#ab7849',enemy?'#da7764':'#d8b17d','#69554a']:metal;
+    hqHull(x,y,w,d,head,wall,palette);
+    const deck=hqRoof(x,y,w,d,head,rise,palette,wood);
+    hqEquipment(deck,palette,wall,x+w,y);
   }
 
-  function hqHull(x,y,w,d,head,entrance,material,wall,[paint,trim,dark]){
-    const early=lv<=5,front=y+d,right=x+w;
+  function hqHull(x,y,w,d,head,wall,[paint,trim,dark]){
+    const early=lv<6,front=y+d,right=x+w;
     const plinth=roundedRing(x-.15,y-.114,0,w+.30,d+.254,.315);
     const flared=roundedRing(x-.14,y-.103,.105,w+.28,d+.231,.314);
     const masonry=roundedRing(x-.086,y-.051,.204,w+.172,d+.107,.271);
@@ -785,14 +774,14 @@ function buildingMesh(type, level = 1, options = {}) {
     // Stone and cast panels get a visible edge at the join, with the same
     // light direction as the hull underneath.
     for(const side of ['x','y']){
-      const span=side==='x'?d:w,rows=material==='stone'?3:2;
+      const span=side==='x'?d:w,rows=2;
       for(let row=0;row<rows;row++){
         const low=.326+(head-.352)*row/rows,high=.309+(head-.352)*(row+1)/rows;
-        const unit=span/(material==='stone'?5:3);
+        const unit=span/3;
         for(let b=.218-(row%2)*unit*.49;b<span-.22;b+=unit){
           const u=Math.max(.218,b+.012),v=Math.min(span-.22,b+unit-.014);
           if(v-u<.09)continue;
-          const tone=(side==='x'?.77:.96)+rnd(b,lv+row)*.125;
+          const tone=(side==='x'?.77:.96)+rnd(b,row)*.125;
           face([surface(side,u,low,.013),surface(side,v,low,.013),
             surface(side,v,high,.013),surface(side,u,high,.013)],tint(wall,tone));
           face([surface(side,u,high,.013),surface(side,v,high,.013),
@@ -800,9 +789,8 @@ function buildingMesh(type, level = 1, options = {}) {
         }
       }
     }
-    const doorOffset=entrance==='porch'?.226:.382;
-    const doorW=entrance==='ramp'?.808:early?.602:.688,doorX=x+w*doorOffset;
-    hqEntrance(doorX,front,doorW,head,entrance,wall,[paint,trim,dark]);
+    const doorW=.645,doorX=x+w*.382;
+    hqEntrance(doorX,front,doorW,head,wall,[paint,trim,dark]);
 
     for(const [xx,yy] of [[x+.045,front-.237],[right-.238,front-.221],[right-.241,y+.181]]){
       const height=early?.307:Math.min(head-.196,.57+(lv-6)*.026);
@@ -830,25 +818,7 @@ function buildingMesh(type, level = 1, options = {}) {
     if(doorX-x>.62)hqWindow('y',x+.253,front-.032,viewZ-.012,.336,.161,early?'#b18c5d':'#778c8d',2);
     hqWindow('x',right-.028,y+.38,viewZ,.452,.159,early?'#b59265':'#869c9c',2);
     if(lv>=7)hqWindow('x',right-.027,y+1.07,viewZ+.019,.457,.167,'#8ca3a1',2);
-    if(lv<=9)hqSupplies(x,front,right,early);
-    else if(lv<15||(lv<20&&lv%2===1))hqServiceBank(right,y+.56,head,paint,trim);
-    else hqPowerWing(right,lv%2===0?y+.498:front-1.015,head,paint,trim,dark);
-    if(lv>=17){
-      const a=[x+.094,front+.12,.408],b=[x+.094,front+.12,head-.173];
-      beam(a,b,.028,'#c99459',8);
-      beam(b,[x+.094,front+.12,head-.051],.035,'#d1c0a1',8);
-      box(x+.026,front+.100,head-.262,.137,.081,.103,'#517f83');
-      box(x+.055,front+.180,head-.238,.077,.013,.028,'#8fc4ba');
-    }
-    if(lv>=21){
-      const bx=x+.10,by=front+.132;
-      const skirt=roundedRing(bx-.052,by-.105,.031,.356,.313,.078);
-      const pad=roundedRing(bx-.018,by-.064,.246,.293,.233,.066);
-      shellCourse(skirt,pad,dark,.98);
-      face(pad,tint(trim,.84));
-      bevel(bx+.019,by-.030,.210,.218,.174,.087,paint,.023);
-      cyl(bx+.176,by+.089,.298,.027,.016,'#d1bc8b',8);
-    }
+    hqSupplies(x,front,right,early);
   }
 
   function hqWindow(side,x,y,z,w,h,frame,count){
@@ -864,12 +834,12 @@ function buildingMesh(type, level = 1, options = {}) {
     f.slab(-.036,z-.026,w+.073,.028,.072,tint(frame,1.14));
   }
 
-  function hqEntrance(x,y,w,head,style,wall,[paint,trim,dark]){
+  function hqEntrance(x,y,w,head,wall,[paint,trim,dark]){
     const timber=lv<=5,opening=Math.min(.788,head-.282);
     const base=.211,top=base+opening,hoodY=y+.137;
     const f=facade('y',x,y-.036);
     f.slab(-.086,base-.005,w+.172,opening+.085,.069,'#393e37');
-    const door=timber?'#91623f':lv<12?'#437279':'#586f70';
+    const door=timber?'#91623f':'#437279';
     for(let i=0;i<2;i++){
       const u=i*w*.5+.011,span=w*.5-.021;
       f.slab(u,base+.032,span,opening-.038,.076,tint(door,i===0?1.13:.87));
@@ -895,35 +865,15 @@ function buildingMesh(type, level = 1, options = {}) {
       if(lv>=8)hqWindow('y',at-.030,y+.166,top-.222,.059,.101,dark,1);
     }
 
-    if(style==='porch'){
-      const left=x-.193,right=x+w+.177;
-      for(const xx of [left,right]){
-        bevel(xx-.054,y+.331,.131,.108,.104,top-.097,timber?'#94734e':dark,.026);
-        beam([xx,y+.361,top-.239],[xx,y+.122,top+.004],.028,timber?'#b18a61':trim,8);
-      }
-      hqAwning(left-.12,y+.062,top-.027,right-left+.247,.375,.148,paint,timber);
-    }else{
-      const wide=w+(style==='ramp'?.373:.326);
-      hqAwning(x-(wide-w)*.5,y+.007,top-.008,wide,style==='hood'?.329:.265,.175,paint,timber);
-      const beamColor=timber?'#ae845a':dark;
-      for(const at of [x-.058,x+w+.057])
-        beam([at,y+.096,top-.297],[at,hoodY+.115,top-.013],.031,beamColor,6);
-    }
-    if(style==='ramp'){
-      const yy=y+.082,d=.277,left=x-.060,right=x+w+.059;
-      face([[left,yy,.250],[right,yy,.250],[right+.047,yy+d,.019],[left-.048,yy+d,.019]],'#a6a9a0');
-      for(const xx of [left+.043,right-.043])
-        beam([xx,yy,.271],[xx,yy+d,.047],.029,dark,7);
-      for(let i=1;i<4;i++){
-        const t=i/4;
-        beam([left+.073,yy+d*t,.263-.232*t],[right-.075,yy+d*t,.263-.232*t],.013,'#c9c5a5',5);
-      }
-    }else{
-      for(let i=0;i<3;i++){
-        const xx=x-.105-i*.023,yy=y+.088+i*.118;
-        bevel(xx,yy,.018,w+.210+i*.046,.129,.232-i*.074,timber?'#b98654':'#c1b298',.024);
-        beam([xx+.045,yy+.110,.250-i*.074],[xx+w+.157+i*.046,yy+.110,.250-i*.074],.009,timber?'#d7a36b':'#e0cfac',5);
-      }
+    const wide=w+.326;
+    hqAwning(x-(wide-w)*.5,y+.007,top-.008,wide,.265,.175,paint,timber);
+    const beamColor=timber?'#ae845a':dark;
+    for(const at of [x-.058,x+w+.057])
+      beam([at,y+.096,top-.297],[at,hoodY+.115,top-.013],.031,beamColor,6);
+    for(let i=0;i<3;i++){
+      const xx=x-.105-i*.023,yy=y+.088+i*.118;
+      bevel(xx,yy,.018,w+.210+i*.046,.129,.232-i*.074,timber?'#b98654':'#c1b298',.024);
+      beam([xx+.045,yy+.110,.250-i*.074],[xx+w+.157+i*.046,yy+.110,.250-i*.074],.009,timber?'#d7a36b':'#e0cfac',5);
     }
   }
 
@@ -947,8 +897,7 @@ function buildingMesh(type, level = 1, options = {}) {
     if(lv>=3)fieldSandbag(right-.070,y+.109,.144,.14,'#d6bc8f');
     for(const [z,offset] of [[.049,0],[.240,.041]])
       crate(right+.078+offset,1.640+offset,z,early?.216:.239);
-    if(lv<=4)flag(x-.148,y+.147,.040,'#3b938c',.98+lv*.036);
-    else lantern(x-.094,y+.200,.054,.742);
+    flag(x-.148,y+.147,.040,options.enemy?'#bc5146':'#3b938c',1.014);
   }
 
   function hqServiceBank(x,y,head,paint,trim){
@@ -976,68 +925,13 @@ function buildingMesh(type, level = 1, options = {}) {
     fieldSandbag(x+.018,y+.981,.035,.41,'#c4aa81');
   }
 
-  function hqPowerWing(x,y,head,paint,trim,dark){
-    const depth=lv>=21?1.091:.949;
-    const height=head*(lv>=21?.81:.71);
-    const floor=roundedRing(x-.072,y-.033,.014,.420,depth+.066,.108);
-    const toe=roundedRing(x-.054,y-.019,.134,.390,depth+.039,.100);
-    const waist=roundedRing(x-.052,y+.013,height*.43,.369,depth-.006,.096);
-    const shoulder=roundedRing(x-.039,y+.047,height*.85,.326,depth-.089,.086);
-    const top=roundedRing(x+.009,y+.073,height,.232,depth-.139,.070);
-    shellCourse(floor,toe,tint(dark,.85));
-    shellCourse(toe,waist,paint,1);
-    shellCourse(waist,shoulder,lv%2===0?'#9eb3b0':'#8ba6aa',.98);
-    shellCourse(shoulder,top,tint(paint,1.08));
-    face(top,tint(paint,1.18));
-    const plate=facade('x',x+.303,y+.101);
-    const grilleZ=height*.47;
-    const grilleL=depth-.232;
-    plate.slab(.012,grilleZ,grilleL,.228,.024,'#405c64');
-    for(let i=0;i<4;i++){
-      const ll=grilleL-.059-i*.010;
-      plate.slab(.032,grilleZ+.038+i*.049,ll,.022,.035,i===0?'#b0bdad':'#819c9d');
-    }
-    for(const u of [.041,grilleL-.043]){
-      for(const z of [grilleZ-.043,grilleZ+.254]){
-        ellipsoid(...plate.p(u,z,.034),.016,.022,.020,trim,8,4);
-      }
-    }
-    const cap=facade('y',x-.006,y+depth-.009);
-    cap.slab(.061,.274,.158,.135,.029,'#5a7378');
-    for(const u of [.088,.158])cap.slab(u,.316,.031,.042,.031,'#b4d1bb');
-    if(lv>=21){
-      // Wide coolant elbows and two banded housings sit proud of the armour.
-      const outer=x+.303;
-      for(const [at,color] of [[.204,'#b47d4c'],[.302,'#d09860']]){
-        tube([outer,y+at,.216],[outer,y+at,height*.45],.036,.035,color,10);
-        beam([outer,y+at,height*.45],[outer,y+at+.083,height*.493],.035,color,8);
-        beam([outer,y+at+.083,height*.493],[x+.237,y+at+.095,height*.493],.032,'#8ba4a3',8);
-        tube([outer,y+at,height*.32],[outer,y+at,height*.38],.046,.046,'#6c8689',9);
-      }
-      const ventX=x+.098,ventY=y+depth-.313;
-      for(const dy of [0,.125]){
-        cyl(ventX,ventY+dy,height-.004,.061,.071,trim,12,.054);
-        cyl(ventX,ventY+dy,height+.067,.038,.009,'#41575c',12);
-      }
-    }
-  }
-
-  function hqRoof(x,y,w,d,z,h,profile,[paint,trim,dark],wood){
-    // A deep curved eave, a convex slope, and a smaller crown form a continuous
-    // roof. Offset and split crowns create asymmetric shoulders through the series.
-    const profiles={
-      hip:   [.251,.223,.00,.021,.48],
-      shed:  [.236,.257,-.179,-.072,.54],
-      offset:[.226,.297,.158,-.104,.46],
-      split: [.183,.245,-.091,-.019,.53],
-      crown: [.154,.196,.000,.008,.53]
-    };
-    const [insetX,insetY,offsetX,offsetY,knee]=profiles[profile];
+  function hqRoof(x,y,w,d,z,h,[paint,trim,dark],wood){
+    const insetX=.251,insetY=.223,offsetY=.021,knee=.48;
     const fascia=roundedRing(x-.089,y-.076,z-.107,w+.178,d+.154,.294);
     const lip=roundedRing(x-.167,y-.151,z-.036,w+.335,d+.302,.320);
     const shoulder=roundedRing(x-.134,y-.129,z+.042,w+.269,d+.258,.300);
-    const kneeRing=roundedRing(x+.015+offsetX*.34,y+.024+offsetY*.34,z+h*knee,w-.030,d-.049,.237);
-    const crown=roundedRing(x+insetX+offsetX,y+insetY+offsetY,z+h,w-insetX*2,d-insetY*2,.159);
+    const kneeRing=roundedRing(x+.015,y+.024+offsetY*.34,z+h*knee,w-.030,d-.049,.237);
+    const crown=roundedRing(x+insetX,y+insetY+offsetY,z+h,w-insetX*2,d-insetY*2,.159);
     shellCourse(fascia,lip,tint(dark,.90),.93);
     shellCourse(lip,shoulder,wood?tint(paint,.84):tint(paint,.91),.97);
     shellCourse(shoulder,kneeRing,tint(paint,.87),.98);
@@ -1059,13 +953,6 @@ function buildingMesh(type, level = 1, options = {}) {
           const tintValue=light*(.94+rnd(k,i)*.158);
           hqRoofPanel(path,u,v,start,end,tint(paint,tintValue));
         }
-        if(lv>=16&&(i===3||i===7)&&(k===0||k===n-1)){
-          const mid=(u+v)*.5;
-          const strap=[path(mid-.026,.012,.042),path(mid+.026,.012,.042),
-            path(mid+.023,.439,.044),path(mid-.022,.467,.044)];
-          face(strap,tint(trim,.89));
-          beam(path(mid-.020,.074,.045),path(mid-.020,.419,.045),.007,tint(trim,1.03),5);
-        }
         if(i!==11){
           for(const a of [.26,.76]){
             const t=u+(v-u)*a;
@@ -1081,15 +968,12 @@ function buildingMesh(type, level = 1, options = {}) {
       }
     }
     if(wood){
-      const left=x+insetX+offsetX+.084,right=x+w-insetX+offsetX-.083;
+      const left=x+insetX+.084,right=x+w-insetX-.083;
       const begin=y+insetY+offsetY+.055,length=d-insetY*2-.11,count=7;
       for(let i=0;i<count;i++){
         const width=(right-left)/count;
         bevel(left+i*width,begin+(i%2)*.021,z+h+.012,width-.015,length-.034,.035,tint(paint,1+rnd(i,9)*.19),.010);
       }
-    }else if(profile==='split'||profile==='crown'){
-      const yy=y+insetY+offsetY+.246,xx=x+insetX+offsetX+.131;
-      for(let i=0;i<3;i++)bevel(xx,yy+i*.293,z+h+.009,w-insetX*2-.262,.061,.042,tint(paint,1.20),.008);
     }
     return z+h;
   }
@@ -1105,155 +989,29 @@ function buildingMesh(type, level = 1, options = {}) {
     face(high,paint);
   }
 
-  function hqEquipment(deck,[paint,trim,dark],wall){
-    const coal='#4d6571',copper='#c4905a',teal='#4a9898';
-    const solid=(x,y,w,d,h,z=deck-.064)=>hqBridge(x,y,z,w,d,h,paint,trim,wall);
-    switch(lv){
-      case 1:
-        // An open roof from which the harbour watch can signal incoming boats.
-        signalCabinet(.630,.776,deck-.012,.607,.438,.216,'#458688');
-        hqAntenna(.924,.940,deck+.237,.610,copper);
-        roofVent(1.761,1.268,deck-.017,.377,.313,'#8c9a82');
-        break;
-      case 2:
-        solid(.569,.609,1.060,.804,.378,deck-.070);
-        lamp(.797,1.430,deck+.339,.064);
-        aerialFrame(1.786,1.141,deck-.078,.754,.573,coal);
-        break;
-      case 3:
-        hqAntenna(1.816,.850,deck-.016,.789,copper);
-        solid(.701,1.186,.859,.682,.324,deck-.040);
-        roofVent(1.699,1.635,deck-.077,.561,.273,teal);
-        break;
-      case 4:
-        signalCupola(1.147,.979,deck-.052,.495,.570,paint);
-        weatherHood(1.703,1.059,deck-.115,.526,.572,.341,'#5e8d88');
-        aerialFrame(1.920,.695,deck-.025,.548,.508,coal);
-        break;
-      case 5:
-        solid(.603,.553,1.531,.903,.557,deck-.114);
-        hqAntenna(1.044,.805,deck+.583,.611,teal);
-        ventedStack(2.155,1.738,deck-.116,deck+.404,copper);
-        rail([.649,1.820,deck+.030],[1.961,1.820,deck+.030],'#b18b63',.232);
-        break;
-      case 6:
-        solid(1.261,.558,.942,1.106,.413,deck-.045);
-        aerialFrame(.893,.788,deck+.019,.791,.766,coal);
-        hqSignalLamp(1.808,1.135,deck+.522,.186,trim);
-        roofVent(.679,1.445,deck-.031,.488,.347,paint);
-        break;
-      case 7:
-        signalCupola(.985,.983,deck-.048,.433,.713,teal);
-        solid(1.449,1.173,.828,.689,.361,deck-.100);
-        hqAntenna(1.752,.682,deck-.004,.869,trim);
-        break;
-      case 8:
-        solid(.636,.585,1.295,.841,.408,deck+.049);
-        rooftopDish(.926,1.008,deck+.590,.353,{angle:.65});
-        weatherHood(1.765,1.492,deck-.067,.511,.481,.342,copper);
-        break;
-      case 9:
-        solid(.673,.728,1.597,.946,.642,deck-.102);
-        hqAntenna(1.817,.979,deck+.655,.629,trim);
-        hqSignalLamp(.968,1.073,deck+.656,.201,'#88b3a2');
-        break;
-      case 10:
-        signalCupola(1.829,.918,deck+.005,.467,.781,paint);
-        solid(.551,1.089,.930,.689,.404,deck-.090);
-        rooftopDish(1.752,.987,deck+.970,.366,{angle:.86,tone:'#b5c6bf'});
-        break;
-      case 11:
-        solid(.683,.520,1.448,.756,.536,deck-.086);
-        solid(1.316,1.371,.886,.604,.264,deck-.052);
-        rooftopDish(1.034,.822,deck+.603,.409,{angle:.93});
-        roofArray(.649,1.490,deck-.032,.572,.386,'#497988');
-        break;
-      case 12:
-        solid(.645,.581,.887,1.209,.771,deck-.157);
-        ventedStack(2.108,.689,deck-.025,deck+.663,teal);
-        ventedStack(2.129,1.358,deck-.062,deck+.490,copper);
-        aerialFrame(1.031,1.313,deck+.704,.577,.592,trim);
-        break;
-      case 13:
-        solid(.991,.530,1.282,.984,.457,deck-.015);
-        rooftopDish(1.684,1.068,deck+.575,.414,{angle:.78});
-        hqAntenna(.865,.886,deck-.053,.814,copper);
-        hqSignalLamp(.865,1.583,deck+.109,.198,teal);
-        break;
-      case 14:
-        bridgePiers(.781,.692,1.392,.731,deck-.148,.469,dark);
-        solid(.609,.559,1.771,.813,.389,deck+.286);
-        hqSignalLamp(1.833,1.058,deck+.777,.271,trim);
-        aerialFrame(1.042,.815,deck+.759,.620,.490,coal);
-        break;
-      case 15:
-        solid(.687,.629,1.060,1.043,.741,deck-.112);
-        rooftopDish(1.241,1.072,deck+.769,.450,{angle:.83,tone:'#b7c9c0'});
-        ventedStack(2.061,1.406,deck-.022,deck+.548,copper);
-        roofArray(1.721,.730,deck+.020,.523,.559,'#347881');
-        break;
-      case 16:
-        solid(.666,.551,1.617,.721,.523,deck-.076);
-        hqAntenna(2.096,.807,deck+.590,1.002,trim);
-        solid(.890,1.359,1.145,.625,.297,deck-.100);
-        rooftopDish(1.148,.941,deck+.578,.372,{angle:1.08});
-        break;
-      case 17:
-        signalCupola(1.820,.914,deck+.075,.526,.695,teal);
-        solid(.555,1.306,1.405,.733,.409,deck-.114);
-        rooftopDish(1.821,.905,deck+.969,.464,{angle:.79,tone:'#b9ccc4'});
-        hqSignalLamp(.861,1.650,deck+.415,.191,trim);
-        break;
-      case 18:
-        solid(.633,.519,1.044,1.036,.750,deck-.095);
-        solid(1.635,1.278,.664,.733,.369,deck-.104);
-        hqPanelArray(1.177,.922,deck+.795,.884,.639,trim);
-        ventedStack(2.066,.687,deck+.020,deck+.607,copper);
-        break;
-      case 19:
-        solid(.685,.568,1.526,.893,.665,deck-.025);
-        rooftopDish(1.465,1.031,deck+.780,.486,{angle:.69,tone:'#d1d1af'});
-        roofArray(.827,1.516,deck+.068,1.120,.541,'#39797b');
-        rail([.621,1.909,deck+.040],[2.201,1.909,deck+.040],trim,.236);
-        break;
-      case 20:
-        solid(1.111,.519,1.162,.925,.781,deck-.015);
-        hqAntenna(1.875,.867,deck+.889,1.041,trim);
-        rooftopDish(.943,1.535,deck+.231,.452,{angle:.82,tone:'#c8d5c7'});
-        ventedStack(2.319,1.481,deck+.033,deck+.474,copper);
-        break;
-      case 21:
-        signalCupola(1.447,.972,deck+.051,.553,.775,paint);
-        hqPanelArray(1.408,.927,deck+1.036,1.138,.730,trim);
-        solid(.669,1.555,1.550,.523,.266,deck-.071);
-        hqSignalLamp(.843,.932,deck+.132,.180,'#c6a061');
-        break;
-      case 22:
-        solid(.617,.507,1.353,.817,.802,deck-.032);
-        rooftopDish(1.071,.899,deck+.897,.462,{angle:1.11,tone:'#becdc7'});
-        solid(1.631,1.403,.731,.559,.408,deck-.050);
-        hqPanelArray(2.044,1.641,deck+.512,.592,.486,trim);
-        break;
-      case 23:
-        solid(.704,.575,1.569,1.121,.641,deck-.008);
-        hqSignalLamp(1.495,1.063,deck+.732,.466,trim);
-        ventedStack(.658,1.519,deck-.018,deck+.672,copper);
-        hqAntenna(2.160,.749,deck+.432,.954,trim);
-        break;
-      case 24:
-        solid(.711,.606,1.530,.728,.798,deck-.043);
-        hqPanelArray(1.495,.962,deck+.895,1.156,.764,trim);
-        solid(.810,1.469,1.279,.570,.412,deck-.078);
-        rooftopDish(2.099,1.582,deck+.436,.376,{angle:.77});
-        break;
-      case 25:
-        solid(.623,.584,1.720,.890,.695,deck-.023);
-        hqAtlasBeacon(1.341,.966,deck+.793,paint,trim);
-        solid(.566,1.528,1.656,.490,.326,deck-.058);
-        hqAntenna(2.181,.956,deck+.655,.982,trim);
-        rail([.626,1.997,deck+.052],[2.222,1.997,deck+.052],trim,.218);
-        break;
-    }
+  function hqEquipment(deck,[paint,trim,dark],wall,right,y){
+    const radio=options.enemy?'#bc5146':'#458688',copper='#c4905a';
+    const additions=[
+      ()=>roofVent(.80,.86,deck+.014,.37,.33,'#8c9789'),
+      ()=>signalCabinet(.75,1.21,deck+.031,.42,.34,.27,radio),
+      ()=>{
+        bevel(.74,1.58,deck+.020,.75,.31,.055,'#807c67',.014);
+        rail([.76,1.86,deck+.064],[1.46,1.86,deck+.064],trim,.234);
+        rail([.76,1.62,deck+.064],[.76,1.86,deck+.064],trim,.234);
+      },
+      ()=>hqBridge(1.12,.70,deck-.055,.94,.59,.34,paint,trim,wall),
+      ()=>ventedStack(2.02,1.36,deck-.098,deck+.38,copper),
+      ()=>hqAntenna(.92,1.43,deck-.09,.65,radio),
+      ()=>hqServiceBank(right,y+.22,.94,paint,trim),
+      ()=>hqBridge(1.22,.75,deck+.32,.74,.47,.265,paint,trim,wall),
+      ()=>roofArray(1.19,1.47,deck+.102,.68,.41,'#344b5c'),
+      ()=>rooftopDish(1.59,1.01,deck+.73,.355,{angle:.78}),
+      ()=>hqSignalLamp(1.03,1.70,deck-.073,.194,'#ddb277'),
+      ()=>hqAntenna(2.09,.78,deck-.018,1.38,trim),
+      ()=>signalCupola(2.09,1.49,deck-.043,.355,.454,paint),
+      ()=>hqAtlasBeacon(2.09,1.49,deck+.625,paint,trim)
+    ];
+    for(const add of additions.slice(0,lv-1))add();
   }
 
   function hqBridge(x,y,z,w,d,h,paint,trim,wall){
@@ -1319,41 +1077,24 @@ function buildingMesh(type, level = 1, options = {}) {
     }
   }
 
-  function hqPanelArray(x,y,z,width,height,trim){
-    const tangent=norm([.90,-.43,0]),vertical=norm([-.15,-.31,.93]),out=norm(cross(vertical,tangent));
-    const center=[x,y,z+height*.61];
-    const p=(u,v,offset=0)=>add(add(add(center,mul(tangent,u*width)),mul(vertical,v*height)),mul(out,offset));
-    cyl(x,y,z,.151,.197,'#637f83',12,.129);
-    for(const u of [-.32,.32])beam([x+u*.3,y,z+.118],p(u,-.38,-.035),.034,'#6c848a',8);
-    face([p(-.51,-.49),p(.51,-.49),p(.47,.48),p(-.47,.48)],'#46616e');
-    face([p(-.458,-.438,.018),p(.458,-.438,.018),p(.42,.427,.018),p(-.42,.427,.018)],'#acc2b5');
-    for(const v of [-.30,-.18,-.06,.06,.18,.30])
-      beam(p(-.386,v,.026),p(.386,v,.026),.022,'#227986',6);
-    for(const u of [-.458,.459])beam(p(u,-.446,.028),p(u*.92,.450,.027),.028,trim,7);
-  }
-
   function hqAtlasBeacon(x,y,z,paint,trim){
-    // An offset copper hoop supports an enclosed lens over the harbour bridge.
-    const center=[x,y,z+.452];
+    // A copper guard surrounds the lens on top of the observation cupola.
+    const center=[x,y,z+.357];
     const across=norm([.73,-.68,0]),up=norm([-.25,-.27,.93]);
-    const p=(angle,r)=>add(add(center,mul(across,r*Math.cos(angle))),mul(up,r*.902*Math.sin(angle)));
-    const r=.508;
-    cyl(x,y,z,.310,.111,'#4e6a76',20,.275);
-    cyl(x,y,z+.095,.266,.169,paint,20,.212);
+    const point=(angle,r)=>add(add(center,mul(across,r*Math.cos(angle))),mul(up,r*Math.sin(angle)));
+    const radius=.327;
+    cyl(x,y,z,.214,.108,'#4e6a76',16,.179);
+    cyl(x,y,z+.089,.169,.145,paint,16,.132);
     for(const dir of [-1,1]){
-      const foot=add([x,y,z+.176],mul(across,dir*.152));
-      beam(foot,p(dir>.0?-.601:3.756,r),.061,paint,9);
+      const foot=add([x,y,z+.14],mul(across,dir*.105));
+      beam(foot,point(dir>0?-.60:3.74,radius),.041,trim,8);
     }
-    for(let i=0;i<18;i++){
-      const a=-.39+PI*1.60*i/18,b=-.39+PI*1.60*(i+1)/18;
-      beam(p(a,r),p(b,r),.055,i%4===0?'#d8bd83':'#bb9462',8);
-      if(i%3===0)beam(p(a,r+.017),p(b,r+.017),.023,'#f2cd8f',6);
+    for(let i=0;i<16;i++){
+      const a=-.42+PI*1.37*i/16,b=-.42+PI*1.37*(i+1)/16;
+      beam(point(a,radius),point(b,radius),.040,i%4===0?'#d8bd83':'#bb9462',7);
     }
-    ellipsoid(...center,.342,.304,.320,'#79c8c8',26,12);
-    const view=add(center,[.104,.169,.108]);
-    ellipsoid(...view,.202,.157,.164,'#b6e7dc',20,10);
-    beam(p(1.15,r),add(center,[0,0,.304]),.031,trim,8);
-    hqSignalLamp(x+.183,y-.077,z+.809,.079,trim);
+    ellipsoid(...center,.219,.189,.192,'#9ad0c7',20,9);
+    ellipsoid(...add(center,[.07,.12,.06]),.132,.099,.105,'#d5ede0',16,7);
   }
 
   function aerialFrame(x,y,z,w,h,color){
@@ -1369,16 +1110,6 @@ function buildingMesh(type, level = 1, options = {}) {
       tube([x,y,z+h*.66],[x,y,z+h+.073],.012,.012,'#aabea9',6);
     }
   }
-  function bridgePiers(x,y,w,d,z,h,color){
-    for(const xx of [x,x+w-.29]){
-      slopedCourse(xx,y,z,.294,d,h,.072,color);
-      for(const yy of [y+.171,y+d-.186]){
-        bevel(xx+.232,yy,z+.068,.070,.097,h-.110,'#adbaaa',.019);
-      }
-    }
-  }
-
-
   function commandPod(x,y,z,w,d,h,color,walls,roof='armour'){
     const footing=roundedRing(x-.051,y-.047,z,w+.102,d+.094,.132);
     const base=roundedRing(x,y,z+.087,w,d,.123);
@@ -3670,10 +3401,12 @@ function buildingMesh(type, level = 1, options = {}) {
     face(Array.from({length:sides},(_,i)=>at(back,inside*.88,i)),'#252b28');
   }
   function turnBuildingTop(head,yaw=options.yaw){
-    if(!yaw)return;
+    const kick=options.kick||0;
+    if(!yaw&&!kick)return;
+    yaw=yaw||0;
     const sin=Math.sin(yaw),cos=Math.cos(yaw),pivot=types[type].size/2;
     for(let i=head;i<F.length;i++){
-      F[i].p=F[i].p.map(([x,y,z])=>[pivot+(x-pivot)*cos-(y-pivot)*sin,pivot+(x-pivot)*sin+(y-pivot)*cos,z]);
+      F[i].p=F[i].p.map(([x,y,z])=>[pivot+(x-pivot)*cos-(y-pivot-kick)*sin,pivot+(x-pivot)*sin+(y-pivot-kick)*cos,z]);
     }
   }
   function carvedStone(x,y,z,r,h,color){

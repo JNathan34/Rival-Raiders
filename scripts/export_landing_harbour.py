@@ -25,6 +25,12 @@ PAINTED_BLUE = '536c82'
 EDGE_STEEL = 'b8c1be'
 TYRE = '323d42'
 SAFETY_YELLOW = 'd4a153'
+TIMBER = ('9a6036', 'a67144', 'b67d4a', 'ad7443', 'c18b54')
+TREATED_TIMBER = ('9a6b43', 'ad7d52', 'b58c62', 'a47850')
+LANDING_SCALES = ((.76, .84, .89), (.90, .94, .96), (1, 1, 1))
+BOAT_LENGTHS = (3.2, 3.92, 4.82)
+BOAT_BEAMS = (1.35, 1.59, 1.82)
+DETAILED_CRAFT = ROOT / 'art' / 'landing-craft'
 
 
 def beam(mesh, start, end, radius, color, sides=7):
@@ -87,7 +93,64 @@ def pier_section(mesh):
         mesh.block(.063, -.51+index*.21, .446, .19, .092, .009, 'a8bbb0', .006)
 
 
-def hull(mesh):
+def dock_planks(mesh, x, y, width, depth, count, across, reinforced):
+    palette = TREATED_TIMBER if reinforced else TIMBER
+    pitch = (width if across else depth) / count
+    for index in range(count):
+        a = x + index * pitch if across else x
+        b = y if across else y + index * pitch
+        w, d = (pitch - .014, depth) if across else (width, pitch - .014)
+        z = .384 + mesh.rng.uniform(-.007, .007)
+        mesh.block(a, b, z, w, d, .067, palette[mesh.rng.randrange(len(palette))], .016)
+        for u, v in ((.23, .13), (.73, .72)):
+            if across:
+                mesh.box(a+w*u, b+d*v, z+.067, .018, min(.40, d*(.86-v)), .003, '744b30')
+            else:
+                mesh.box(a+w*v, b+d*u, z+.067, min(.40, w*(.86-v)), .018, .003, '744b30')
+        if index % 3 == 0:
+            for px, py in ((a+w*.16,b+d*.15),(a+w*.84,b+d*.85)):
+                mesh.box(px, py, z+.067, .025, .025, .005, '424e4e' if reinforced else '69452b')
+
+
+def dock_post(mesh, x, y, reinforced):
+    mesh.block(x-.11, y-.11, -.59, .22, .22, .98, '7a5033', .025)
+    if reinforced:
+        mesh.block(x-.129,y-.129,.18,.258,.258,.105,'526b70',.016)
+
+
+def wooden_approach(mesh, reinforced=False):
+    for y in (-.53, .55):
+        mesh.block(.03,y-.095,.18,8.22,.19,.23,'795335',.025)
+        for x in (1.26,2.98,4.69,6.40,8.09):
+            dock_post(mesh,x,y,reinforced)
+            if reinforced and x < 8:
+                beam(mesh,(x+.08,y,.27),(x+1.16,y,-.36),.046,'577074',4)
+    dock_planks(mesh,.04,-.665,8.27,1.44,36,True,reinforced)
+    mesh.block(-.24,-.51,.11,.37,1.01,.23,'a8784d',.04)
+    for x in (2.4,4.18,6.55,8.12):
+        if reinforced:
+            bollard(mesh,x,.58)
+        else:
+            mesh.block(x-.072,.51,.42,.144,.15,.25,'855836',.016)
+            mesh.block(x-.085,.494,.652,.17,.18,.045,'c2935b',.014)
+
+
+def wooden_pier(mesh, reinforced=False):
+    for x in (.18, 1.14):
+        mesh.block(x-.085,-.86,.19,.17,1.72,.23,'845831',.025)
+    for x, y in ((.29,-.58),(1.02,.53)):
+        dock_post(mesh,x,y,reinforced)
+    dock_planks(mesh,.025,-.852,1.34,1.704,8,False,reinforced)
+    for y in (-.55,.40):
+        mesh.block(1.33,y-.09,.20,.11,.19,.15,'384c4d' if reinforced else '583628',.022)
+    if reinforced:
+        mesh.block(1.261,-.849,.409,.122,1.69,.065,'587378',.019)
+        bollard(mesh,1.07,.50)
+    else:
+        mesh.block(1.065,.43,.42,.135,.137,.245,'936238',.018)
+
+
+def hull(mesh, plating=HULL_STEEL):
     # Deep chines and a flared bow give the workboat a readable waterline.
     outlines = [(-.205, .87, .68), (-.084, .95, .87), (.026, .981, .957),
                 (.165, 1.0, 1.0), (.340, 1.015, .991), (.438, 1.006, .958)]
@@ -100,7 +163,7 @@ def hull(mesh):
     size = len(shape)
     faces = [tuple(range(size - 1, -1, -1))]
     colors = [DARK]
-    for row, color in enumerate(HULL_STEEL):
+    for row, color in enumerate(plating):
         for i in range(size):
             j = (i + 1) % size
             faces.append((row * size + i, row * size + j, (row + 1) * size + j, (row + 1) * size + i))
@@ -250,6 +313,229 @@ def landing_craft(mesh):
     wheelhouse(mesh)
 
 
+def reinforced_landing_craft(mesh):
+    colors = ('293f45','3e5b60','527779','648c8a','9bb2a8')
+    hull(mesh, colors)
+    cargo_deck(mesh)
+    bulwarks(mesh)
+    loading_ramp(mesh)
+    mesh.block(2.63,-.49,.47,.56,.58,.19,colors[3],.036)
+    mesh.block(2.76,-.41,.643,.34,.40,.059,'334e5a',.022)
+    for i in range(4):
+        mesh.block(2.81+i*.064,-.36,.696,.023,.285,.014,EDGE_STEEL,.008)
+    mesh.block(2.78,.23,.46,.27,.28,.275,colors[2],.041)
+    mesh.block(2.71,.209,.704,.38,.33,.10,'718e98',.037)
+    mesh.block(2.742,.264,.768,.058,.181,.033,'273e46',.009)
+    beam(mesh,(2.96,.403,.79),(3.075,.398,.931),.021,'354e58')
+    mesh.lobe(3.14,.42,.61,.045,.043,.045,BRASS,8,4,0)
+
+
+def utility_ramp_actuators(mesh):
+    for side in (-1, 1):
+        y = side * .372
+        base = Vector((.377, y, .457))
+        joint = Vector((.126, y, .517))
+        sleeve = base.lerp(joint, .62)
+        beam(mesh, base, sleeve, .034, '425665', 9)
+        beam(mesh, base.lerp(joint, .56), sleeve, .038, '607787', 9)
+        beam(mesh, sleeve, joint, .017, 'b2c4cb', 9)
+        for pin in (base, joint):
+            beam(mesh, (pin.x, y-.033, pin.z), (pin.x, y+.033, pin.z), .024, '728997', 9)
+
+
+def utility_outboard(mesh):
+    # The leg, gearcase and propeller share the centreline of the motor mount.
+    mesh.rings([
+        (2.493, 0, -.058, .047, .034), (2.493, 0, -.012, .061, .053),
+        (2.481, 0, .092, .048, .044), (2.481, 0, .274, .049, .046),
+        (2.481, 0, .345, .073, .064),
+    ], 12, ('314654', '496275', '607d8d'))
+    prop_z = -.023
+    # Tapered gearcase and a separate exposed hub on the longitudinal shaft.
+    beam(mesh, (2.473, 0, prop_z), (2.554, 0, prop_z), .052, '506a7b', 12)
+    beam(mesh, (2.539, 0, prop_z), (2.574, 0, prop_z), .040, '647d89', 12)
+    blade = ((.024, -.013), (.053, -.020), (.105, -.040), (.139, -.024),
+             (.136, .008), (.111, .030), (.054, .020), (.024, .014))
+    for index in range(3):
+        angle = math.radians(76) + index * math.tau / 3
+        co, si = math.cos(angle), math.sin(angle)
+        points = [(2.603 + offset + sweep*.30, radius*co - sweep*si, prop_z + radius*si + sweep*co)
+                  for offset in (-.010, .010) for radius, sweep in blade]
+        n = len(blade)
+        edges = [(i, (i+1) % n, (i+1) % n + n, i+n) for i in range(n)]
+        mesh.surface(points, [tuple(reversed(range(n))), tuple(range(n, n*2)), *edges],
+                     ['956838', 'dfac64', *['b78046']*n])
+    beam(mesh, (2.564, 0, prop_z), (2.626, 0, prop_z), .037, 'b77f43', 12)
+    beam(mesh, (2.626, 0, prop_z), (2.643, 0, prop_z), .022, 'e2b26a', 10)
+    skeg = [(2.46, -.051), (2.542, -.052), (2.526, -.119), (2.485, -.143), (2.461, -.130)]
+    mesh.surface([(x, y, z) for y in (-.014, .014) for x, z in skeg],
+                 [(4,3,2,1,0), (5,6,7,8,9), (0,1,6,5), (1,2,7,6), (2,3,8,7), (3,4,9,8), (4,0,5,9)],
+                 ['3b5363', '536d7c', '4b6678', '3a5263', '496575', '6b8492', '405868'])
+    for side in (-1, 1):
+        y = side * .138
+        mesh.block(2.409, y-.012, .523, .102, .024, .058, '627b8c', .007)
+        for index in range(3):
+            mesh.box(2.421, y+side*.013-.002, .531+index*.014, .072, .004, .005, '2e4555')
+        for x in (2.408, 2.493):
+            mesh.lobe(x, side*.118, .652, .012, .012, .008, 'a7bcc4', 8, 3, 0)
+        # Angled collar fasteners and a light edge on the lower service plate.
+        beam(mesh, (2.499, side*.035, .162), (2.499, side*.051, .162), .012, 'b6c9ce', 8)
+        beam(mesh, (2.499, side*.035, .242), (2.499, side*.051, .242), .012, '9cb5bf', 8)
+
+
+def detailed_landing_craft(mesh, ramp):
+    source = DETAILED_CRAFT / f'Landing-Craft-L1-Detailed-Ramp-{ramp}.glb'
+    original = set(bpy.context.scene.objects)
+    bpy.ops.import_scene.gltf(filepath=str(source.resolve(strict=True)), import_select_created_objects=False)
+    imported = sorted((obj for obj in bpy.context.scene.objects if obj not in original), key=lambda obj: obj.name)
+    sources = {obj.data for obj in imported if obj.type == 'MESH'}
+    mesh.hinged_faces = set()
+    try:
+        for obj in imported:
+            if obj.type != 'MESH':
+                continue
+            if obj.name.startswith(('outboard_lower_shaft', 'outboard_prop')):
+                continue
+            if ramp == 'Up' and 'raised_ramp_actuator' in obj.name:
+                continue
+            data = obj.data
+            data.calc_loop_triangles()
+            # This source stores its vertical coordinates on glTF Z. After Blender's
+            # axis conversion, its bow points toward negative Z and its deck toward negative Y.
+            points = [((z+3.15)*.40, -x*.40, .16-y*.40)
+                      for x, y, z in (obj.matrix_world @ vertex.co for vertex in data.vertices)]
+            if ramp == 'Up' and obj.name.startswith('RAMP_') and 'lower_hinge' not in obj.name:
+                # Shorten the moving panel about its bow hinge, keeping its width.
+                hinge_x, hinge_z = .164, .364
+                points = [(hinge_x+(x-hinge_x)*.52, y, hinge_z+(z-hinge_z)*.52) for x, y, z in points]
+            colours = data.color_attributes[0]
+            faces, palette = [], []
+            for triangle in data.loop_triangles:
+                indices = triangle.vertices if colours.domain == 'POINT' else triangle.loops
+                rgb = [sum(colours.data[i].color[channel] for i in indices)/3 for channel in range(3)]
+                palette.append(''.join(f'{round(value*255):02x}' for value in rgb))
+                faces.append(tuple(triangle.vertices))
+            if ramp == 'Down' and obj.name.startswith('RAMP_') and 'lower_hinge' not in obj.name:
+                mesh.hinged_faces.update(range(len(mesh.faces), len(mesh.faces)+len(faces)))
+            mesh.surface(points, faces, palette)
+        utility_outboard(mesh)
+        if ramp == 'Up':
+            utility_ramp_actuators(mesh)
+    finally:
+        for obj in imported:
+            bpy.data.objects.remove(obj, do_unlink=True)
+        for data in sources:
+            if not data.users:
+                bpy.data.meshes.remove(data)
+
+
+def harbour_boat(mesh, tier):
+    navy, blue, cap = '273e58', '476984', '6e91aa'
+    steel, warm, glass = '46616e', 'e4dcc1', '28566b'
+    outline = [(0, 0), (.26, -.24), (.66, -.45), (1.19, -.58),
+               (1.91, -.63), (3.75, -.63), (4.52, -.51), (4.82, -.32)]
+    outline += [(x, -y) for x, y in reversed(outline[1:])]
+    sections = [(-.18, .87, .68), (-.055, .94, .83), (.09, .99, .94),
+                (.22, 1, 1), (.30, 1, 1), (.48, 1, .97)]
+    hull_colors = [navy, '263748', '344b64', navy, warm, blue]
+    count = len(outline)
+    rings = [(2.4+(x-2.4)*length, y*beam_width, z+max(0, .17-x*.14)*max(0,z)/.48)
+             for z, length, beam_width in sections for x, y in outline]
+    faces = [tuple(reversed(range(count)))]
+    colors = [hull_colors[0]]
+    for row, color in enumerate(hull_colors[1:]):
+        for i in range(count):
+            j = (i+1) % count
+            faces.append((row*count+i, row*count+j, (row+1)*count+j, (row+1)*count+i))
+            colors.append(color)
+    faces.append(tuple(range((len(sections)-1)*count, len(sections)*count)))
+    colors.append('697b80')
+    mesh.surface(rings, faces, colors)
+
+    # Raised bow, working deck and a continuous gunwale.
+    for i, (x, y) in enumerate(outline):
+        end_x, end_y = outline[(i+1) % count]
+        top = .50+max(0, .17-x*.14)
+        end_top = .50+max(0, .17-end_x*.14)
+        beam(mesh, (x, y*.965, top), (end_x, end_y*.965, end_top), .029, cap, 6)
+    for side in (-1, 1):
+        for x in (1.52, 2.98, 3.78):
+            mesh.block(x, side*.602-.04, .19, .19, .08, .18, TYRE, .028)
+        for x in (3.26, 3.83, 4.43):
+            y = side*(.53 if x<4 else .44)
+            beam(mesh, (x,y,.49), (x,y,.69), .02, EDGE_STEEL, 5)
+        beam(mesh, (3.26,side*.53,.69), (4.43,side*.44,.69), .02, steel, 6)
+    for x in (.55, 4.45):
+        mesh.block(x,-.17,.55 if x<1 else .48,.22,.34,.067,steel,.017)
+        for y in (-.10,.10):
+            mesh.lobe(x+.10,y,.626 if x<1 else .568,.056,.052,.053,BRASS,8,4,0)
+
+    # The short deck turret is a visual part of the model.
+    swivel = 1.22
+    mesh.rings([(swivel,0,.49,.32,.29), (swivel,0,.60,.31,.28),
+                (swivel,0,.65,.25,.23)],10,[navy,steel,'293c49'])
+    shield = [(.90,-.25,.63),(.90,.25,.63),(1.53,.26,.63),(1.53,-.26,.63),
+              (1.04,-.22,.98),(1.04,.22,.98),(1.43,.19,.98),(1.43,-.19,.98)]
+    mesh.surface(shield,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)],
+                 [blue,navy,blue,blue,cap])
+    beam(mesh, (.99,0,.82), (.54,0,.91), .084, steel,8)
+    beam(mesh, (.60,0,.90), (.45,0,.93), .101, navy,8)
+    beam(mesh, (.459,0,.928), (.445,0,.931), .061, '1a2631',8)
+    mesh.block(1.32,-.095,.979,.17,.19,.046,BRASS,.012)
+
+    # Low sloping bridge with framed windows on all visible faces.
+    bridge_back=3.12 if tier<2 else 3.25
+    bridge_top=1.32+.08*tier
+    lower=[(1.83,-.42,.61),(1.83,.42,.61),(bridge_back,.42,.61),(bridge_back,-.42,.61)]
+    upper=[(2.11,-.34,bridge_top),(2.11,.34,bridge_top),
+           (bridge_back-.105,.34,bridge_top),(bridge_back-.105,-.34,bridge_top)]
+    mesh.block(1.75,-.46,.47,bridge_back-1.67,.92,.20,navy,.064)
+    mesh.surface(lower+upper,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)],
+                 [warm,warm,blue,warm,cap])
+    for index, (a,b,c,d) in enumerate(((lower[1],lower[2],upper[2],upper[1]),
+                                       (lower[2],lower[3],upper[3],upper[2]),
+                                       (lower[3],lower[0],upper[0],upper[3]),
+                                       (lower[0],lower[1],upper[1],upper[0]))):
+        offset=((0,.008,0),(.008,0,0),(0,-.008,0),(-.008,0,0))[index]
+        def pane(u,v):
+            return tuple((a[i]*(1-u)+b[i]*u)*(1-v)+(d[i]*(1-u)+c[i]*u)*v+offset[i] for i in range(3))
+        mesh.surface([pane(.12,.38),pane(.88,.38),pane(.88,.85),pane(.12,.85)],[(0,1,2,3)],[navy])
+        for left,right in ((.16,.47),(.53,.84)):
+            mesh.surface([pane(left,.43),pane(right,.43),pane(right,.80),pane(left,.80)],[(0,1,2,3)],
+                         [glass if left<.5 else '36728b'])
+    mesh.block(2.04,-.415,bridge_top-.025,bridge_back-1.98,.83,.121,blue,.055)
+    mesh.block(2.20,-.258,bridge_top+.093,.66,.516,.051,cap,.020)
+
+    for x in (3.50, 3.66, 3.82, 3.98, 4.14):
+        mesh.block(x,-.34,.478,.142,.68,.043,'94724f' if tier==0 else steel,.016)
+    mesh.block(3.71,-.21,.52,.50,.42,.19,steel,.045)
+    for y in (-.14,-.047,.047,.14):
+        mesh.block(3.78,y-.014,.708,.36,.028,.019,cap,.006)
+    mast_x=2.79
+    mast_base=bridge_top+.14
+    mast_top=mast_base+.40+.11*tier
+    beam(mesh,(mast_x,0,mast_base),(mast_x+.13,0,mast_top),.034,navy,7)
+    mesh.lobe(mast_x+.13,0,mast_top+.02,.05,.05,.05,BRASS,8,4,0)
+    if tier:
+        for side in (-1,1):
+            mesh.block(1.75,side*.567-.033,.28,1.47,.066,.10,blue,.020)
+            beam(mesh,(3.55,side*.40,.49),(3.72,side*.40,.92),.047,navy,7)
+        beam(mesh,(mast_x+.10,-.25,mast_top-.13),(mast_x+.10,.25,mast_top-.13),.025,cap,6)
+        mesh.block(3.48,-.29,.52,.61,.58,.28,blue,.047)
+        mesh.block(3.54,-.27,.80,.49,.54,.046,warm,.015)
+    if tier==2:
+        mesh.block(2.73,-.30,mast_top-.14,.34,.60,.13,cap,.042)
+        mesh.block(2.76,-.23,mast_top-.011,.27,.46,.055,'3a737f',.017)
+        for side in (-1,1):
+            for x in (1.62,2.18,2.74,3.30):
+                mesh.block(x,side*.612-.022,.34,.31,.044,.095,cap,.014)
+            mesh.lobe(3.33,side*.46,.79,.15,.038,.15,'d07745',10,4,0)
+    length=BOAT_LENGTHS[tier]/4.82
+    width=BOAT_BEAMS[tier]/1.26
+    height=(.78,.91,1)[tier]
+    mesh.points=[(x*length,y*width,z*height) for x,y,z in mesh.points]
+
+
 def buoy(mesh):
     mesh.rings([(0, 0, -.07, .15, .15), (0, 0, .015, .18, .18), (0, 0, .15, .125, .125),
                 (0, 0, .42, .068, .068), (0, 0, .51, .065, .065)], 10,
@@ -263,30 +549,61 @@ def main():
     scene = bpy.context.scene
     scene.name = 'Oakhaven landing harbour'
     models = {}
-    assets = [
-        ('harbourApproach', 'Shore approach', approach, (0, 0, 0)),
-        ('harbourPier', 'Precast quay', pier_section, (7.44, -1.62, 0)),
-        ('landingCraft', 'Oakhaven landing craft', landing_craft, (8.89, -1.62, 0)),
-        ('harbourBuoy', 'Mooring buoy', buoy, (8.20, 5.82, 0))
-    ]
-    for kind, name, build, location in assets:
-        group = bpy.data.collections.new(name)
-        scene.collection.children.link(group)
+    ramp_face_ranges = []
+    def add_asset(group, kind, name, build, location, scale=(1,1,1)):
         mesh = Mesh(1)
         build(mesh)
+        sx,sy,sz=scale
+        mesh.points=[(x*sx,y*sy,z*sz) for x,y,z in mesh.points]
         obj = mesh.object(name)
         group.objects.link(obj)
         obj.location = location
         obj.asset_mark()
-        models[kind] = [export_model(obj, kind)]
-        if kind == 'harbourPier':
-            quays=[(7.44,-3.34),(7.44,.10),*((2.42,y) for y in (-3.34,-1.62,.10,1.82,3.54,5.26))]
-            for x,y in quays:
-                linked = obj.copy()
-                linked.location.x = x
-                linked.location.y = y
-                linked.asset_clear()
-                group.objects.link(linked)
+        models.setdefault(kind, []).append(export_model(obj, kind))
+        if kind == 'landingCraftRampDown':
+            # Match the triangle order and area filter of the packed game mesh.
+            triangles = (tri for tri in obj.data.loop_triangles if tri.area >= .000001)
+            for index, tri in enumerate(triangles):
+                if tri.polygon_index not in mesh.hinged_faces:
+                    continue
+                if ramp_face_ranges and ramp_face_ranges[-1][1] == index:
+                    ramp_face_ranges[-1][1] += 1
+                else:
+                    ramp_face_ranges.append([index, index+1])
+        return obj
+
+    labels = ('Timber harbour', 'Reinforced harbour', 'Concrete harbour')
+    for tier, label in enumerate(labels):
+        group = bpy.data.collections.new(label)
+        scene.collection.children.link(group)
+        apron = approach if tier==2 else lambda mesh: wooden_approach(mesh,tier==1)
+        pier = pier_section if tier==2 else lambda mesh: wooden_pier(mesh,tier==1)
+        landing = (lambda mesh: detailed_landing_craft(mesh, 'Up')) if tier==0 else (
+            reinforced_landing_craft if tier==1 else landing_craft)
+        add_asset(group,'harbourApproach',label+' approach',apron,(0,0,0))
+        first_quay=(2.42,-3.34,0)
+        obj=add_asset(group,'harbourPier',label+' dock section',pier,first_quay)
+        quays=[(2.42,y) for y in (-1.62,.10,1.82,3.54,5.26)] + [(7.44,y) for y in (-3.34,-1.62,.10)]
+        for x,y in quays:
+            linked=obj.copy()
+            linked.location=(x,y,0)
+            linked.asset_clear()
+            group.objects.link(linked)
+        add_asset(group,'landingCraft',('Utility','Reinforced','Heavy')[tier]+' landing craft',
+                  landing,(3.87,-3.34,0),LANDING_SCALES[tier] if tier else (1,1,1))
+        add_asset(group,'harbourBoat',('Harbour gunboat','Coastal gunboat','Command gunboat')[tier],
+                  lambda mesh: harbour_boat(mesh,tier),(4.37,3.54,0))
+        group.hide_viewport=group.hide_render=tier!=0
+
+    markers=bpy.data.collections.new('Harbour markers')
+    scene.collection.children.link(markers)
+    add_asset(markers,'harbourBuoy','Mooring buoy',buoy,(8.20,5.82,0))
+
+    poses=bpy.data.collections.new('Landing craft poses')
+    scene.collection.children.link(poses)
+    add_asset(poses,'landingCraftRampDown','Utility landing craft · ramp down',
+              lambda mesh: detailed_landing_craft(mesh, 'Down'),(3.87,-3.34,0))
+    poses.hide_viewport=poses.hide_render=True
 
     for screen in bpy.data.screens:
         for area in screen.areas:
@@ -309,6 +626,9 @@ def main():
     packed = ',\n'.join(f'  {key}:{json.dumps(data, separators=(",", ":"))}' for key, data in models.items())
     (ROOT / 'src' / 'harbour-models.js').write_text(
         '// Generated by scripts/export_landing_harbour.py from Blender geometry.\n'
+        f'const landingCraftModelScales = {json.dumps(LANDING_SCALES)};\n'
+        f'const utilityRampFaceRanges = {json.dumps(ramp_face_ranges)};\n'
+        f'const harbourBoatDimensions = {json.dumps(list(zip(BOAT_LENGTHS, BOAT_BEAMS)))};\n'
         'const harbourModels = {\n' + packed + '\n};\n', encoding='utf-8', newline='\n')
 
 

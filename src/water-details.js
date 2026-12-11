@@ -6,6 +6,7 @@ const FrontierCoastalWater = (() => {
   const seed = (n,s=0) => { let h=Math.imul(n+617,374761393)^Math.imul(s+129,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295; };
   function cachedCanvas(w,h,paint){const cv=document.createElement('canvas');cv.width=w*3;cv.height=h*3;const ctx=cv.getContext('2d');ctx.scale(3,3);paint(ctx);return cv;}
   let oceanTile=null;
+  const oceanPatterns=new WeakMap();
   function oceanTexture(){
     const tile=document.createElement('canvas');tile.width=512;tile.height=256;
     const ctx=tile.getContext('2d');
@@ -27,9 +28,14 @@ const FrontierCoastalWater = (() => {
     return tile;
   }
   function ocean(ctx,time){
-    oceanTile??=oceanTexture();
-    const pattern=ctx.createPattern(oceanTile,'repeat'),view=worldViewBounds(2);
+    let pattern=oceanPatterns.get(ctx);
+    if(!pattern){
+      oceanTile??=oceanTexture();
+      pattern=ctx.createPattern(oceanTile,'repeat');
+      if(pattern)oceanPatterns.set(ctx,pattern);
+    }
     if(!pattern)return;
+    const view=worldViewBounds(2);
     ctx.save();ctx.fillStyle=pattern;
     for(let i=0;i<2;i++){
       const shiftX=(time*(i?8:-17)+i*131)%512,shiftY=(time*(i?-4:7)+i*92)%256;

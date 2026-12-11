@@ -3,7 +3,7 @@ const CIVIL_DAY_MS = 86_400_000;
 const questMetrics = new Map();
 const dailyQuestCatalog = new Map();
 const questBuildingTypes = Object.keys(types).filter(activeBuildingType);
-const questResources = { gold: 'gold', wood: 'planks', stone: 'stone', wheat: 'wheat', iron: 'iron' };
+const questResources = { gold: 'gold', wood: 'wood', stone: 'stone', wheat: 'wheat', iron: 'iron' };
 // Translate saved steps while keeping their targets, credited progress and claim state.
 const retiredQuestSteps = new Map([
   ['new-forge', { former: 'build.forge', metric: 'build.army', title: 'Build for the Village Guard' }],
@@ -62,7 +62,8 @@ for (const [kind, label] of Object.entries({
 })) {
   questMetrics.set(`clear.${kind}`, { label, icon: kind === 'boulders' ? 'stone' : 'tree' });
 }
-questMetrics.set('trade.stone', { label: 'Buy stone at the Market', icon: 'stone', volume: true });
+questMetrics.set('trade.stone', { label: 'Trade for stone at the Market', icon: 'stone', volume: true });
+questMetrics.set('trade.gold', { label: 'Earn gold through Market trades', icon: 'gold', volume: true });
 questMetrics.set('train.guards', { label: 'Train village guards', icon: 'army' });
 
 function defineDailyQuest(id, group, title, requirements) {
@@ -74,7 +75,7 @@ function defineDailyQuest(id, group, title, requirements) {
 
 for (const [id, title, metric, amount] of [
   ['gold-reserve', 'Fill the Treasury', 'gather.gold', 10_000],
-  ['plank-delivery', 'Plank Delivery', 'gather.wood', 10_000],
+  ['plank-delivery', 'Wood Delivery', 'gather.wood', 10_000],
   ['stone-supply', 'Supply the Masons', 'gather.stone', 1_500],
   ['wheat-harvest', 'The Wheat Harvest', 'gather.wheat', 5_000],
   ['iron-delivery', 'Iron for the Island', 'gather.iron', 5_000],
@@ -83,7 +84,7 @@ for (const [id, title, metric, amount] of [
   ['sawmill-dispatch', 'Sawmill Dispatch', 'produce.lumber', 10_000],
   ['farm-output', 'Fresh from the Fields', 'produce.farm', 5_000],
   ['foundry-output', 'Fresh from the Smelter', 'produce.ironmine', 4_000],
-  ['market-output', 'A Good Day for Trade', 'produce.market', 4_000]
+  ['market-output', 'A Good Day for Trade', 'trade.gold', 4_000]
 ]) defineDailyQuest(id, 'gather', title, [[metric, amount]]);
 
 for (const type of questBuildingTypes) {
@@ -130,13 +131,13 @@ for (const [id, title, ...requirements] of [
   ['iron-and-stone', 'The Foundry Foundation', ['gather.iron', 2_500], ['gather.stone', 1_000]],
   ['iron-and-wheat', 'Feed the Foundry', ['gather.iron', 3_000], ['gather.wheat', 3_000]],
   ['mining-ledger', 'The Miners’ Ledger', ['produce.mine', 3_000], ['produce.quarry', 2_000]],
-  ['trade-ledger', 'From Quarry to Counter', ['produce.quarry', 2_000], ['produce.market', 2_000]],
+  ['trade-ledger', 'From Quarry to Counter', ['produce.quarry', 2_000], ['trade.gold', 2_000]],
   ['miners-lunch', 'Lunch for the Miners', ['produce.mine', 3_000], ['produce.farm', 2_500]],
   ['pit-props', 'Props for the Pit', ['produce.mine', 3_000], ['produce.lumber', 4_000]],
   ['veneer-and-ore', 'A Load for the Smith', ['produce.lumber', 3_000], ['produce.ironmine', 2_500]],
   ['ore-shipments', 'Double Ore Shipment', ['produce.mine', 3_000], ['produce.ironmine', 3_000]],
   ['saw-and-harvest', 'Mill and Meadow', ['produce.lumber', 4_000], ['produce.farm', 3_000]],
-  ['trade-and-crops', 'The Market Harvest', ['produce.market', 3_000], ['produce.farm', 2_000]],
+  ['trade-and-crops', 'The Market Harvest', ['trade.gold', 3_000], ['produce.farm', 2_000]],
   ['stone-and-sawmill', 'A Builder’s Delivery', ['trade.stone', 1_500], ['produce.lumber', 4_000]],
   ['trade-and-mine', 'Mine to Market', ['trade.stone', 1_000], ['produce.mine', 3_000]],
   ['timber-and-boulders', 'Timber and Boulder', ['clear.trees', 2], ['clear.boulders', 1]],
@@ -185,7 +186,7 @@ for (const [id, title, ...requirements] of [
   ['recruit-camp', 'Open the Training Camp', ['build.armycamp', 1], ['train.guards', 2]],
   ['expanded-training', 'Expand Guard Training', ['upgrade.barracks', 1], ['train.guards', 3]],
   ['guard-rations', 'Rations for the Watch', ['produce.farm', 2_000], ['train.guards', 2]],
-  ['guard-pay', 'Pay the Watch', ['produce.market', 2_000], ['train.guards', 2]],
+  ['guard-pay', 'Pay the Watch', ['trade.gold', 2_000], ['train.guards', 2]],
   ['guard-tower', 'Staff the Lookout', ['build.tower', 1], ['train.guards', 2]],
   ['expanded-garrison', 'Expand the Garrison', ['build.barracks', 1], ['build.armycamp', 1]],
   ['garrison-improvements', 'Refit the Garrison', ['upgrade.barracks', 1], ['upgrade.armycamp', 1]],
@@ -231,7 +232,9 @@ function normalizeDailyQuests(raw, now) {
     for (const [index, { metric }] of definition.requirements.entries()) {
       const step = saved.steps[index];
       if (!step || !Number.isSafeInteger(step.target) || step.target < 1) return null;
-      if (step.metric !== metric && !(retired && retired.former === step.metric && retired.metric === metric)) return null;
+      const formerMarketOutput = step.metric === 'produce.market' && metric === 'trade.gold';
+      if (step.metric !== metric && !formerMarketOutput &&
+          !(retired && retired.former === step.metric && retired.metric === metric)) return null;
       const progress = Number.isSafeInteger(step.progress) ? Math.min(step.target, Math.max(0, step.progress)) : 0;
       steps.push({ metric, target: step.target, progress });
     }
@@ -252,8 +255,9 @@ function clearanceQuestMetrics(node) {
   return metrics;
 }
 
-function dailyQuestAvailability(level) {
+function dailyQuestAvailability(level, now = Date.now()) {
   const limits = new Map(), counts = new Map();
+  const headquarters = headquartersProgress();
   const add = (key, amount) => limits.set(key, (limits.get(key) || 0) + amount);
   // Budget continuous collection against the island's actual production, without requiring one giant withdrawal.
   const minutes = Math.min(720, 90 + (level - 1) * 9);
@@ -266,15 +270,15 @@ function dailyQuestAvailability(level) {
       add(`gather.${type.yield}`, output);
     }
     const quote = upgradeQuote(b.type, b.l);
-    if (!quote.maxed && quote.requiredLevel <= state.level) {
+    if (!quote.maxed && quote.requiredProgress <= headquarters) {
       add(`upgrade.${b.type}`, 1);
       add(`upgrade.${type.category}`, 1);
     }
   }
   for (const type of questBuildingTypes) {
     const { unlock, category } = types[type];
-    if (type === 'hq' || unlock > state.level) continue;
-    const room = Math.min(buildingCountLimit(type, state.level) - (counts.get(type) || 0), 1200 - state.buildings.length);
+    if (type === 'hq' || unlock > headquarters) continue;
+    const room = Math.min(buildingCountLimit(type, headquarters) - (counts.get(type) || 0), 1200 - state.buildings.length);
     if (room > 0) {
       add(`build.${type}`, room);
       add(`build.${category}`, room);
@@ -294,10 +298,14 @@ function dailyQuestAvailability(level) {
   }
   add('gather.wood', Math.min(forestWood, Math.floor(goldBudget / 14)));
   add('gather.stone', Math.min(boulderStone, Math.floor(goldBudget / 650) * 35));
-  if (counts.has('market')) {
-    const stoneOrders = Math.floor(goldBudget / 4);
-    add('trade.stone', stoneOrders);
-    add('gather.stone', stoneOrders);
+  const market = sandboxResources ? null : marketplaceBoard(now);
+  if (market) {
+    for (const { payment, price, reward, amount, remaining } of marketplaceOffers(market)) {
+      const available = state.res[payment] + (limits.get(`gather.${payment}`) || 0);
+      const output = Math.min(remaining, Math.floor(available / price)) * amount;
+      if (reward === 'gold' || reward === 'stone') add(`trade.${reward}`, output);
+      add(`gather.${reward}`, output);
+    }
   }
   return limits;
 }
@@ -310,8 +318,8 @@ function dailyQuestTarget(requirement, level, limit) {
   return Math.floor(amount / step) * step;
 }
 
-function createDailyQuestBoard(day, previous) {
-  const level = playerLevel(), limits = dailyQuestAvailability(level);
+function createDailyQuestBoard(day, previous, now) {
+  const level = playerLevel(), limits = dailyQuestAvailability(level, now);
   const offered = { ...previous?.offered };
   const choices = [...dailyQuestCatalog.values()].flatMap((definition, index) => {
     const steps = definition.requirements.map(requirement => ({
@@ -341,7 +349,7 @@ function createDailyQuestBoard(day, previous) {
 
 function ensureDailyQuests(now = Date.now()) {
   const day = dailyQuestDay(now);
-  if (!state.dailyQuests || state.dailyQuests.day < day) state.dailyQuests = createDailyQuestBoard(day, state.dailyQuests);
+  if (!state.dailyQuests || state.dailyQuests.day < day) state.dailyQuests = createDailyQuestBoard(day, state.dailyQuests, now);
   return state.dailyQuests;
 }
 

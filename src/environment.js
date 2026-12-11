@@ -61,18 +61,21 @@ const westernBeachDressing=[
 ];
 let sceneryCache=[],sceneryKey='',sceneKey='';
 const MIN_UI_SIZE=50,DEFAULT_UI_SIZE=100,MAX_UI_SIZE=150,UI_SIZE_STEP=5;
-let ambientMotion=!matchMedia('(prefers-reduced-motion: reduce)').matches,qualityMode='high',worldReady=false,uiSize=DEFAULT_UI_SIZE;
+const sceneryMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+let qualityMode='high',worldReady=false,uiSize=DEFAULT_UI_SIZE;
+function normalizeQualityMode(value){return value==='low'||value==='balanced'?value:'high';}
 function normalizeUiSize(value){
   if(!Number.isFinite(value))return DEFAULT_UI_SIZE;
   return Math.max(MIN_UI_SIZE,Math.min(MAX_UI_SIZE,Math.round(value/UI_SIZE_STEP)*UI_SIZE_STEP));
 }
 try{
   const settings=JSON.parse(localStorage.getItem('frontier-visual-settings')||'{}');
-  if(typeof settings.motion==='boolean')ambientMotion=settings.motion;
-  qualityMode=settings.quality==='balanced'?'balanced':'high';
+  qualityMode=settings.motion===false&&!sceneryMotionPreference.matches?'low':normalizeQualityMode(settings.quality);
   uiSize=normalizeUiSize(settings.uiSize);
 }catch{}
-function saveVisualSettings(){try{localStorage.setItem('frontier-visual-settings',JSON.stringify({motion:ambientMotion,quality:qualityMode,uiSize}));}catch{}}
+let ambientMotion=qualityMode!=='low'&&!sceneryMotionPreference.matches;
+sceneryMotionPreference.addEventListener('change',event=>{ambientMotion=qualityMode!=='low'&&!event.matches;});
+function saveVisualSettings(){try{localStorage.setItem('frontier-visual-settings',JSON.stringify({quality:qualityMode,uiSize}));}catch{}}
 function buildTerrain(){
   // Only the bake is world-sized. Frame rendering reads compact, CPU-backed tiles.
   const terrain=document.createElement('canvas');
@@ -182,7 +185,8 @@ function paintVillagePaths(ctx){
 }
 function environmentObjects(){
   const layout=worldBuildings();
-  const key=qualityMode+'|'+state.landmarkSite+'|'+state.coastalStart+'|'+layout.map(b=>[b.id,b.x,b.y,b.stored].join(',')).join(';')+'|'+state.cleared.join(';');
+  const dockTier=harbourTier();
+  const key=qualityMode+'|'+dockTier+'|'+state.landmarkSite+'|'+state.coastalStart+'|'+layout.map(b=>[b.id,b.x,b.y,b.stored].join(',')).join(';')+'|'+state.cleared.join(';');
   if(key===sceneryKey)return sceneryCache;
   sceneryKey=key;const list=[];
   const add=(type,x,y,v=1,s=1)=>{
@@ -197,8 +201,8 @@ function environmentObjects(){
   }
   const site=landmarkSites[state.landmarkSite];
   if(site)list.push({type:'seaRuin',x:site[0],y:site[1],l:1,decor:true,s:1,z:site[0]+site[1]+5});
-  list.push({type:'harbourApproach',...harbourApproach,l:1,decor:true,z:harbourApproach.x+harbourApproach.y+3.6});
-  for(const dock of harbourDocks)add('harbourPier',dock.x,dock.y);
+  list.push({type:'harbourApproach',...harbourApproach,l:dockTier,decor:true,z:harbourApproach.x+harbourApproach.y+3.6});
+  for(const dock of harbourDocks)add('harbourPier',dock.x,dock.y,dockTier);
   for(const [type,x,y,variant,size] of westernBeachDressing){
     if(!isPath(Math.floor(x),Math.floor(y)))add(type,x,y,variant,size);
   }

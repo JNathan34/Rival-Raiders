@@ -28,26 +28,30 @@ function wallLine(a,b){
 function placementCells(){if(!placement||!pending)return [];const cells=placement.wall?(placement.path?.length?placement.path:[pending]):[pending];return cells.filter(([x,y])=>{const b=at(x,y);return !(placement.wall&&b?.type===selection);});}
 function placementInfo(){
  if(!selection||!placement)return {active:false,cost:{},count:0};
- const cells=placementCells(),t=types[selection],cost=moving?{}:scaledCost(t.cost,cells.length);
+ const cells=placementCells(),t=types[selection],cost=moving||sandboxResources?{}:scaledCost(t.cost,cells.length);
  let reason=!pending?'Choose a place on the map':!cells.length?'These wall segments are already built':'';
  if(!reason)for(const[x,y]of cells){reason=placementProblem(selection,x,y,moving);if(reason)break;}
- if(!reason&&!moving){
-  if(state.buildings.length+cells.length>1200)reason='Village structure limit reached';
-  else if(placement.statueId)reason=statuePlacementReason(readyStatue(placement.statueId));
-  else{
-   const info=buildInfo(selection);
-   if(!info.allowed)reason=info.reason;
+ let instant=null,seconds=0;
+ if(!moving){
+  const info=placement.statueId?null:buildInfo(selection);
+  seconds=info?.seconds||0;
+  if(!reason){
+   if(state.buildings.length+cells.length>1200)reason='Village structure limit reached';
+   else if(placement.statueId)reason=statuePlacementReason(readyStatue(placement.statueId));
+   else if(info.blocker)reason=info.blocker;
    else if(info.count+cells.length>info.maxCount)reason='This line exceeds the building limit';
-   else if(!afford(cost))reason='Not enough resources for the whole line';
   }
+  if(info?.instant)instant=instantQuote(info.seconds,cost,reason);
+  if(!reason&&info&&!afford(cost))reason=placement.wall?'Not enough resources for the whole line':info.reason;
  }
- return {active:true,type:selection,name:t.name,moving:!!moving,valid:!reason,reason,cost,count:cells.length,wall:placement.wall,repeat:placement.repeat,canRotate:!!t.rotatable,pending:!!pending,seconds:t.buildSeconds,fromStore:placement.fromStore};
+ return {active:true,type:selection,name:t.name,moving:!!moving,valid:!reason,reason,cost,count:cells.length,wall:placement.wall,repeat:placement.repeat,canRotate:!!t.rotatable,pending:!!pending,seconds,fromStore:placement.fromStore,instant};
 }
 function startPlacement(type,b=null,statueId=null){
  if(!Object.hasOwn(types,type))return;
  const statue=statueId?readyStatue(statueId):null;
  if(!b){
-  const reason=statueId?statuePlacementReason(statue):buildInfo(type).reason;
+  const info=statueId?null:buildInfo(type);
+  const reason=statueId?statuePlacementReason(statue):info.instant?.allowed?'':info.reason;
   if(reason){toast(reason);return;}
  }
  cancelPlacement(false);UI.closeCatalog?.();UI.closeModal();UI.hideSelection();activeNode=null;
@@ -56,36 +60,63 @@ function startPlacement(type,b=null,statueId=null){
  if(statue){placement.statueId=statue.id;placement.statueLevel=statue.tier+1;}
  const centre=grid(width*.48,height*.50);pending=b&&!b.stored?[b.x,b.y]:findFree(type,...centre);hover=pending;
  if(placement.wall)placement.path=[pending];activeB=b||null;canvas.classList.add('place');markWorld();UI.updatePlacement();UI.updateEditToolbar();
+ if(sandboxResources&&!b)canvas.focus({preventScroll:true});
 }
 function cancelPlacement(refresh=true){selection=null;moving=null;pending=null;hover=null;placement=null;canvas.classList.remove('place');markWorld();if(refresh&&typeof UI!=='undefined'){UI.updatePlacement();UI.updateEditToolbar();}}
 function place(x,y){if(!placement)return false;pending=[x,y];if(placement.wall&&!placement.path.length)placement.path=[pending];return commitPlacement();}
-function commitPlacement(){
- if(!placement)return false;const info=placementInfo();if(!info.valid){toast(info.reason);return false;}
+function commitPlacement(instant=false){
+ if(!placement)return false;
+ const info=placementInfo(),quote=instant?info.instant:{allowed:info.valid,reason:info.reason,cost:info.cost};
+ if(!quote?.allowed){toast(quote?.reason||'This construction is unavailable');return false;}
  const cells=placementCells(),type=selection,rotation=placement.rotation;
  if(moving){
   const b=moving,id=b.id;if(editSession)recordLayout('Move '+types[b.type].name);
   b.x=pending[0];b.y=pending[1];b.r=rotation;delete b.stored;
-  if(editSession)touchLayout();else markWorld();cancelPlacement(false);activeB=getBuilding(id);ui();UI.selectBuilding(activeB);toast(editSession?'Moved in draft layout':'Building moved');return true;
+  GameAudio.play('place');
+ if(editSession)touchLayout();else markWorld();cancelPlacement(false);activeB=getBuilding(id);ui(!editSession);UI.selectBuilding(activeB);toast(editSession?'Moved in draft layout':'Building moved');return true;
  }
  if(placement.statueId)return deployFinishedStatue(placement.statueId,...cells[0]);
  const repeat=placement.repeat;
  const now=Date.now();
  ensureDailyQuests(now);
  // Rechecked together immediately before mutation: an invalid line never partly builds.
- if(!spend(info.cost))return false;
+ if(!spend(quote.cost))return false;
+ const seconds=instant?0:info.seconds;
  const created=[];
- for(const[x,y]of cells){const b={id:'b'+state.nextId++,type,x,y,l:1,r:rotation,storedYield:0,lastProducedAt:now};if(types[type].buildSeconds){b.jobStartedAt=now;b.jobDuration=types[type].buildSeconds*1000;b.buildEndsAt=now+b.jobDuration;}state.buildings.push(b);created.push(b);}
- if(!types[type].buildSeconds){
+ for(const[x,y]of cells){
+  const b={id:'b'+state.nextId++,type,x,y,l:1,r:rotation,storedYield:0,lastProducedAt:now};
+  if(seconds)Object.assign(b,{jobStartedAt:now,jobDuration:seconds*1000,buildEndsAt:now+seconds*1000,jobCost:{...types[type].cost}});
+  state.buildings.push(b);created.push(b);
+ }
+ if(!seconds){
   grantBuildingXp(type,false,created.length);recordBuildingQuestProgress(type,false,created.length,now);
   if(typeof queueConstructionDust==='function')created.forEach(queueConstructionDust);
  }
  if(types[type].wall)state.stats.wallsBuilt+=created.length;
- GameAudio.play('place');
+ GameAudio.play(instant||sandboxResources?'complete':'place');
  markWorld();cancelPlacement(false);ui();
- toast(created.length>1?created.length+' connected wall segments built':types[type].buildSeconds?'Construction started':types[type].name+' placed');
+ toast(created.length>1?created.length+' connected wall segments built':seconds?'Construction started':types[type].name+' placed');
  if(repeat&&buildInfo(type).allowed){startPlacement(type);pending=null;placement.path=[];UI.updatePlacement();}
  else if(created.length===1){activeB=created[0];UI.selectBuilding(activeB);}
  return true;
+}
+function confirmInstant(title,quote,commit){
+ if(!quote?.allowed){toast(quote?.reason||'This work is unavailable');return;}
+ UI.modal(title,'<p class="dialog-copy">Use crystals to complete this work immediately.</p><div class="cost-summary">'+UI.costMarkup(quote.cost,{large:true})+'</div>',[
+  {label:'Cancel'},
+  {label:'Instant',primary:true,onClick:()=>{UI.closeModal();commit(quote.cost.gems);}}
+ ]);
+}
+function instantPlacement(){
+ const draft=placement,location=JSON.stringify(placementCells()),info=placementInfo();
+ confirmInstant('Build '+info.name+' now?',info.instant,gems=>{
+  advanceSimulation();
+  const current=placementInfo();
+  if(draft!==placement||location!==JSON.stringify(placementCells())||current.instant?.cost.gems!==gems){
+   toast('Construction has changed');return;
+  }
+  commitPlacement(true);
+ });
 }
 function wallMask(b,extra=[]){
  let mask=0;const points=new Set(extra.map(p=>p[0]+','+p[1]));
@@ -142,15 +173,16 @@ function commitPath(cells){
  if(!changed)return;
  recordLayout(tool==='erase'?'Erase path':'Draw path');
  editSession.paths=paths;
+ GameAudio.play('tap');
  touchLayout();
 }
 function enterEdit(){
  if(editSession)return;cancelPlacement(false);close();
  editSession={draft:deepCopy(state.buildings),paths:savedVillagePaths(),pathTool:'',undo:[],redo:[],revision:1,dirty:false};
  pathCursor=null;editSession.originalKey=layoutKey(layoutSnapshot());
- markWorld();ui();
+ markWorld();ui(false);
 }
-function discardEdit(){cancelPlacement(false);editSession=null;activeB=null;UI.hideSelection();markWorld();ui();toast('Original layout restored');}
+function discardEdit(){cancelPlacement(false);editSession=null;activeB=null;UI.hideSelection();markWorld();ui(false);toast('Original layout restored');}
 function cancelEdit(){if(!editSession)return;if(!editSession.dirty){discardEdit();return;}UI.modal('Discard layout changes?','<p>Your saved village will return to its original layout. Resources and upgrades are kept.</p>',[{label:'Keep editing',onClick:()=>UI.closeModal()},{label:'Discard changes',danger:true,onClick:()=>{UI.closeModal();discardEdit();}}]);}
 function applyEdit(){
  if(!editSession)return false;const info=editInfo();if(!info.canApply){toast(info.stored.length?'Place every stored building before saving':'Finish placing this building first');return false;}
@@ -159,59 +191,115 @@ function applyEdit(){
  // Merge only layout fields. Completed upgrades and production cannot be overwritten by a draft.
  for(const b of state.buildings){const p=positions.get(b.id);if(p){b.x=p.x;b.y=p.y;b.r=p.r||0;}}
  if(editSession.paths!==savedVillagePaths())state.paths=[...editSession.paths].sort();
- editSession=null;activeB=null;UI.hideSelection();markWorld();ui();toast('Village layout saved');return true;
+ editSession=null;activeB=null;UI.hideSelection();markWorld();ui(info.dirty);toast('Village layout saved');return true;
 }
-function undoLayout(){if(!editSession?.undo.length)return;cancelPlacement(false);const action=editSession.undo.pop();editSession.redo.push({label:action.label,data:layoutSnapshot()});restoreLayout(action.data);activeB=null;UI.hideSelection();ui();}
-function redoLayout(){if(!editSession?.redo.length)return;cancelPlacement(false);const action=editSession.redo.pop();editSession.undo.push({label:action.label,data:layoutSnapshot()});restoreLayout(action.data);activeB=null;UI.hideSelection();ui();}
-function stashBuilding(id){const b=getBuilding(id);if(!editSession||!b||b.type==='hq'||b.stored)return;cancelPlacement(false);recordLayout('Store '+types[b.type].name);b.stored=true;activeB=null;UI.hideSelection();touchLayout();ui();}
-function stashAll(){if(!editSession)return;cancelPlacement(false);recordLayout('Store buildings');for(const b of editSession.draft)if(b.type!=='hq')b.stored=true;activeB=null;UI.hideSelection();touchLayout();ui();toast('Buildings are in the tray. Place them all before saving.');}
-function startUpgrade(id,expectedLevel){
+function undoLayout(){if(!editSession?.undo.length)return;cancelPlacement(false);const action=editSession.undo.pop();editSession.redo.push({label:action.label,data:layoutSnapshot()});restoreLayout(action.data);activeB=null;UI.hideSelection();ui(false);}
+function redoLayout(){if(!editSession?.redo.length)return;cancelPlacement(false);const action=editSession.redo.pop();editSession.undo.push({label:action.label,data:layoutSnapshot()});restoreLayout(action.data);activeB=null;UI.hideSelection();ui(false);}
+function stashBuilding(id){const b=getBuilding(id);if(!editSession||!b||b.type==='hq'||b.stored)return;cancelPlacement(false);recordLayout('Store '+types[b.type].name);b.stored=true;activeB=null;UI.hideSelection();touchLayout();ui(false);}
+function stashAll(){if(!editSession)return;cancelPlacement(false);recordLayout('Store buildings');for(const b of editSession.draft)if(b.type!=='hq')b.stored=true;activeB=null;UI.hideSelection();touchLayout();ui(false);toast('Buildings are in the tray. Place them all before saving.');}
+function startUpgrade(id,expectedLevel,instant=false,expectedGems){
  const now=Date.now();
  advanceSimulation(now);
  const b=getBuilding(id,true);
  if(!b||b.l!==expectedLevel){UI.refreshSelection();toast('Building level has changed');return;}
  const info=upgradeInfo(b);
- if(!info.allowed){UI.refreshSelection();toast(info.reason);return;}
- if(!spend(info.cost))return;
+ const quote=instant?info.instant:info;
+ if(!quote?.allowed){UI.refreshSelection();toast(quote?.reason||'This upgrade is unavailable');return;}
+ if(instant&&quote.cost.gems!==expectedGems){toast('Upgrade cost has changed');return;}
+ if(!spend(quote.cost))return;
  if(info.seconds){
   b.jobStartedAt=now;
   b.jobDuration=info.seconds*1000;
-  b.buildEndsAt=b.jobStartedAt+b.jobDuration;
+  b.buildEndsAt=instant?now:b.jobStartedAt+b.jobDuration;
   b.upgradeTo=info.nextLevel;
+  if(!instant)b.jobCost={...quote.cost};
+  if(instant)advanceSimulation(now);
  }else{
+  const gained=buildingStatLevel(b.type,info.nextLevel)-currentBuildingStatLevel(b);
   b.l=info.nextLevel;
-  grantBuildingXp(b.type,true);
+  grantBuildingXp(b.type,true,gained);
   recordBuildingQuestProgress(b.type,true,1,now);
    if(typeof queueConstructionDust==='function')queueConstructionDust(b);
   if(b.type==='hq')state.level=b.l;
  }
- GameAudio.play(info.seconds?'place':'complete');
+ if(!instant)GameAudio.play(info.seconds?'place':'complete');
  markWorld();activeB=b;
  UI.selectBuilding(b);
  UI.closeBuildingPanel?.(id);
- queueUpgradeSpending(b,info.cost);
+ queueUpgradeSpending(b,quote.cost);
  ui();
- UI.announceResourceChange?.(types[b.type].name+(info.seconds?' upgrade started.':' upgraded.'));
+ UI.announceResourceChange?.(types[b.type].name+(info.seconds&&!instant?' upgrade started.':' upgraded.'));
 }
-function finishJob(id){
- advanceSimulation();const b=getBuilding(id,true),info=finishJobInfo(b);if(!info.allowed){toast(info.reason);return;}
- UI.modal('Finish '+types[b.type].name+' now?','<p class="dialog-copy">Complete this construction or upgrade immediately and free its builder.</p><div class="cost-summary">'+UI.costMarkup(info.cost,{large:true})+'</div>',[
-  {label:'Keep building'},{label:'Finish now',primary:true,onClick:()=>{
+function instantUpgrade(id,expectedLevel){
+ const b=getBuilding(id,true);
+ if(!b||b.l!==expectedLevel){toast('Building level has changed');return;}
+ confirmInstant('Upgrade '+types[b.type].name+' now?',upgradeInfo(b).instant,gems=>startUpgrade(id,expectedLevel,true,gems));
+}
+function constructionJobName(job,key){
+ return job.type?types[job.type].name:key==='gunboat'?'Gunboat':'Landing Craft';
+}
+function finishJob(key){
+ advanceSimulation();
+ const job=constructionJobAt(key),info=finishJobInfo(job);
+ if(!info.remaining){toast(info.reason);return;}
+ const deadline=job.buildEndsAt,name=constructionJobName(job,key);
+ UI.modal('Finish '+name+' now?','<div class="job-dialog" data-finish-dialog="'+key+'" data-job-deadline="'+deadline+'">'+
+  '<p class="job-dialog-time">Time remaining <strong data-countdown="'+deadline+'" data-finished-label="Complete">'+durationLabel(info.remaining)+'</strong></p>'+
+  '<div class="job-dialog-price"><span>Finish now for</span><span class="job-finish-price">'+UI.costMarkup(info.cost,{large:true})+'</span></div>'+
+  '<p class="requirement-note job-finish-reason"'+(info.reason?'':' hidden')+'>'+info.reason+'</p></div>',[
+  {label:'Keep working'},{label:'Finish now',primary:true,
+   disabled:()=>constructionJobAt(key)!==job||job.buildEndsAt!==deadline||!finishJobInfo(job).allowed,onClick:()=>{
    const now=Date.now();
    advanceSimulation(now);
-   const live=getBuilding(id,true),check=finishJobInfo(live);
-   if(!check.allowed){UI.closeModal();toast(check.reason);return;}
+   if(constructionJobAt(key)!==job||job.buildEndsAt!==deadline){toast('This job is no longer active');return;}
+   const check=finishJobInfo(job);
+   if(!check.allowed){toast(check.reason);return;}
+   if((check.cost.gems||0)>(info.cost.gems||0)){toast('The finish cost has changed');return;}
    if(!spend(check.cost))return;
-   const upgrading=!!live.upgradeTo;
-   live.buildEndsAt=live.lastProducedAt=now;
+   const upgrading=!!job.upgradeTo;
+   job.buildEndsAt=now;
+   if(job.type)job.lastProducedAt=now;
    advanceSimulation(now);
-   UI.closeModal();activeB=live;
-   if(upgrading)queueUpgradeSpending(live,check.cost);
-   ui();UI.selectBuilding(live);
-   if(upgrading)UI.announceResourceChange?.(types[live.type].name+' upgraded. Builder available.');
+   if(job.type&&upgrading)queueUpgradeSpending(job,check.cost);
+   ui();UI.refreshSelection();
+   if(upgrading)UI.announceResourceChange?.(name+' upgraded. Builder available.');
    else toast('Work completed · builder available');
   }}
- ]);
+ ],'clock');
+}
+function cancelJob(key){
+ advanceSimulation();
+ const job=constructionJobAt(key),deadline=job?.buildEndsAt;
+ if(!deadline){toast('This job is already complete');return;}
+ if(editSession){toast('Save your layout before cancelling work');return;}
+ const upgrading=!!job.upgradeTo,name=constructionJobName(job,key),verb=upgrading?'upgrading':'building';
+ const costLabel=job.jobCost?'original cost':'listed cost';
+ const refund=Object.fromEntries(Object.entries(constructionJobCost(job,key)).map(([resource,amount])=>[resource,Math.floor(amount/2)]));
+ UI.modal('Stop '+verb+' '+name+'?','<p class="dialog-copy">Do you really want to stop '+verb+' '+name+
+  '? You’ll get back 50% of the '+costLabel+', rounded down.</p><div class="cost-summary">'+UI.costMarkup(refund,{large:true,reward:true,freeLabel:'No resources to refund'})+'</div>',[
+  {label:'Keep working'},{label:'Stop '+verb,danger:true,onClick:()=>{
+   const now=Date.now();
+   advanceSimulation(now);
+   if(constructionJobAt(key)!==job||job.buildEndsAt!==deadline){toast('This job is no longer active');return;}
+   if(editSession){toast('Save your layout before cancelling work');return;}
+   const {res,buildings,landingCraft}=state,previous={...job};
+   state.res={...res};
+   for(const [resource,amount] of Object.entries(refund))state.res[resource]=Math.min(1e12,res[resource]+amount);
+   if(upgrading){
+    for(const field of constructionJobFields)delete job[field];
+    if(job.type)job.lastProducedAt=now;
+   }else if(job.type)state.buildings=buildings.filter(building=>building!==job);
+   else state.landingCraft=landingCraft.filter(craft=>craft!==job);
+   if(!save()){
+    state.res=res;state.buildings=buildings;state.landingCraft=landingCraft;Object.assign(job,previous);
+    toast('Cancellation could not be saved');
+    return;
+   }
+   if(!upgrading&&activeB===job)activeB=null;
+   markWorld();UI.updateHUD();UI.refreshSelection();
+   toast(upgrading?'Upgrade stopped · builder available':'Construction stopped · builder available');
+  }}
+ ],'close');
 }
 function collectBuilding(id){
  const b=getBuilding(id,true),key=b&&types[b.type].yield;
@@ -239,7 +327,7 @@ function collectResources(resource=null,first=null){
  for(const [key,amount] of Object.entries(totals))questAmounts[`gather.${key}`]=amount;
  recordDailyQuestProgress(questAmounts,now);
  GameAudio.collect(totals);
- ui();UI.refreshSelection();
+ ui(Object.keys(totals).length>0);UI.refreshSelection();
  if(Object.keys(totals).length)UI.announceResourceChange?.('Collected '+costText(totals));
  else toast(hasOutput?'Storage is full':'Nothing to collect');
  return totals;
@@ -327,17 +415,33 @@ function claimPreviousQuests(_,origin){
  UI.announceResourceChange?.('Previous quest rewards claimed. '+costText(reward)+'.');
  return true;
 }
-function buyStone(){
- const trade=stoneTrade();
- if(!trade.available||!trade.amount||sandboxResources)return false;
+function tradeAtMarket(key,origin){
  const now=Date.now();
- ensureDailyQuests(now);
- if(!spend(trade.cost))return false;
- const {stone}=addResources({stone:trade.amount});
- recordDailyQuestProgress({'gather.stone':stone,'trade.stone':stone},now);
- GameAudio.collect({stone});
- ui();
- UI.announceResourceChange?.('Bought '+trade.amount.toLocaleString()+' stone');
+ advanceSimulation(now);
+ const board=marketplaceBoard(now),offer=board&&marketplaceOffers(board).find(card=>card.key===key);
+ const reason=offer?marketplaceTradeReason(offer,resourceCaps()):'This offer has changed';
+ if(reason){toast(reason);UI.updateHUD();return false;}
+ const {slot,payment,price,reward,amount}=offer;
+ const previousQuests=deepCopy(state.dailyQuests);
+ state.res[payment]-=price;
+ state.res[reward]+=amount;
+ board.used[slot]++;
+ const rewardResources={[reward]:amount};
+ const progress={['gather.'+reward]:amount};
+ if(reward==='stone'||reward==='gold')progress['trade.'+reward]=amount;
+ recordDailyQuestProgress(progress,now);
+ if(!save()){
+  state.res[payment]+=price;
+  state.res[reward]-=amount;
+  board.used[slot]--;
+  state.dailyQuests=previousQuests;
+  toast('Could not save your trade. Try again.');
+  return false;
+ }
+ queueRewardFlights(rewardResources,origin);
+ GameAudio.collect(rewardResources);
+ UI.updateHUD();
+ UI.announceResourceChange?.('Received '+amount.toLocaleString()+' '+reward);
  return true;
 }
 function train(){
@@ -351,33 +455,122 @@ function train(){
  recordDailyQuestProgress({'train.guards':1},now);
  ui();UI.showArmy();toast('Guard trained');
 }
-function buildLandingCraft(){
+function buildLandingCraft(instant=false,expectedBerth,expectedGems){
  const now=Date.now();
  advanceSimulation(now);
  const info=landingCraftBuildInfo();
- if(!info.allowed){toast(info.reason);return false;}
- if(!spend(info.cost))return false;
- const jobDuration=info.seconds*1000;
- state.landingCraft.push({berth:info.berth.id,buildEndsAt:now+jobDuration,jobDuration});
- GameAudio.play('place');
+ const quote=instant?info.instant:info;
+ if(!quote?.allowed){toast(quote?.reason||'This order is unavailable');return false;}
+ if((expectedBerth!==undefined&&expectedBerth!==info.berth.id)||(instant&&quote.cost.gems!==expectedGems)){
+  toast('Landing craft order has changed');return false;
+ }
+ if(!spend(quote.cost))return false;
+ const berth=info.berth.id,jobDuration=instant?0:info.seconds*1000;
+ state.landingCraft.push({berth,l:1,...(jobDuration?{buildEndsAt:now+jobDuration,jobDuration,jobCost:{...quote.cost}}:{})});
+ GameAudio.play(jobDuration?'place':'complete');
  if(placement)cancelPlacement(false);
  UI.closeCatalog?.();
+ UI.closeModal();
  clearSelection();
  visitHarbour();
  ui();
- toast('Landing craft under construction at berth '+info.berth.id);
+ toast(jobDuration?'Landing craft under construction at berth '+berth:'Landing craft ready at berth '+berth);
+ return true;
+}
+function instantLandingCraft(berth){
+ const info=landingCraftBuildInfo();
+ if(info.berth?.id!==berth){toast('Landing craft order has changed');return;}
+ confirmInstant('Build Landing Craft now?',info.instant,gems=>buildLandingCraft(true,berth,gems));
+}
+function upgradeLandingCraft(berth,expectedLevel,instant=false,expectedGems){
+ const now=Date.now();
+ advanceSimulation(now);
+ const craft=vesselAt(berth),info=landingCraftUpgradeInfo(craft,berth==='gunboat');
+ const quote=instant?info.instant:info;
+ if(info.level!==expectedLevel||instant&&quote?.cost.gems!==expectedGems){
+  toast('The upgrade has changed');return false;
+ }
+ if(!quote?.allowed){toast(quote?.reason||'This upgrade is unavailable');return false;}
+ if(!spend(quote.cost))return false;
+ craft.upgradeTo=info.nextLevel;
+ craft.jobDuration=instant?0:info.seconds*1000;
+ craft.buildEndsAt=now+craft.jobDuration;
+ if(craft.jobDuration){craft.jobCost={...quote.cost};GameAudio.play('place');}
+ else advanceSimulation(now);
+ ui();
+ if(craft.buildEndsAt)finishJob(berth);
+ else UI.closeModal();
+ return true;
+}
+function instantLandingCraftUpgrade(berth,expectedLevel){
+ const info=landingCraftUpgradeInfo(vesselAt(berth),berth==='gunboat');
+ if(info.level!==expectedLevel){toast('The upgrade has changed');return;}
+ confirmInstant(berth==='gunboat'?'Upgrade Gunboat now?':'Upgrade Landing Craft now?',info.instant,gems=>upgradeLandingCraft(berth,expectedLevel,true,gems));
+}
+function startGunboatResearch(type,expectedLevel){
+ const now=Date.now();
+ advanceSimulation(now);
+ const info=gunboatResearchInfo(type,now);
+ if(!info?.allowed||info.level!==expectedLevel){toast(info?.reason||'The upgrade has changed');return false;}
+ const gold=state.res.gold,boat={...state.gunboat};
+ if(!spend(info.cost))return false;
+ if(sandboxResources)state.gunboat.abilityLevels={...boat.abilityLevels,[type]:info.level+1};
+ else state.gunboat.abilityResearch={type,endsAt:now+info.next.minutes*60000};
+ if(!save()){
+  state.gunboat=boat;
+  state.res.gold=gold;
+  toast('Could not save this upgrade.');
+  return false;
+ }
+ GameAudio.play(sandboxResources?'complete':'place');
+ UI.updateHUD();
  return true;
 }
 function loadLandingSquad(berth,type,count){
  advanceSimulation();
  const craft=landingCraftAt(berth),quote=landingSquadQuote(craft,type,count);
  if(!quote.allowed){toast(quote.reason);return false;}
+ const previousGold=state.res.gold,previousCraft={...craft};
  state.res.gold+=quote.refund-quote.cost;
- if(count)craft.squad={type,count,paid:quote.price};
- else delete craft.squad;
+ craft.squad={type,count,paid:quote.price};
+ delete craft.lastTroopType;
+ if(!save()){
+  state.res.gold=previousGold;
+  state.landingCraft[state.landingCraft.indexOf(craft)]=previousCraft;
+  toast('Troop changes could not be saved.');
+  return false;
+ }
+ if(!landingCraftFull(previousCraft))UI.animateLandingRampClose?.(craft);
+ UI.closeTroopPicker?.(berth);
  GameAudio.play('place');
- ui();
- UI.announceResourceChange?.(count?'Squad loaded aboard landing craft '+berth+'.':'Landing craft '+berth+' unloaded.');
+ dirty=true;
+ UI.updateHUD();
+ UI.refreshSelection();
+ UI.announceResourceChange?.('Squad loaded aboard landing craft '+berth+'.');
+ return true;
+}
+function reinforceLandingCrafts(confirmed){
+ advanceSimulation();
+ const {orders,gold,reason}=landingReinforcementQuote();
+ if(reason){toast(reason);return false;}
+ if(confirmed!==JSON.stringify(orders)){toast('Reinforcements changed. Review the updated order.');return false;}
+ const previousGold=state.res.gold,previousCraft=deepCopy(state.landingCraft);
+ state.res.gold-=gold;
+ for(const {berth,type,count,price} of orders){
+  const craft=landingCraftAt(berth);
+  craft.squad={type,count,paid:(craft.squad?.paid??0)+price};
+  delete craft.lastTroopType;
+ }
+ if(!save()){
+  state.res.gold=previousGold;state.landingCraft=previousCraft;
+  toast('Reinforcements could not be saved.');
+  return false;
+ }
+ for(const {berth} of orders)UI.animateLandingRampClose?.(landingCraftAt(berth));
+ GameAudio.play('place');
+ dirty=true;UI.updateHUD();
+ UI.refreshSelection();
+ toast(orders.length===1?'1 landing craft reinforced':orders.length+' landing craft reinforced');
  return true;
 }
 function zoomAt(f,sx=width/2,sy=height/2){const old=scale;scale=Math.max(fit*.20,Math.min(fit*4,scale*f));camera.x+=(sx-width/2)*(1/scale-1/old);camera.y+=(sy-height/2)*(1/scale-1/old);clampCamera();}
@@ -409,7 +602,7 @@ let collectedProducer=null;
 function clearSelection(){activeB=activeNode=collectedProducer=null;UI.hideSelection();dirty=true;}
 function collectProducerTap(b){
  clearSelection();
- collectBuilding(b.id);
+ if(!collectBuilding(b.id))GameAudio.play('tap');
  collectedProducer=b.id;
 }
 function selectMapBuilding(b){
@@ -427,22 +620,19 @@ function setVillageProfile(profile){
 }
 const A={
  build:type=>type==='landingCraft'?buildLandingCraft():startPlacement(type),
- loadLandingSquad,
- move:id=>{const b=getBuilding(id);if(b)startPlacement(b.type,b);},upgrade:startUpgrade,finishJob,collect:collectBuilding,stash:stashBuilding,
+ loadLandingSquad,reinforceLandingCrafts,instantUpgrade,instantPlacement,finishLandingCraft:finishJob,
+ move:id=>{const b=getBuilding(id);if(b)startPlacement(b.type,b);},upgrade:startUpgrade,finishJob,cancelJob,collect:collectBuilding,stash:stashBuilding,
  rotate:()=>{if(placement&&types[selection].rotatable){placement.rotation=placement.rotation?0:1;UI.updatePlacement();dirty=true;}else if(editSession&&activeB&&types[activeB.type].rotatable){recordLayout('Rotate gate');activeB.r=activeB.r?0:1;touchLayout();UI.selectBuilding(activeB);}},
- confirm:commitPlacement,cancelPlacement,enterEdit,applyEdit,cancelEdit,editPaths:setLayoutTool,undo:undoLayout,redo:redoLayout,stashAll,restore:id=>{const b=getBuilding(id);if(editSession&&b?.stored)startPlacement(b.type,b);},
+ confirm:()=>commitPlacement(),cancelPlacement,enterEdit,applyEdit,cancelEdit,editPaths:setLayoutTool,undo:undoLayout,redo:redoLayout,stashAll,restore:id=>{const b=getBuilding(id);if(editSession&&b?.stored)startPlacement(b.type,b);},
  clearSelection,clearTree:clearObstacle,center:centerCamera,overview:overviewCamera,zoom:zoomAt,visitHarbour,
- collectAll:()=>collectResources(),collectResource:key=>collectResources(key)[key]||0,train,claimDailyQuest,claimDailyReward,claimPreviousQuests,buyStone,
+ collectAll:()=>collectResources(),collectResource:key=>collectResources(key)[key]||0,train,claimDailyQuest,claimDailyReward,claimPreviousQuests,tradeAtMarket,
  setVillageProfile,
- toggleSandbox:()=>{
-  if(globalThis.CloudVillage?.link){toast('Sign out of Friends to use Sandbox.');return;}
-  sandboxResources=!sandboxResources;ui();UI.refreshSelection();
+ setQuality:value=>{
+  const quality=normalizeQualityMode(value);
+  if(qualityMode===quality)return;
+  qualityMode=quality;ambientMotion=quality!=='low'&&!sceneryMotionPreference.matches;
+  saveVisualSettings();size();markWorld();UI.updateHUD();
  },
- newVillage:()=>{
-  if(globalThis.CloudVillage?.link){toast('Sign out of Friends before starting a new village.');return;}
-  UI.modal('Start a new village?','<p>This replaces your current v11 village, resources and cleared trees. Your older v10 save stays untouched.</p>',[{label:'Keep village',onClick:()=>UI.closeModal()},{label:'Start fresh',danger:true,onClick:()=>{state=fresh();resourceFlights.length=0;editSession=null;cancelPlacement(false);syncLookups();markWorld();close();ui();centerCamera();toast('A fresh start in Oakhaven');}}]);
- },
- setQuality:value=>{qualityMode=value==='balanced'?'balanced':'high';saveVisualSettings();markWorld();UI.updateHUD();},setMotion:value=>{ambientMotion=!!value;saveVisualSettings();dirty=true;},
  setUiSize:value=>{uiSize=normalizeUiSize(value);saveVisualSettings();}
 };
 
@@ -475,15 +665,17 @@ function bubblePosition(b){
  const lift=ambientMotion?Math.sin(lastRenderTime*.003+b.x*.31+b.y*.44)*2:0;
  return [x+m.x+m.w*.5,y+m.y-13+lift];
 }
-function showsResourceBubble(b){
- if(editSession||selection||b.stored||b.buildEndsAt||b.id===activeB?.id||!types[b.type].yield||!b.storedYield)return false;
- return b.storedYield>=producerCapacity(b.type,b.l)/10;
+function showsResourceBubble(b,now=Date.now()){
+ if(editSession||selection||b.stored||b.buildEndsAt||b.id===activeB?.id)return false;
+ if(b.type==='market')return !state.marketplace?.seen||state.marketplace.day<dailyQuestDay(now);
+ return !!types[b.type].yield&&b.storedYield>=producerCapacity(b.type,b.l)/10;
 }
 function hitResourceBubble(sx,sy){
  if(editSession||selection)return null;
  const wx=(sx-width/2)/scale-camera.x,wy=(sy-height/2)/scale-camera.y;
+ const now=Date.now();
  return state.buildings.find(b=>{
-  if(!showsResourceBubble(b))return false;
+  if(!showsResourceBubble(b,now))return false;
   const [x,y]=bubblePosition(b);
   return Math.abs(wx-x)<16/Math.sqrt(scale)&&Math.abs(wy-y)<15/Math.sqrt(scale);
  });
@@ -493,27 +685,32 @@ function clickAt(sx,sy){
  if(selection){pending=[x,y];if(placement.wall)placement.path=[pending];UI.updatePlacement();return;}
  const bubble=hitResourceBubble(sx,sy);
  if(bubble){
-  if(bubble.id===collectedProducer)selectMapBuilding(bubble);
+  if(bubble.type==='market'){GameAudio.play('tap');clearSelection();UI.showMarketplace();}
+  else if(bubble.id===collectedProducer){GameAudio.play('tap');selectMapBuilding(bubble);}
   else collectProducerTap(bubble);
   return;
  }
  const berth=harbourHit(sx,sy);
- if(berth!==null){clearSelection();if(berth)UI.showLandingCraft(berth);return;}
+ if(berth!==null){
+  if(berth){GameAudio.play('tap');activeB=activeNode=collectedProducer=null;UI.selectLandingCraft(berth);dirty=true;}
+  else clearSelection();
+  return;
+ }
  const hit=hitObject(sx,sy);if(hit?.type==='seaRuin'){clearSelection();return;}
  const plot=!hit&&at(x,y);
- const building=hit?.building||(types[plot?.type]?.yield?plot:null);
+ const building=hit?.building||(plot?.type==='market'||types[plot?.type]?.yield?plot:null);
  if(building){
   const resource=types[building.type].yield;
-  if(!editSession&&resource&&!building.buildEndsAt&&building.storedYield&&
-    building.id!==collectedProducer&&building.id!==activeB?.id&&state.res[resource]<resourceCaps()[resource]){
+  if(resource&&showsResourceBubble(building)&&building.id!==collectedProducer&&state.res[resource]<resourceCaps()[resource]){
    collectProducerTap(building);
    return;
   }
+  GameAudio.play('tap');
   selectMapBuilding(building);
   return;
  }
  const n=hit?.node||nodeAt(x,y);
- if(n){activeB=collectedProducer=null;activeNode=n;UI.selectObstacle(n);dirty=true;return;}
+ if(n){GameAudio.play('tap');activeB=collectedProducer=null;activeNode=n;UI.selectObstacle(n);dirty=true;return;}
  clearSelection();
 }
 function dropBuilding(){
@@ -523,75 +720,95 @@ function dropBuilding(){
  return false;
 }
 let gesture=null,holdTimer=0,spaceDown=false;
-const modalOpen=()=>UI.isModalOpen?.()||UI.isCatalogOpen?.();
-function setPendingFromPointer(e){const g=grid(e.clientX,e.clientY);if(gesture?.origin&&gesture?.gridStart){pending=[gesture.origin[0]+Math.round(g[0]-gesture.gridStart[0]),gesture.origin[1]+Math.round(g[1]-gesture.gridStart[1])];}else pending=g.map(Math.floor);hover=pending;UI.updatePlacement();dirty=true;}
+const modalOpen=()=>villageLoading||UI.isModalOpen?.()||UI.isCatalogOpen?.();
+function setPendingFromPointer(x,y){const g=grid(x,y);if(gesture?.origin&&gesture?.gridStart){pending=[gesture.origin[0]+Math.round(g[0]-gesture.gridStart[0]),gesture.origin[1]+Math.round(g[1]-gesture.gridStart[1])];}else pending=g.map(Math.floor);hover=pending;UI.updatePlacement();dirty=true;}
 function extendPathStroke(cell){
  for(const point of pathLine(gesture.lastPathCell,cell))gesture.pathCells.add(point.join(','));
  gesture.lastPathCell=cell;
 }
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(!modalOpen())zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(villageRunning&&!modalOpen())zoomAt(Math.exp(-e.deltaY*.0015),...gameViewport.point(e.clientX,e.clientY));},{passive:false});
 canvas.addEventListener('pointerdown',e=>{
- if(modalOpen()||pointers.size>=2)return;if(e.button!==0&&e.button!==1&&e.button!==2)return;
- canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(!villageRunning||modalOpen()||pointers.size>=2)return;if(e.button!==0&&e.button!==1&&e.button!==2)return;
+ const [x,y]=gameViewport.point(e.clientX,e.clientY);
+ canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x,y});
  if(pointers.size===2){clearTimeout(holdTimer);if(moving&&gesture?.kind==='place')cancelPlacement();const[a,b]=[...pointers.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};gesture=dragging=null;return;}
- const g=grid(e.clientX,e.clientY);
+ const g=grid(x,y);
  if(editSession?.pathTool&&!spaceDown&&e.button===0){
   pathCursor=pathCell(...g);
   gesture=dragging={id:e.pointerId,kind:'path',lastPathCell:pathCursor,pathCells:new Set([pathCursor.join(',')])};
   return;
  }
- const hit=!selection?hitObject(e.clientX,e.clientY):null;
- gesture={id:e.pointerId,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,gridStart:g,moved:false,kind:spaceDown||e.button!==0?'pan':selection?(placement.wall?'wall':'place'):hit?.building&&(editSession||activeB?.id===hit.building.id)?'building':'pan',building:hit?.building};
+ const hit=!selection?hitObject(x,y):null;
+ gesture={id:e.pointerId,sx:x,sy:y,x,y,gridStart:g,moved:false,kind:spaceDown||e.button!==0?'pan':selection?(placement.wall?'wall':'place'):hit?.building&&(editSession||activeB?.id===hit.building.id)?'building':'pan',building:hit?.building};
  dragging=gesture;
  if(gesture.kind==='wall'){placement.start=g.map(Math.floor);pending=placement.start;placement.path=[pending];UI.updatePlacement();}
  if(gesture.kind==='place'){gesture.origin=pending?[...pending]:null;}
  if(!selection&&!editSession?.pathTool&&hit?.building&&e.button===0){holdTimer=setTimeout(()=>{if(gesture&&!gesture.moved&&!pinch){const b=gesture.building;startPlacement(b.type,b);gesture.kind='place';gesture.held=true;gesture.origin=[b.x,b.y];gesture.gridStart=grid(gesture.x,gesture.y);}},350);}
 });
 canvas.addEventListener('pointermove',e=>{
- const p=pointers.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY;}
+ if(!villageRunning)return;
+ const [x,y]=gameViewport.point(e.clientX,e.clientY);
+ const p=pointers.get(e.pointerId);if(p){p.x=x;p.y=y;}
  if(pinch&&pointers.size===2){const[a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;camera.x+=(mx-pinch.x)/scale;camera.y+=(my-pinch.y)/scale;if(pinch.d>0)zoomAt(d/pinch.d,mx,my);pinch={d,x:mx,y:my};return;}
- if(editSession?.pathTool)pathCursor=pathCell(...grid(e.clientX,e.clientY));
- if(!gesture||gesture.id!==e.pointerId){if(selection&&!pending){hover=grid(e.clientX,e.clientY).map(Math.floor);dirty=true;}return;}
+ if(editSession?.pathTool)pathCursor=pathCell(...grid(x,y));
+ if(!gesture||gesture.id!==e.pointerId){if(selection&&!pending){hover=grid(x,y).map(Math.floor);dirty=true;}return;}
  if(gesture.kind==='path'){extendPathStroke(pathCursor);return;}
- const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
- if(Math.hypot(e.clientX-gesture.sx,e.clientY-gesture.sy)>5){gesture.moved=true;clearTimeout(holdTimer);}
+ const dx=x-gesture.x,dy=y-gesture.y;
+ if(Math.hypot(x-gesture.sx,y-gesture.sy)>5){gesture.moved=true;clearTimeout(holdTimer);}
  if(gesture.moved){
   if(gesture.kind==='building'){const b=gesture.building;startPlacement(b.type,b);gesture.kind='place';gesture.origin=[b.x,b.y];}
   if(gesture.kind==='pan'){camera.x+=dx/scale;camera.y+=dy/scale;clampCamera();canvas.classList.add('drag');}
-  else if(gesture.kind==='wall'){pending=grid(e.clientX,e.clientY).map(Math.floor);placement.path=wallLine(placement.start,pending);UI.updatePlacement();dirty=true;}
-  else if(gesture.kind==='place')setPendingFromPointer(e);
+  else if(gesture.kind==='wall'){pending=grid(x,y).map(Math.floor);placement.path=wallLine(placement.start,pending);UI.updatePlacement();dirty=true;}
+  else if(gesture.kind==='place')setPendingFromPointer(x,y);
  }
- gesture.x=e.clientX;gesture.y=e.clientY;
+ gesture.x=x;gesture.y=y;
 });
 function endPointer(e){
  if(!pointers.has(e.pointerId))return;clearTimeout(holdTimer);pointers.delete(e.pointerId);
  if(pinch){pinch=null;if(pointers.size===1){const[id,p]=pointers.entries().next().value;gesture={id,sx:p.x,sy:p.y,x:p.x,y:p.y,moved:true,kind:'pan'};dragging=gesture;}else gesture=dragging=null;return;}
  if(gesture?.id===e.pointerId){
   const g=gesture,cancelled=e.type==='pointercancel'||e.type==='lostpointercapture';
-  if(g.kind==='path'&&!cancelled)extendPathStroke(pathCell(...grid(e.clientX,e.clientY)));
-  if(!cancelled&&g.kind==='place'&&moving&&g.moved)setPendingFromPointer(e);
+  const [x,y]=gameViewport.point(e.clientX,e.clientY);
+  if(g.kind==='path'&&!cancelled)extendPathStroke(pathCell(...grid(x,y)));
+  if(!cancelled&&g.kind==='place'&&(moving||sandboxResources)&&g.moved)setPendingFromPointer(x,y);
   gesture=dragging=null;canvas.classList.remove('drag');
   if(cancelled){if(moving&&g.kind==='place')cancelPlacement();return;}
   if(g.kind==='path')commitPath(g.pathCells);
   else if(g.kind==='place'&&selection){
-    if(!g.moved&&!g.held)pending=grid(e.clientX,e.clientY).map(Math.floor);
+    const tapped=!g.moved&&!g.held;
+    if(tapped)pending=grid(x,y).map(Math.floor);
     if(moving&&(g.moved||!g.held))dropBuilding();
-    else UI.updatePlacement();
+    else if(!sandboxResources||moving||!commitPlacement()){
+      if(tapped)GameAudio.play('tap');
+      UI.updatePlacement();
+    }
   }
-  else if(g.kind==='wall'){UI.updatePlacement();}
-  else if(!g.moved&&!editSession?.pathTool)clickAt(e.clientX,e.clientY);
+  else if(g.kind==='wall'){
+    if(sandboxResources){
+      pending=grid(x,y).map(Math.floor);placement.path=wallLine(placement.start,pending);
+      if(commitPlacement())return;
+    }
+    if(!g.moved)GameAudio.play('tap');
+    UI.updatePlacement();
+  }
+  else if(!g.moved&&!editSession?.pathTool)clickAt(x,y);
  }
 }
 canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);
-window.addEventListener('blur',()=>{clearTimeout(holdTimer);if(moving&&gesture?.kind==='place')cancelPlacement();pointers.clear();pinch=gesture=dragging=null;spaceDown=false;canvas.classList.remove('drag');});
+function releaseWorldPointer(){
+ clearTimeout(holdTimer);if(moving&&gesture?.kind==='place')cancelPlacement();
+ pointers.clear();pinch=gesture=dragging=null;spaceDown=false;canvas.classList.remove('drag');
+}
+window.addEventListener('blur',releaseWorldPointer);
 const pathArrows={ArrowLeft:[0,1],ArrowRight:[0,-1],ArrowUp:[-1,0],ArrowDown:[1,0]};
 canvas.addEventListener('focus',()=>{
  if(editSession?.pathTool)pathCursor??=pathCell(...grid(width/2,height/2));
 });
 window.addEventListener('keydown',e=>{
- if(e.defaultPrevented||typeof ArchipelagoView!=='undefined'&&ArchipelagoView.opened())return;
- if(e.key==='Escape'){e.preventDefault();if(UI.isModalOpen?.()){UI.closeModal();return;}if(UI.isCatalogOpen?.()){UI.closeCatalog();return;}if(selection){cancelPlacement();return;}if(editSession?.pathTool){setLayoutTool('');return;}if(activeB||activeNode||collectedProducer){clearSelection();return;}if(editSession){cancelEdit();return;}}
+ if(!villageRunning||villageLoading||e.defaultPrevented||typeof ArchipelagoView!=='undefined'&&ArchipelagoView.opened()||
+     typeof BattleView!=='undefined'&&BattleView.opened())return;
+ if(e.key==='Escape'){e.preventDefault();if(UI.isModalOpen?.()){UI.closeModal();return;}if(UI.isCatalogOpen?.()){UI.closeCatalog();return;}if(selection){cancelPlacement();return;}if(editSession?.pathTool){setLayoutTool('');return;}if(activeB||activeNode||collectedProducer||UI.selectedLandingCraft?.()){clearSelection();return;}if(editSession){cancelEdit();return;}}
  const tag=e.target?.tagName;if(['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(tag)||e.target?.isContentEditable||e.target?.closest?.('button,a,[role="button"]'))return;
  if(modalOpen())return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&editSession){e.preventDefault();e.shiftKey?redoLayout():undoLayout();return;}
@@ -617,8 +834,9 @@ window.addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false;});
 
 function roundBox(ctx,x,y,w,h,r,fill,stroke){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}}
 const resourceBubbleArt=new Map();
-for(const name of resourceKeys){
- const source=document.getElementById(materialIconId(name))?.getAttribute('href');
+for(const name of [...resourceKeys,'marketplace']){
+ const source=name==='marketplace'?'data:image/svg+xml,'+encodeURIComponent(icon(name,64).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')):
+  document.getElementById(materialIconId(name))?.getAttribute('href');
  if(!source)continue;
  const img=new Image();img.onload=()=>{dirty=true;};
  img.src=source;resourceBubbleArt.set(name,img);
@@ -780,7 +998,20 @@ function selectedFootprint(){
  if(selection||UI.isModalOpen?.()||UI.isCatalogOpen?.())return null;
  if(activeB&&!activeB.stored){
    const {size,range}=types[activeB.type],[x,y]=iso(activeB.x+size/2,activeB.y+size/2);
-   return {id:activeB.id,x,y,size,range};
+   const mine=mineRules[activeB.type];
+   return {id:activeB.id,x,y,size,range:mine?.splash??range,trigger:mine?.trigger};
+ }
+ const activeBerth=UI.selectedLandingCraft?.();
+ if(activeBerth==='gunboat'){
+   const [length,beam]=harbourBoatDimensions[currentGunboatTier()-1];
+   const [x,y]=iso(harbourShipBerth.x+length*.5,harbourShipBerth.y);
+   return {id:'gunboat',x,y,size:length,depth:beam};
+ }
+ const berth=activeBerth&&harbourBerths.find(slot=>slot.id===activeBerth);
+ if(berth){
+   const [length,beam]=landingCraftModelScales[harbourTier()-1];
+   const [x,y]=iso(berth.x+1.72*length,berth.y);
+   return {id:'craft-'+berth.id,x,y,size:3.44*length,depth:1.44*beam};
  }
  if(!activeNode||!obstacleById(activeNode.id))return null;
  const {id,type}=activeNode,[x,y]=iso(activeNode.x+.5,activeNode.y+.5);
@@ -799,14 +1030,21 @@ function drawDefenseRange(ctx,range){
  ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();ctx.restore();
 }
 function drawSelectionGround(ctx,mark,progress=1){
- const {x,y,size,range}=mark;
+ const {x,y,size,depth=size,range,trigger}=mark;
  ctx.save();ctx.translate(x,y);
  if(range)drawDefenseRange(ctx,range);
- const w=size*TW/2,h=size*TH/2;
- poly(ctx,[[0,-h],[w,0],[0,h],[-w,0]],'#dbffc542');
+ if(trigger){
+   const radius=trigger*TW/Math.SQRT2;
+   ctx.save();ctx.scale(1,TH/TW);ctx.setLineDash([5/scale,4/scale]);
+   ctx.strokeStyle='#ffe09a';ctx.lineWidth=2/scale;
+   ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();ctx.restore();
+ }
+ const w=(size+depth)*TW/4,h=(size+depth)*TH/4;
+ const skewX=(size-depth)*TW/4,skewY=(size-depth)*TH/4;
+ poly(ctx,[[-skewX,-h],[w,skewY],[skewX,h],[-w,-skewY]],'#dbffc542');
  const pad=Math.min(14,7/scale)+(1-progress)*Math.min(18,12/scale);
  const rx=w+pad,ry=h+pad*TH/TW;
- const corners=[[0,-ry],[rx,0],[0,ry],[-rx,0]];
+ const corners=[[-skewX,-ry],[rx,skewY],[skewX,ry],[-rx,-skewY]];
  const length=Math.min(.34,17/Math.hypot(rx*scale,ry*scale));
  ctx.beginPath();
  for(let i=0;i<corners.length;i++){
@@ -878,7 +1116,7 @@ function movingBuildingActor(now,wallNow=Date.now()){
 }
 function drawInteractionOverlay(now,list,nowTime=Date.now()){
  if(selection&&placement&&!moving){
-  const cells=previewCells(),valid=placementInfo().valid;
+  const cells=previewCells(),quote=placementInfo(),valid=quote.valid||quote.instant?.allowed;
   const sorted=cells.map(([x,y])=>({x,y,type:selection,l:placement.statueLevel||1,alpha:valid?.79:.52,options:{mask:types[selection].wall?wallMask({x,y},cells):undefined,rotation:placement.rotation}})).sort((a,b)=>a.x+a.y-b.x-b.y);
   for(const o of sorted)drawObjectModel(o,c,now);
  }
@@ -886,20 +1124,94 @@ function drawInteractionOverlay(now,list,nowTime=Date.now()){
   const b=o.building;
   if(!b||b.stored||b.id===moving?.id)continue;
   if(b.buildEndsAt){drawConstructionProgress(o,nowTime);continue;}
-  if(!showsResourceBubble(b))continue;
-  drawResourceBubble(...bubblePosition(b),types[b.type].yield);
+  if(!showsResourceBubble(b,nowTime))continue;
+  drawResourceBubble(...bubblePosition(b),b.type==='market'?'marketplace':types[b.type].yield);
  }
 }
 
-advanceSimulation();UI.init();ui();centerCamera();warmWorld();globalThis.CloudVillage?.boot();
+let villageRunning=false,villageLoading=false,villagePaused=false;
+function closeAccountSetup(){
+ const setup=$('accountSetup');
+ if(!setup||setup.hidden)return;
+ setup.hidden=true;
+ setup.replaceChildren();
+}
+function setVillagePaused(paused){
+ villagePaused=paused;
+ $('devicePause').hidden=!paused;
+ $('loading').inert=paused;
+ if(paused){
+  if(typeof SceneTravel!=='undefined')SceneTravel.cancel();
+  villageLoading=true;
+  releaseWorldPointer();
+  $('interfaceLayer').inert=true;
+  $('requiredSignIn').hidden=true;
+  closeAccountSetup();
+  $('loadingMeter').hidden=true;
+  if(villageRunning)$('loading').hidden=true;
+  $('devicePlayHere').focus({preventScroll:true});
+ }
+ GameAudio.syncMix?.();
+}
+function showVillageLoading(message='Loading your village…',retry=null){
+ villageLoading=true;
+ if(typeof SceneTravel!=='undefined')SceneTravel.cancel();
+ releaseWorldPointer();
+ const loading=$('loading'),meter=$('loadingMeter'),signIn=$('requiredSignIn'),title=$('loadingTitle');
+ if(loading)loading.hidden=false;
+ if(meter)meter.hidden=false;
+ if(signIn)signIn.hidden=true;
+ closeAccountSetup();
+ if(title)title.textContent=message;
+ $('interfaceLayer')?.setAttribute('inert','');
+ $('loadProgress')?.removeAttribute('value');
+ const percent=$('loadingPercent'),button=$('retryVillageLoad');
+ if(percent)percent.hidden=true;
+ if(button){button.hidden=!retry;button.onclick=retry;}
+}
+function finishVillageLoading(){
+ if(!villageRunning||!worldReady||villagePaused||globalThis.CloudVillage?.refreshing)return;
+ villageLoading=false;
+ $('interfaceLayer')?.removeAttribute('inert');
+ const loading=$('loading');if(loading)loading.hidden=true;
+ if(typeof resumeRendering==='function')resumeRendering();
+}
+function startVillage(){
+ if(villageRunning)return;
+ villageRunning=true;
+ document.body.removeAttribute('data-account-locked');
+ GameAudio.syncMix?.();
+ showVillageLoading('Preparing your island…');
+ advanceSimulation();UI.init();ui(false);centerCamera();
+ if(worldReady)finishVillageLoading();else warmWorld();
+}
+function stopVillage(){
+ closeAccountSetup();
+ if(villageRunning){
+  villageRunning=false;
+  GameAudio.syncMix?.();
+  releaseWorldPointer();
+  cancelPlacement(false);
+  editSession=null;
+  clearSelection();
+  UI.closeModal();
+  if(typeof BattleView!=='undefined')BattleView.close();
+  ArchipelagoView.close();
+  $('interfaceLayer')?.setAttribute('inert','');
+ }
+ document.body.setAttribute('data-account-locked','');
+ const loading=$('loading'),meter=$('loadingMeter');
+ if(loading)loading.hidden=false;
+ if(meter)meter.hidden=true;
+}
+if(globalThis.CloudVillage)CloudVillage.boot();
+else startVillage();
 let simulationTicks=0;
 function refreshVillage(){
- if(document.hidden)return;
+ if(!villageRunning||villageLoading||document.hidden)return;
  const changed=advanceSimulation();
  UI.updateHUD();UI.refreshSelection();
  if(selection)UI.updatePlacement();
  if(changed||++simulationTicks%10===0)save(false);
 }
 setInterval(refreshVillage,1000);
-document.addEventListener('visibilitychange',refreshVillage);
-window.addEventListener('pagehide',save);

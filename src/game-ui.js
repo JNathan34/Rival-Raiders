@@ -9,19 +9,24 @@ const UI=(()=>{
   const playerLevelText=level=>level<1000?String(level):compactHud.format(level);
   const duration=durationLabel;
   const categoryNames={economy:'Economy',defense:'Defense',army:'Support',decor:'Decoration'};
-  const resourceLabels={gold:'Gold',wood:'Planks',stone:'Stone',wheat:'Wheat',iron:'Iron',gems:'Crystals'};
-  const statLabels={health:'Health',production:'Production',capacity:'Storage',damage:'Damage',range:'Range',troops:'Troop spaces',
+  const resourceLabels={gold:'Gold',wood:'Wood',stone:'Stone',wheat:'Wheat',iron:'Iron',gems:'Crystals'};
+  const statLabels={health:'Health',production:'Production',capacity:'Storage',damage:'Damage / sec',range:'Range',minimumRange:'Blind spot',splashRadius:'Splash radius',troops:'Troop spaces',
     populationLimit:'Population limit',housing:'Housing',food:'People fed',builders:'Builders',statueSlots:'Active statues',statueStorage:'Stored statues',
-    vaultGold:'Gold reserve',vaultMaterials:'Planks, stone and iron each',vaultProtection:'Outside protection'};
-  const statIcons={health:'health',production:'collect',capacity:'stash',damage:'shield',range:'map',troops:'army',
+    vaultGold:'Gold reserve',vaultMaterials:'Wood, stone and iron each',vaultProtection:'Outside protection',
+    mineDamage:'Blast damage',triggerRange:'Trigger range',blastRange:'Blast radius',shockDuration:'Shock duration',marketBonusTrades:'Extra trades per offer'};
+  const statIcons={health:'health',production:'collect',capacity:'stash',damage:'shield',range:'map',minimumRange:'map',splashRadius:'map',troops:'army',
     populationLimit:'army',housing:'home',food:'wheat',builders:'build',statueSlots:'gems',statueStorage:'stash',
-    vaultGold:'gold',vaultMaterials:'stash',vaultProtection:'shield'};
+    vaultGold:'gold',vaultMaterials:'stash',vaultProtection:'shield',
+    mineDamage:'shield',triggerRange:'map',blastRange:'map',shockDuration:'clock',marketBonusTrades:'marketplace'};
   let initialized=false,buildingPanelId=null,buildingPanelSignature='',activePanel=null,activeResource='gold',previousFocus=null,toastTimeout=0,modelBatch=0,catalogCategory='economy',catalogQuery='',editSignature='',placementSignature='',livePanelSignature='';
-  let spot=null,spotSignature='',spotPosition='',catalogSignature='',questSignature='',storageSignature='',populationSignature='',craftPanelSignature='';
-  let selectedBerth=0,selectedTroop='infantry',squadAmount=1;
+  let spot=null,spotSignature='',spotPosition='',catalogSignature='',questSignature='',storageSignature='',populationSignature='',craftPanelSignature='',craftInfoSignature='',craftUpgradeSignature='',buildingPanelView='info',activeGunboatAbility,gunboatAbilitySignature='';
+  let craftUpgradeInProgress=false;
+  let reinforcementSignature='';
+  let selectedBerth=0;
   let selectedElement='earth',elementalPanelSignature='';
-  let dailyRewardSignature='';
-  let stopShowroom=null;
+  let dailyRewardSignature='',marketplaceSignature='';
+  let stopShowroom=null,showroomReturn;
+  const showroomThumbs=new Map();
   let dialogRevision=0;
   const uiTransitions=new Map();
   const shownFrame={opacity:1,translate:'0px 0px',scale:'1'};
@@ -84,7 +89,7 @@ const UI=(()=>{
     }).join(''):'<span class="cost-chip free">'+(options.freeLabel||'No cost')+'</span>')+'</span>';
   }
   function button(label,action,options={}){
-    return '<button type="button" class="ui-button '+(options.className||'')+'" data-ui-action="'+esc(action)+'"'+(options.arg!==undefined?' data-ui-arg="'+esc(options.arg)+'"':'')+(options.value!==undefined?' value="'+esc(options.value)+'"':'')+(options.disabled?' disabled':'')+(options.title?' title="'+esc(options.title)+'"':'')+(options.aria?' aria-label="'+esc(options.aria)+'"':'')+'>'+(options.icon?icon(options.icon,options.iconSize||22):'')+label+'</button>';
+    return '<button type="button" class="ui-button '+(options.className||'')+'" data-ui-action="'+esc(action)+'"'+(options.arg!==undefined?' data-ui-arg="'+esc(options.arg)+'"':'')+(options.value!==undefined?' value="'+esc(options.value)+'"':'')+(options.disabled?' disabled':'')+(options.title?' title="'+esc(options.title)+'"':'')+(options.aria?' aria-label="'+esc(options.aria)+'"':'')+(options.pressed!==undefined?' aria-pressed="'+options.pressed+'"':'')+'>'+(options.icon?icon(options.icon,options.iconSize||22):'')+label+'</button>';
   }
   function fillIcons(root=document){root.querySelectorAll('[data-icon]').forEach(node=>{node.innerHTML=icon(node.dataset.icon,+node.dataset.iconSize||24);node.removeAttribute('data-icon');});}
   function hydrateModels(root){
@@ -96,35 +101,73 @@ const UI=(()=>{
   }
   function modelImage(type,level=1,alt='',lazy=false){return '<img '+(lazy?'data-model="'+esc(type)+'" data-model-level="'+level+'"':'src="'+art(type,level)+'"')+' alt="'+esc(alt||types[type]?.name||type)+'" draggable="false">';}
   function buildingStatsTable(b,current,next){
-    const type=types[b.type],yieldName=resourceLabels[type.yield],storedResource=resourceLabels[type.stores?.length===1?type.stores[0]:type.yield];
-    const storageLabel=storedResource?storedResource+' storage':type.stores?.length>1?'Storage per resource':statLabels.capacity;
+    const type=types[b.type],yieldName=resourceLabels[type.yield];
+    const storedKey=type.stores?.length===1?type.stores[0]:type.yield,storedResource=resourceLabels[storedKey];
+    const storageLabel=type.yield?'Uncollected '+yieldName.toLowerCase()+' limit':
+      storedResource?storedResource+' storage':statLabels.capacity;
     const rows=Object.entries(current).map(([key,value])=>{
-      const label=key==='production'?yieldName+' / hr':key==='capacity'?storageLabel:key==='range'?'Range (tiles)':statLabels[key];
-      const delta=next?next[key]-value:0;
-      const statIcon=key==='production'?type.yield:statIcons[key];
-      const suffix=key==='vaultProtection'?'%':'';
-      return '<tr><th scope="row">'+icon(statIcon,23)+esc(label)+'</th><td>'+number(value)+suffix+'</td>'+
-        (next?'<td>'+number(next[key])+suffix+'</td><td><span class="'+(delta>0?'stat-gain':'stat-steady')+'">'+(delta>0?'+'+number(delta):'&mdash;')+'</span></td>':'')+'</tr>';
+      const label=key==='production'?yieldName+' / hr':key==='capacity'?storageLabel:statLabels[key];
+      const delta=next&&typeof value==='number'?next[key]-value:0;
+      const resourceIcon=key==='production'?type.yield:key==='capacity'?storedKey:null;
+      const statIcon=resourceIcon||statIcons[key];
+      const suffix=key==='vaultProtection'?'%':key==='shockDuration'?' s':['triggerRange','blastRange','minimumRange','splashRadius'].includes(key)?' tiles':'';
+      const display=n=>n.toLocaleString('en-GB');
+      const values=display(value)+suffix+(next&&delta!==0?'<span class="stat-arrow" aria-hidden="true"> → </span><span class="visually-hidden"> to </span>'+display(next[key])+suffix:'');
+      return '<tr><th scope="row">'+icon(statIcon,23)+esc(label)+'</th><td>'+values+'</td>'+
+        (next?'<td><span class="'+(delta>0?'stat-gain':'stat-steady')+'">'+(delta>0?'+'+display(delta):delta<0?display(delta):'&mdash;')+'</span></td>':'')+'</tr>';
     }).join('');
-    return '<table class="building-stats"><caption>Building stats</caption><thead><tr><th scope="col">Stat</th><th scope="col">Level '+b.l+'</th>'+
-      (next?'<th scope="col">Level '+(b.l+1)+'</th><th scope="col">Gain</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+    const columns=next?'<thead><tr><th scope="col">Stat</th><th scope="col">Level '+b.l+' → '+(b.l+1)+'</th><th scope="col">Gain</th></tr></thead>':'';
+    return '<table class="building-stats"><caption class="visually-hidden">Building stats</caption>'+columns+'<tbody>'+rows+'</tbody></table>';
   }
   function jobMarkup(b){
     const remaining=Math.max(0,((b.buildEndsAt||0)-Date.now())/1000),progress=Math.min(100,Math.max(0,(1-remaining*1000/(b.jobDuration||1))*100));
-    const finish=finishJobInfo(b);
-    return '<div class="job-card"><div class="job-head"><span>'+esc(b.upgradeTo?'Upgrading to level '+b.upgradeTo:'Construction in progress')+'</span><span data-countdown="'+b.buildEndsAt+'">'+duration(remaining)+'</span></div><div class="job-track"><i data-job-progress="'+b.buildEndsAt+'" data-job-duration="'+(b.jobDuration||1)+'" style="width:'+progress+'%"></i></div><div class="job-subtext">Your builder is working. Explore while you wait.</div><div class="job-finish" data-finish-job="'+esc(b.id)+'" data-finish-price="'+(finish.cost.gems||0)+'">'+button('<span>Finish now</span><span class="job-finish-price">'+costMarkup(finish.cost)+'</span>','finishJob',{arg:b.id,className:'full job-finish-button',disabled:!finish.allowed,title:finish.reason||'Spend crystals to finish immediately'})+'</div></div>';
+    return '<div class="job-card"><div class="job-head"><span>'+esc(b.upgradeTo?'Upgrading to level '+b.upgradeTo:'Construction in progress')+'</span><span data-countdown="'+b.buildEndsAt+'">'+duration(remaining)+'</span></div><div class="job-track"><i data-job-progress="'+b.buildEndsAt+'" data-job-duration="'+(b.jobDuration||1)+'" style="width:'+progress+'%"></i></div><div class="job-subtext">Your builder is working. Explore while you wait.</div>'+jobFinishMarkup(b)+'</div>';
+  }
+  function jobFinishMarkup(job){
+    const finish=finishJobInfo(job),key=job.id??job.berth??'gunboat';
+    return '<div class="job-finish" data-finish-job="'+esc(key)+'" data-finish-price="'+(finish.cost.gems||0)+'">'+
+      button('<span>Finish now</span><span class="job-finish-price">'+costMarkup(finish.cost)+'</span>',
+        job.id?'finishJob':'finishLandingCraft',{arg:key,className:'full job-finish-button',disabled:!finish.remaining,title:'View time remaining and finish cost'})+'</div>';
   }
   function jobTicks(){
     const now=Date.now();
-    document.querySelectorAll('[data-countdown]').forEach(node=>{node.textContent=duration((+node.dataset.countdown-now)/1000);});
+    document.querySelectorAll('[data-countdown]').forEach(node=>{
+      const remaining=(+node.dataset.countdown-now)/1000;
+      node.textContent=remaining<=0&&node.dataset.finishedLabel?node.dataset.finishedLabel:duration(remaining);
+    });
     document.querySelectorAll('[data-job-progress]').forEach(node=>{node.style.width=Math.min(100,Math.max(0,(1-(+node.dataset.jobProgress-now)/(+node.dataset.jobDuration||1))*100))+'%';});
-    document.querySelectorAll('[data-finish-job]').forEach(node=>{const b=state.buildings.find(b=>b.id===node.dataset.finishJob);if(!b)return;const info=finishJobInfo(b),button=node.querySelector('button');if(!button)return;button.disabled=!info.allowed;button.title=info.reason||'Spend crystals to finish immediately';if(+node.dataset.finishPrice!==(info.cost.gems||0)){node.dataset.finishPrice=String(info.cost.gems||0);node.querySelector('.job-finish-price').innerHTML=costMarkup(info.cost);}});
+    document.querySelectorAll('[data-finish-job]').forEach(node=>{
+      const button=node.querySelector('button'),job=constructionJobAt(node.dataset.finishJob);
+      if(!job||!button)return;
+      const info=finishJobInfo(job);button.disabled=!info.remaining;
+      if(+node.dataset.finishPrice!==(info.cost.gems||0)){
+        node.dataset.finishPrice=String(info.cost.gems||0);
+        node.querySelector('.job-finish-price').innerHTML=costMarkup(info.cost);
+      }
+    });
+    const timer=el('panelbody').querySelector('[data-finish-dialog]');
+    if(timer&&isModalOpen()){
+      const job=constructionJobAt(timer.dataset.finishDialog);
+      const info=finishJobInfo(job?.buildEndsAt===+timer.dataset.jobDeadline?job:null);
+      const confirm=el('dialogFooter').querySelector('[data-modal-index="1"]');
+      const price=String(info.cost.gems||0);
+      if(timer.dataset.finishPrice!==price){
+        timer.dataset.finishPrice=price;
+        timer.querySelector('.job-finish-price').innerHTML=info.remaining?costMarkup(info.cost,{large:true}):'—';
+      }
+      const reason=timer.querySelector('.job-finish-reason');
+      reason.textContent=info.reason;reason.hidden=!info.reason;
+      confirm.disabled=!info.allowed;
+    }
   }
   function hideSpot(){
     spot=null;spotSignature='';spotPosition='';
     setSurfaceVisible(el('spotSelection'),false,spotParts());
   }
-  function hideSelection(){if(activePanel==='building')closeModal();hideSpot();}
+  function hideSelection(){
+    if(['building','craft','troopInfo','craftInfo','craftUpgrade','gunboatAbility','marketplace'].includes(activePanel))closeModal();
+    hideSpot();
+  }
 
   function spotButton(label,action,arg,art,options={}){
     const badge=options.badge?'<span class="spot-cost" aria-hidden="true">'+esc(options.badge)+'</span>':'';
@@ -135,34 +178,54 @@ const UI=(()=>{
     if(!spot)return;
     const b=spot.kind==='building'?getBuilding(spot.id):null;
     const node=spot.kind==='obstacle'?obstacleById(spot.id):null;
-    if(b?.stored||(!b&&!node)){hideSpot();return;}
+    const craft=spot.kind==='craft'?vesselAt(spot.id):null;
+    if(b?.stored||(!b&&!node&&!craft)){hideSpot();return;}
     let name,detail,actions,signature;
     if(b){
       const type=types[b.type],resource=!editSession&&!b.buildEndsAt&&type.yield;
       const collectReason=resource&&(state.res[resource]>=resourceCaps()[resource]?'Storage is full':
         state.buildings.some(other=>types[other.type].yield===resource&&other.storedYield>0&&!other.buildEndsAt)?'':'Nothing to collect');
-      const finish=b.buildEndsAt?finishJobInfo(b):null,canPreviewUpgrade=!editSession&&!finish&&!b.statue&&b.l<buildingLevelCap(b.type);
+      const working=!!b.buildEndsAt,canPreviewUpgrade=!editSession&&!working&&!b.statue&&b.l<buildingLevelCap(b.type);
       const workshop=b.type==='sculptor'||b.type==='statuestorage';
       name=type.name;
       detail=b.statue?statueTiers[b.statue.tier].name+' · +'+statueBonus(b.statue)+'%':
         'Level '+b.l+(b.buildEndsAt?' · '+duration((b.buildEndsAt-Date.now())/1000):'');
       if(b.type==='sculptor'&&state.elemental.craft)detail+=state.elemental.craft.endsAt<=Date.now()?' · Statue ready':' · Carving';
-      signature=JSON.stringify([b.id,detail,collectReason,finish?.allowed,canPreviewUpgrade,!!editSession,b.r]);
+      signature=JSON.stringify([b.id,detail,collectReason,working,canPreviewUpgrade,!!editSession,b.r]);
       if(signature===spotSignature){positionSpot();return;}
-      actions=canPreviewUpgrade?spotButton('Upgrade','buildingUpgrade',b.id,'spotUpgrade',{primary:true}):
-        spotButton('Details','buildingInfo',b.id,'info',{primary:!resource&&!editSession});
-      if(workshop&&!editSession&&(!finish||b.upgradeTo)){
-        actions+=spotButton(b.type==='sculptor'?'Carve statues':'Stored statues','openElemental',b.type,b.type==='sculptor'?'gems':'stash',{primary:!canPreviewUpgrade});
+      if(working&&!editSession)actions=workingSpotButtons(b.id,b.upgradeTo);
+      else{
+        actions=spotButton('Info','buildingInfo',b.id,'info',{primary:!canPreviewUpgrade&&!resource&&!editSession});
+        if(canPreviewUpgrade)actions+=spotButton('Upgrade','buildingUpgrade',b.id,'spotUpgrade',{primary:true});
+        if(workshop&&!editSession){
+          actions+=spotButton(b.type==='sculptor'?'Carve statues':'Stored statues','openElemental',b.type,b.type==='sculptor'?'gems':'stash',{primary:!canPreviewUpgrade});
+        }
+        if(editSession){
+          actions+=spotButton('Move','move',b.id,'move',{primary:true});
+          if(b.type!=='hq')actions+=spotButton('Store','stash',b.id,'stash');
+          if(type.rotatable)actions+=spotButton('Rotate','rotate',undefined,'rotate');
+        }else if(b.type==='market'){
+          actions+=spotButton('Marketplace','marketplace',b.id,'marketplace',{primary:true});
+        }else if(resource){
+          const label='Collect all '+resourceLabels[resource].toLowerCase();
+          actions+=spotButton(label,'collect',b.id,resource,{disabled:!!collectReason,title:collectReason,aria:collectReason?label+' · '+collectReason:label});
+        }
       }
-      if(editSession){
-        actions+=spotButton('Move','move',b.id,'move',{primary:true});
-        if(b.type!=='hq')actions+=spotButton('Store','stash',b.id,'stash');
-        if(type.rotatable)actions+=spotButton('Rotate','rotate',undefined,'rotate');
-      }else if(finish){
-        actions+=spotButton('Finish','finishJob',b.id,'clock',{disabled:!finish.allowed,title:finish.reason});
-      }else if(resource){
-        const label='Collect all '+resourceLabels[resource].toLowerCase();
-        actions+=spotButton(label,'collect',b.id,resource,{disabled:!!collectReason,title:collectReason,aria:collectReason?label+' · '+collectReason:label});
+    }else if(craft){
+      const gunboat=spot.id==='gunboat',level=gunboat?craft.l:landingCraftLevel(craft);
+      const building=craft.buildEndsAt&&!craft.upgradeTo;
+      const hasSquad=!!craft.squad?.count;
+      name=gunboat?'Gunboat':'Landing Craft';
+      detail=building?'Under construction':'Level '+level;
+      if(craft.buildEndsAt)detail+=' · '+duration((craft.buildEndsAt-Date.now())/1000);
+      signature=JSON.stringify([name,spot.id,detail,craft.upgradeTo,!!craft.buildEndsAt,!!editSession,sandboxResources,hasSquad]);
+      if(signature===spotSignature){positionSpot();return;}
+      if(craft.buildEndsAt&&!editSession)actions=workingSpotButtons(spot.id,craft.upgradeTo,'finishLandingCraft');
+      else{
+        actions=spotButton('Info','craftInfo',spot.id,'info');
+        if(!craft.buildEndsAt&&level<(gunboat?gunboatMaxLevel:landingCraftMaxLevel))actions+=spotButton(sandboxResources?'Upgrade instantly':'Upgrade',
+          'craftUpgradePreview',spot.id,'spotUpgrade',{primary:true,disabled:!!editSession});
+        if(!gunboat&&!editSession)actions+=spotButton(hasSquad?'Change Troops':'Add Troops','craftCrew',craft.berth,'addTroops');
       }
     }else{
       const info=obstacleInfo(node),verb=info.kind==='tree'?'Chop':info.kind==='shrub'?'Clear':'Remove';
@@ -186,6 +249,10 @@ const UI=(()=>{
     }
     positionSpot();
   }
+  function workingSpotButtons(key,upgrading,finish='finishJob'){
+    return spotButton('Time remaining',finish,key,'clock',{primary:true})+
+      spotButton(upgrading?'Cancel upgrade':'Cancel construction','cancelJob',key,'close');
+  }
   function selectSpot(kind,id){
     if(!id){hideSelection();return;}
     const changed=spot&&(spot.kind!==kind||spot.id!==id);
@@ -194,17 +261,23 @@ const UI=(()=>{
   }
   function selectBuilding(b){selectSpot('building',b?.id);}
   function selectObstacle(node){selectSpot('obstacle',node?.id);}
+  function selectLandingCraft(berth){selectSpot('craft',berth);}
+  function selectedLandingCraft(){return spot?.kind==='craft'?spot.id:null;}
   function positionSpot(){
     if(!spot)return;
     const root=el('spotSelection'),label=el('spotLabel'),group=el('spotActions');
     const isBuilding=spot.kind==='building';
-    const value=isBuilding?getBuilding(spot.id):obstacleById(spot.id);
+    const isCraft=spot.kind==='craft',gunboat=isCraft&&spot.id==='gunboat';
+    const berth=gunboat?harbourShipBerth:harbourBerths.find(berth=>berth.id===spot.id);
+    const value=isBuilding?getBuilding(spot.id):isCraft?berth:obstacleById(spot.id);
     if(!value||selection){setSurfaceVisible(root,false,spotParts(),false);return;}
     const type=value.type,[a,b]=iso(value.x,value.y);
-    const model=objectModelSprite({type,l:value.l||value.variant||1,building:isBuilding?value:undefined});
-    const factor=isBuilding?1:nodeScale(value);
+    // The finished hull provides a stable anchor while the boat bobs or a job changes stage.
+    const model=isCraft?(gunboat?modelSprite('harbourBoat',currentGunboatTier()):dockedLandingCraftModel(vesselAt(spot.id))):
+      objectModelSprite({type,l:value.l||value.variant||1,building:isBuilding?value:undefined});
+    const factor=isBuilding||isCraft?1:nodeScale(value);
     const zoom=interfaceZoom(),uiWidth=width/zoom,uiHeight=height/zoom;
-    const x=(width/2+(a+camera.x)*scale)/zoom;
+    const x=(width/2+(a+camera.x+(isCraft?model.x+model.w*.5:0))*scale)/zoom;
     const groundY=(height/2+(b+camera.y)*scale)/zoom;
     const modelTop=16+(model.y-16)*factor,modelBottom=modelTop+model.h*factor;
     const foot=isBuilding?types[type].size*TH:16;
@@ -228,7 +301,7 @@ const UI=(()=>{
     const maxLabelY=Math.max(labelHeight+8,availableY);
     const minLabelY=Math.min(maxLabelY,labelHeight+topInset);
     const labelY=Math.max(minLabelY,Math.min(maxLabelY,top-11)),halfWidth=(label.offsetWidth||150)/2;
-    const labelCenter=isBuilding?x:x+(model.x+model.w*.5)*factor*scale/zoom;
+    const labelCenter=isBuilding||isCraft?x:x+(model.x+model.w*.5)*factor*scale/zoom;
     const labelX=Math.max(halfWidth+11,Math.min(uiWidth-halfWidth-11,labelCenter));
     label.style.left=labelX+'px';
     label.style.top=labelY+'px';
@@ -248,34 +321,39 @@ const UI=(()=>{
     overlay.classList.toggle('catalog-open',sheet);
     panel.className='dialog-panel'+(sheet?' catalog-panel':'');
     el('catalogModes').hidden=!sheet;
+    el('close').disabled=false;
     el('dialogTools').hidden=true;el('dialogTools').innerHTML='';
     const titleIcon=el('dialogIcon');
     titleIcon.hidden=!headingIcon;titleIcon.innerHTML=headingIcon?icon(headingIcon,46):'';
     el('paneltitle').textContent=title;el('panelbody').innerHTML=html;el('panelbody').scrollTop=savedScroll;
     const footer=el('dialogFooter');footer.hidden=!buttons.length;
-    footer.innerHTML=buttons.map((b,i)=>'<button type="button" class="ui-button '+(b.primary?'primary ':b.danger?'danger ':'')+'" data-modal-index="'+i+'"'+(b.disabled?' disabled':'')+'>'+ (b.icon?icon(b.icon,22):'')+esc(b.label)+'</button>').join('');
-    footer.querySelectorAll('[data-modal-index]').forEach(node=>{node.onclick=()=>{const b=buttons[+node.dataset.modalIndex];if(!b||b.disabled)return;closeModal();if(b.onClick)b.onClick();};});
+    const disabled=b=>typeof b.disabled==='function'?b.disabled():b.disabled;
+    footer.innerHTML=buttons.map((b,i)=>'<button type="button" class="ui-button '+(b.primary?'primary ':b.danger?'danger ':'')+'" data-modal-index="'+i+'"'+(disabled(b)?' disabled':'')+'>'+ (b.icon?icon(b.icon,22):'')+esc(b.label)+'</button>').join('');
+    footer.querySelectorAll('[data-modal-index]').forEach(node=>{node.onclick=()=>{const b=buttons[+node.dataset.modalIndex];if(!b||disabled(b))return;closeModal();if(b.onClick)b.onClick();};});
     el('hudRoot').inert=true;
     el('archipelago').inert=true;
     el('resources').inert=true;
     const parts=[[panel,sheet?motion.sheet:motion.dialog]];
     if(!wasOpen)setSurfaceVisible(overlay,true,parts);
     else if(!samePanel)playTransition(overlay,true,changedPresentation?parts:[[panel,motion.swap]]);
-    if(!samePanel)GameAudio.play('tap');
     bindActions(el('panelbody'));hydrateModels(el('panelbody'));
     requestAnimationFrame(()=>{if(dialogRevision!==revision||!isModalOpen())return;const matching=focusAction?Array.from(el('panelbody').querySelectorAll('[data-ui-action]')).find(n=>n.dataset.uiAction===focusAction&&n.dataset.uiArg===focusArg&&!n.disabled):null;const target=matching||(samePanel&&focused?.isConnected?focused:el('close'));target.focus({preventScroll:true});});
   }
-  function closeModal(){
+  function closeModal(fadeOnly=false){
     if(!isModalOpen())return;
+    if(activePanel==='rewardCode'&&globalThis.CloudVillage?.redeeming&&villageRunning&&!villagePaused)return;
     stopShowroom?.();stopShowroom=null;
-    const overlay=el('overlay'),preset=overlay.classList.contains('catalog-open')?motion.sheet:motion.dialog;
+    const overlay=el('overlay'),preset=fadeOnly?motion.label:overlay.classList.contains('catalog-open')?motion.sheet:motion.dialog;
     activePanel=null;modelBatch++;dialogRevision++;
     el('hudRoot').inert=ArchipelagoView.opened();
     el('archipelago').inert=false;
     el('resources').inert=false;
     if(previousFocus?.focus){
       const actions=Array.from(el('spotActions').querySelectorAll('button')).filter(node=>!node.disabled&&node.dataset.uiArg===previousFocus.dataset.uiArg);
-      const focus=previousFocus.isConnected&&!previousFocus.disabled?previousFocus:actions.find(node=>node.dataset.uiAction===previousFocus.dataset.uiAction)||actions[0];
+      const fallback=previousFocus.classList.contains('reinforce-shortcut')?
+        el(ArchipelagoView.opened()?'centreButton':'overviewButton'):null;
+      const focus=previousFocus.isConnected&&!previousFocus.hidden&&!previousFocus.disabled?previousFocus:
+        fallback||actions.find(node=>node.dataset.uiAction===previousFocus.dataset.uiAction)||actions[0];
       focus?.focus({preventScroll:true});
     }
     previousFocus=null;
@@ -290,17 +368,39 @@ const UI=(()=>{
       if(name==='catalog'){ArchipelagoView.close();showCatalog(arg);return;}
       if(name==='settings'){showSettings();return;}
       if(name==='showroom'){showShowroom();return;}
-      if(name==='villageProfile'){showVillageProfile();return;}
+      if(name==='inspectShowroom'){
+        const level=Number(node.value);
+        showroomReturn={filter:el('showroomFilter').value,scroll:el('showroomMap').scrollTop,type:arg,level};
+        showShowroomViewer(arg,level);return;
+      }
+      if(name==='backToShowroom'){showShowroom(showroomReturn);return;}
+      if(name==='editIsland'){showIslandEditor(arg==='settings');return;}
+      if(name==='accountProfile'){void FriendNetworkUI.editProfile();return;}
+      if(name==='islandRecover'){
+        modal('Load cloud village?','<p>Load the latest online village and discard unsynced changes.</p>',[
+          {label:'Cancel',onClick:showSettings},
+          {label:'Load village',primary:true,onClick:()=>void CloudVillage.recover().catch(error=>{showSettings();toast(error.message);})}
+        ],'settings');
+        return;
+      }
+      if(name==='accountLogout'){
+        node.disabled=true;
+        void CloudVillage.disconnect().catch(error=>toast(error.message)).finally(()=>{node.disabled=false;});
+        return;
+      }
       if(name==='quality'){A.setQuality(arg);showSettings();return;}
-      if(name==='motion'){A.setMotion(!ambientMotion);showSettings();return;}
-      if(name==='toggleSandbox'){A.toggleSandbox();showSettings();return;}
+      if(name==='switchIsland'){void CloudVillage.switchIsland(arg);return;}
       if(name==='builders'){showBuilders();return;}
       if(name==='population'){showPopulation();return;}
       if(name==='army'){showArmy();return;}
-      if(name==='previewSquad'){showLandingCraft(selectedBerth,arg);return;}
-      if(name==='squadAmount'){showLandingCraft(selectedBerth,selectedTroop,squadAmount+Number(arg));return;}
-      if(name==='loadSquad'){A.loadLandingSquad(selectedBerth,selectedTroop,squadAmount);return;}
-      if(name==='unloadSquad'){A.loadLandingSquad(selectedBerth,'',0);return;}
+      if(name==='troopInfo'){showTroopInfo(arg);return;}
+      if(name==='troopPicker'){
+        showLandingCraft(selectedBerth);
+        requestAnimationFrame(()=>el('panelbody').querySelector('[data-ui-action="troopInfo"][data-ui-arg="'+arg+'"]')?.focus());
+        return;
+      }
+      if(name==='loadSquad'){A.loadLandingSquad(selectedBerth,arg,Number(node.value));return;}
+      if(name==='confirmReinforcement'){A.reinforceLandingCrafts(arg);updateReinforcement();return;}
       if(name==='openElemental'){showElemental(arg);return;}
       if(name==='elementTab'&&Object.hasOwn(statueElements,arg)){selectedElement=arg;showElemental('sculptor');return;}
       if(name==='refineStone'){convertPowerStones(selectedElement,Number(arg));return;}
@@ -320,9 +420,10 @@ const UI=(()=>{
       if(name==='buildingUpgrade'){
         const b=getBuilding(arg);
         if(b&&!b.buildEndsAt&&b.l<buildingLevelCap(b.type)){
-          showBuilding(b);
+          if(sandboxResources){A.upgrade(b.id,b.l);return;}
+          showBuilding(b,'upgrade');
           requestAnimationFrame(()=>{
-            if(activePanel==='building'&&buildingPanelId===arg){
+            if(activePanel==='building'&&buildingPanelId===arg&&buildingPanelView==='upgrade'){
               const upgrade=el('panelbody').querySelector('.upgrade-start');
               if(upgrade&&!upgrade.disabled)upgrade.focus({preventScroll:true});
             }
@@ -331,14 +432,32 @@ const UI=(()=>{
         return;
       }
       if(name==='upgrade'){A.upgrade(arg,+node.getAttribute('value'));return;}
+      if(name==='instantUpgrade'){A.instantUpgrade(arg,+node.getAttribute('value'));return;}
+      if(name==='buildCraft'){buildLandingCraft(false,Number(arg));return;}
+      if(name==='instantCraft'){instantLandingCraft(Number(arg));return;}
+      if(name==='craftInfo'){showLandingCraftInfo(arg==='gunboat'?arg:Number(arg),node.value==='abilities');return;}
+      if(name==='gunboatAbility'){showGunboatAbility(arg);return;}
+      if(name==='researchGunboatAbility'){startGunboatResearch(arg,Number(node.value));return;}
+      if(name==='craftCrew'){showLandingCraft(Number(arg));return;}
+      if(name==='craftUpgradePreview'){
+        const berth=arg==='gunboat'?arg:Number(arg);
+        if(sandboxResources)upgradeLandingCraft(berth,landingCraftUpgradeInfo(vesselAt(berth),berth==='gunboat').level);
+        else showLandingCraftUpgrade(berth);
+        return;
+      }
+      if(name==='upgradeCraft'){upgradeLandingCraft(arg==='gunboat'?arg:Number(arg),+node.getAttribute('value'));return;}
+      if(name==='instantCraftUpgrade'){instantLandingCraftUpgrade(arg==='gunboat'?arg:Number(arg),+node.getAttribute('value'));return;}
       if(name==='collectResource'){if(A.collectResource(arg))closeModal();return;}
+      if(name==='marketplace'){showMarketplace();return;}
       if(name==='collectAll'){closeModal();A.collectAll();return;}
       if(name==='dailyQuests'){showDailyQuests();return;}
-      if(name==='claimDailyQuest'||name==='claimPreviousQuests'||name==='claimDailyReward'){
-        // The board redraws after the claim, so capture the button before mutating it.
+      if(name==='dailyReward'){showDailyReward();return;}
+      if(name==='rewardCode'){showRewardCode();return;}
+      if(name==='claimDailyQuest'||name==='claimPreviousQuests'||name==='claimDailyReward'||name==='tradeAtMarket'){
+        // Capture the button position before the panel redraws.
         const rect=node.getBoundingClientRect();
-        const origin=rect.width&&rect.height?[rect.left+rect.width/2,rect.top+rect.height/2]:null;
-        A[name](arg,origin);return;
+        const origin=rect.width&&rect.height?gameViewport.point(rect.left+rect.width/2,rect.top+rect.height/2):null;
+        A[name](name==='tradeAtMarket'?node.value:arg,origin);return;
       }
       if(name==='close'){closeModal();return;}
       if(typeof A[name]==='function')A[name](arg);
@@ -358,17 +477,18 @@ const UI=(()=>{
       el(key+'Card').setAttribute('aria-label',sandboxResources?'Unlimited '+resourceLabels[key].toLowerCase():number(value)+' '+resourceLabels[key].toLowerCase()+limit);
     }
     const {name,username,crest,color}=state.profile,level=playerLevel();
-    const badge=el('villageHome'),levelText=playerLevelText(level),previewRank=el('profilePlayerLevel');
+    const profile=FriendNetworkUI.profile;
+    const playerName=profile?'@'+profile.username:username;
+    const badge=el('villageHome'),levelText=playerLevelText(level);
     el('playerLevel').textContent=levelText;
-    if(previewRank)previewRank.textContent=levelText;
     el('villageName').textContent=name;
-    el('playerUsername').textContent=username;
-    badge.setAttribute('aria-label','Customize '+name+'. '+username+', player level '+number(level));
-    badge.title=name+' · '+username+' · Player level '+number(level);
+    el('playerUsername').textContent=playerName;
+    badge.setAttribute('aria-label','Open '+name+' profile. '+playerName+', player level '+number(level));
+    badge.title=name+' · '+playerName+' · Player level '+number(level);
     el('world').setAttribute('aria-label',name+' village. Drag to explore. Select a building or the harbour to manage it.');
     el('loadingTitle').textContent='Loading '+name;
     document.title='Rival Raiders · '+name;
-    paintCrest(el('villageEmblem'),el('villageCrest'),crest,color);
+    paintCrest(el('villageEmblem'),el('villageCrest'),crest,color,profile);
     const builders=builderInfo();
     el('modePill').hidden=!editSession;
     el('sandboxPill').hidden=!sandboxResources;
@@ -378,20 +498,27 @@ const UI=(()=>{
     const reward=dailyRewardInfo(Date.now(),caps.gold);
     el('dailyRewardDot').hidden=reward.claimed;
     el('dailyRewardButton').setAttribute('aria-label',reward.claimed?'Daily reward, claimed':reward.missingGold?'Daily reward, needs storage space':'Daily reward, ready to claim');
+    updateReinforcement();
     ArchipelagoView.update();
     if(activePanel==='dailyQuests')showDailyQuests(quests);
+    if(activePanel==='marketplace')showMarketplace();
+    if(activePanel==='profileOverview')showProfileOverview();
     jobTicks();
     if(activePanel==='dailyReward')showDailyReward(reward);
     if(activePanel==='sculptor'||activePanel==='statuestorage')showElemental(activePanel);
-    const panelSignature=JSON.stringify([state.res,state.level,sandboxResources,builders,armyInfo(),state.buildings.map(b=>[b.id,b.l,!!b.buildEndsAt,b.storedYield||0]),state.landingCraft]);
+    const panelSignature=JSON.stringify([state.res,state.level,sandboxResources,builders,armyInfo(),state.buildings.map(b=>[b.id,b.l,!!b.buildEndsAt,b.storedYield||0]),state.landingCraft,state.gunboat]);
     if(activePanel&&panelSignature!==livePanelSignature){
       livePanelSignature=panelSignature;
       if(activePanel==='catalog')renderCatalog();
+      else if(activePanel==='craftOrder')showLandingCraftOrder();
       else if(activePanel==='army')showArmy();
       else if(activePanel==='builders')showBuilders();
       else if(activePanel==='population')showPopulation();
       else if(activePanel==='resources')showResources(activeResource);
-      else if(activePanel==='craft')showLandingCraft(selectedBerth,selectedTroop,squadAmount);
+      else if(activePanel==='craft')showLandingCraft(selectedBerth);
+      else if(activePanel==='craftInfo')showLandingCraftInfo(selectedBerth);
+      else if(activePanel==='gunboatAbility')showGunboatAbility(activeGunboatAbility);
+      else if(activePanel==='craftUpgrade')showLandingCraftUpgrade(selectedBerth);
       livePanelSignature=panelSignature;
     }
   }
@@ -429,14 +556,14 @@ const UI=(()=>{
   const resourceTargets=new Map();
   let resourceTargetSize='';
   function resourceTarget(type){
-    const size=width+'×'+height+'@'+uiSize+':'+el('ironCard').hidden;
+    const size=width+'×'+height+'@'+uiSize+':'+el('ironCard').hidden+':'+gameViewport.sideways;
     if(size!==resourceTargetSize){
       resourceTargets.clear();resourceTargetSize=size;
     }
     if(!resourceTargets.has(type)){
       const art=el(type+'Card')?.querySelector('.resource-art'),r=art?.getBoundingClientRect?.();
       if(!r?.width)return null;
-      resourceTargets.set(type,[r.left+r.width*.5,r.top+r.height*.5]);
+      resourceTargets.set(type,gameViewport.point(r.left+r.width*.5,r.top+r.height*.5));
     }
     return resourceTargets.get(type);
   }
@@ -475,7 +602,8 @@ const UI=(()=>{
     if(activePanel===type&&signature===elementalPanelSignature)return;
     elementalPanelSignature=signature;
     const storageCount=storage?'<strong>'+stored.length+' / '+storage+'</strong> In storage':
-      constructionHeadquarters()<13?'Statue Storage unlocks at HQ 13':'Build Statue Storage to keep statues in reserve';
+      constructionHeadquarters()<types.statuestorage.unlock?'Statue Storage unlocks at HQ '+headquartersTier(types.statuestorage.unlock):
+        'Build Statue Storage to keep statues in reserve';
     const counts='<div class="elemental-counts"><span><strong>'+used.length+' / '+slots+'</strong> Active statues</span>'+
       '<span>'+storageCount+'</span></div>';
     let body;
@@ -506,52 +634,91 @@ const UI=(()=>{
     modal(types[type].name,counts+body,[],type==='sculptor'?'gems':'stash');
     activePanel=type;el('dialogPanel').classList.add('elemental-panel');
   }
-  function showBuilding(b){
+  function showBuilding(b,view='info'){
     if(!b||b.stored)return;
     if(b.statue){showDeployedStatue(b);return;}
     const type=types[b.type],up=upgradeInfo(b),held=Math.floor(b.storedYield||0),editing=!!editSession;
-    const affordability=Object.entries(up.cost).map(([key,value])=>afford({[key]:value}));
-    const signature=JSON.stringify([b.id,b.l,b.buildEndsAt,b.upgradeTo,held,editing,up.reason,affordability]);
+    const upgrading=view==='upgrade'&&!up.busy&&!up.maxed&&!editing;
+    const signature=JSON.stringify([b.id,b.l,b.buildEndsAt,b.upgradeTo,editing,up.current,upgrading,
+      upgrading?[up.reason,Object.entries(up.cost).map(([key,value])=>afford({[key]:value})),up.instant]:held]);
     if(activePanel==='building'&&signature===buildingPanelSignature)return;
 
-    const targetLevel=b.upgradeTo||(!up.busy&&!up.maxed?up.nextLevel:null);
-    const next=targetLevel?up.next:null;
-    const previewLevel=targetLevel||b.l;
-    const previewLabel=b.upgradeTo?'Upgrade in progress':targetLevel?'Next level':'Current model';
-    const stage='<div class="building-stage">'+modelImage(b.type,previewLevel,type.name+' at level '+previewLevel)+
-      '<div class="building-preview-label">'+previewLabel+'<strong>Level '+previewLevel+'</strong></div>'+
-      (targetLevel?'<div class="building-current">'+modelImage(b.type,b.l,type.name+' at level '+b.l)+'<span>Level '+b.l+'</span></div>':'')+'</div>';
-    let upgrade='';
-    if(up.busy)upgrade=jobMarkup(b);
-    else if(up.maxed&&buildingLevelCap(b.type)>1)upgrade='<div class="building-max">'+icon('check',24)+'<strong>Maximum level reached</strong></div>';
-    else if(!up.maxed)upgrade='<div class="building-upgrade"><div class="building-upgrade-price"><h3>Upgrade cost</h3>'+costMarkup(up.cost)+'</div>'+
-      '<div class="building-upgrade-time">'+icon('clock',21)+'<span><small>Build time</small><strong>'+duration(up.seconds)+'</strong></span></div>'+
-      button('Upgrade to level '+up.nextLevel,'upgrade',{arg:b.id,value:b.l,icon:'upgrade',className:'primary upgrade-start',disabled:!up.allowed})+
-      (!up.allowed?'<p class="requirement-note">'+esc(up.reason)+'</p>':'')+'</div>';
-
-    let actions=b.type==='hq'&&!editing?button('Population','population',{icon:'army'}):'';
-    if(!editing&&['sculptor','statuestorage'].includes(b.type)&&(!up.busy||b.upgradeTo)){
-      actions+=button(b.type==='sculptor'?'Carve statues':'Stored statues','openElemental',{arg:b.type,icon:b.type==='sculptor'?'gems':'stash',className:'primary'});
+    const previewLevel=upgrading?up.nextLevel:b.l;
+    const stage='<div class="building-stage"><div class="building-preview-label">Level '+previewLevel+'</div>'+
+      modelImage(b.type,previewLevel,type.name+' at level '+previewLevel)+'</div>';
+    const stats=buildingStatsTable(b,up.current,upgrading?up.next:null);
+    if(upgrading){
+      const experience=buildingXp(b.type,true)*Math.max(0,buildingStatLevel(b.type,up.nextLevel)-currentBuildingStatLevel(b));
+      const xp='<p class="building-upgrade-xp">'+icon('star',23)+'<span>Experience</span><strong>+'+number(experience)+' XP</strong></p>';
+      const unlocks=b.type==='hq'?headquartersUnlockMarkup(currentBuildingStatLevel(b),buildingStatLevel('hq',up.nextLevel),up.nextLevel):'';
+      const purchase=up.blocker?'<div class="building-upgrade-blocker requirement-note">'+icon('lock',28)+
+        '<p><strong>Upgrade unavailable</strong><span>'+esc(up.blocker)+'</span></p></div>':
+        workChoices(up,'Upgrade','upgrade','instantUpgrade',b.id,b.l,'upgrade');
+      modal('Upgrade '+type.name+' to level '+up.nextLevel,'<div class="building-overview">'+stage+
+        '<div class="building-details">'+stats+xp+'</div></div>'+unlocks+purchase,[],'spotUpgrade');
+    }else{
+      let actions=b.type==='hq'&&!editing?button('Population','population',{icon:'army'}):'';
+      if(b.type==='market'&&!editing&&(!up.busy||b.upgradeTo))
+        actions+=button('Open Marketplace','marketplace',{icon:'marketplace',className:'primary'});
+      if(!editing&&['sculptor','statuestorage'].includes(b.type)&&(!up.busy||b.upgradeTo)){
+        actions+=button(b.type==='sculptor'?'Carve statues':'Stored statues','openElemental',{arg:b.type,icon:b.type==='sculptor'?'gems':'stash',className:'primary'});
+      }
+      if(editing){
+        if(b.type!=='hq')actions+=button('Store','stash',{arg:b.id,icon:'stash'});
+        if(type.rotatable)actions+=button('Rotate','rotate',{icon:'rotate'});
+      }
+      const output=type.yield?'<div class="building-output">'+icon(type.yield,22)+'<span><strong>'+number(held)+'</strong> '+resourceLabels[type.yield].toLowerCase()+' ready</span></div>':'';
+      const headingIcon=type.yield||type.stores?.[0]||
+        (b.type==='market'?'marketplace':b.type==='radar'?'map':b.type==='bunker'||type.category==='defense'?'shield':type.category==='army'?'army':'home');
+      const buildingTools=output||actions?'<div class="building-tools">'+output+(actions?'<div class="building-actions">'+actions+'</div>':'')+'</div>':'';
+      const status=up.busy?jobMarkup(b):up.maxed&&buildingLevelCap(b.type)>1?
+        '<div class="building-max">'+icon('check',24)+'<strong>Maximum level reached</strong></div>':'';
+      modal(type.name,'<div class="building-overview">'+stage+'<div class="building-details">'+stats+
+        '</div></div><p class="building-description">'+esc(type.description)+'</p>'+status+buildingTools,[],headingIcon);
     }
-    if(editing){
-      if(b.type!=='hq')actions+=button('Store','stash',{arg:b.id,icon:'stash'});
-      if(type.rotatable)actions+=button('Rotate','rotate',{icon:'rotate'});
-    }
-    const output=type.yield?'<div class="building-output">'+icon(type.yield,22)+'<span><strong>'+number(held)+'</strong> '+resourceLabels[type.yield].toLowerCase()+' ready</span>'+
-      button('Collect all','collect',{arg:b.id,className:'gold',disabled:!held||up.busy,aria:'Collect all '+resourceLabels[type.yield].toLowerCase()})+'</div>':'';
-    const headingIcon=type.yield||type.stores?.[0]||
-      (b.type==='radar'?'map':type.category==='defense'?'shield':type.category==='army'?'army':'home');
-    const buildingTools=output||actions?'<div class="building-tools">'+output+(actions?'<div class="building-actions">'+actions+'</div>':'')+'</div>':'';
-    modal(type.name,'<div class="building-overview">'+stage+'<div class="building-details"><p class="building-description">'+esc(type.description)+'</p>'+
-      buildingStatsTable(b,up.current,next)+upgrade+'</div></div>'+buildingTools,[],headingIcon);
-    activePanel='building';buildingPanelId=b.id;buildingPanelSignature=signature;
+    activePanel='building';buildingPanelId=b.id;buildingPanelSignature=signature;buildingPanelView=upgrading?'upgrade':'info';
+    el('dialogPanel').classList.add('building-panel',upgrading?'building-upgrade-panel':'building-info-panel');
+  }
+  function workChoices(info,label,timedAction,instantAction,arg,value,actionIcon){
+    const reason=quote=>quote.allowed?'':'<p class="requirement-note">'+esc(quote.reason)+'</p>';
+    const instant=info.instant;
+    return '<div class="building-upgrade"><div class="work-option"><div class="work-price">'+costMarkup(info.cost)+
+      '<span>'+icon('clock',18)+esc(duration(info.seconds))+'</span></div>'+
+      button(label,timedAction,{arg,value,icon:actionIcon,className:'primary upgrade-start',disabled:!info.allowed})+
+      reason(info)+'</div>'+
+      (instant?'<div class="work-option"><div class="work-price">'+costMarkup(instant.cost)+
+      '<span>Crystals only</span></div>'+
+      button('Instant',instantAction,{arg,value,icon:'gems',className:'primary instant-start',disabled:!instant.allowed})+
+      reason(instant)+'</div>':'')+'</div>';
+  }
+  function headquartersUnlockMarkup(from,to,level){
+    const unlocks=headquartersUnlocks(from,to);
+    const tile=(art,name,change)=>'<li>'+art+'<strong>'+esc(name)+'</strong><small>'+esc(change)+'</small></li>';
+    const name=type=>type==='landingCraft'?landingCraftCatalog.name:types[type].name;
+    const buildings=unlocks.buildings.map(({type,added,newBuilding})=>tile(modelImage(type,1,''),name(type),
+      newBuilding?'New · '+added+(type==='landingCraft'?' berth'+(added===1?'':'s'):' available'):'+'+added+' '+(type==='landingCraft'?'berth':'slot')+(added===1?'':'s'))).join('');
+    const troops=unlocks.troops.map(type=>tile(troopImage(type,'unlock-troop'),landingTroops[type].name,'New troop')).join('');
+    const benefits=(unlocks.builders?tile(icon('build',31),'Builders','+'+unlocks.builders+' slot'+(unlocks.builders===1?'':'s')):'')+
+      (harbourTier(level)>harbourTier(level-1)?tile(icon('harbour',31),'Harbour upgrade',harbourDockNames[harbourTier(level)-1]):'')+
+      tile(icon('army',31),'Population limit','+'+unlocks.population+' residents')+
+      Object.values(gunboatAbilities).filter(ability=>ability.hq>from&&ability.hq<=to)
+        .map(ability=>tile(icon('harbour',31),ability.name,'Gunboat ability')).join('');
+    return '<section class="hq-unlocks"><h3>Unlocks at Headquarters '+level+'</h3><ul class="hq-unlock-grid">'+
+      buildings+troops+benefits+'</ul></section>';
+  }
+  function showLandingCraftOrder(){
+    const info=landingCraftBuildInfo();
+    modal('Build Landing Craft','<div class="craft-construction">'+modelImage('landingCraft',harbourTier(),'Landing Craft')+
+      '<div><p class="dialog-copy">'+esc(info.berth?'Berth '+info.berth.id+' · '+landingCraftCatalog.description:info.reason)+'</p>'+
+      workChoices(info,'Build','buildCraft','instantCraft',info.berth?.id,null,'build')+'</div></div>',[],'harbour');
+    activePanel='craftOrder';
     el('dialogPanel').classList.add('building-panel');
   }
   function refreshSelection(){
     if(spot)renderSpot();
     if(activePanel!=='building')return;
     const b=getBuilding(buildingPanelId);
-    if(b&&!b.stored)showBuilding(b);else closeModal();
+    if(b&&!b.stored)showBuilding(b,buildingPanelView);else closeModal();
   }
   function showCatalog(category='economy'){
     catalogCategory=Object.hasOwn(categoryNames,category)?category:'economy';catalogQuery='';catalogSignature='';
@@ -601,6 +768,9 @@ const UI=(()=>{
     grid.scrollBy({left:direction*stride,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
   function renderCatalog(resetScroll=false){
+    const {free,total}=builderInfo();
+    const count=el('catalogBuilderCount'),availability=free+' of '+total+' free';
+    if(count.textContent!==availability)count.textContent=availability;
     const grid=el('buildGrid'),savedScroll=resetScroll?0:grid.scrollLeft;
     if(resetScroll)grid.scrollLeft=0;
     const focusType=document.activeElement?.dataset?.build;
@@ -608,26 +778,41 @@ const UI=(()=>{
     entries.push(['landingCraft',landingCraftCatalog]);
     const list=entries
       .filter(([,t])=>catalogQuery?(t.name+' '+t.description).toLowerCase().includes(catalogQuery):t.category===catalogCategory)
-      .map(([type,t])=>({type,t,info:buildInfo(type)}));
-    const signature=JSON.stringify(list.map(({type,info})=>[type,info.reason,info.count,info.maxCount,info.locked,Object.entries(info.cost).map(([key,n])=>afford({[key]:n}))]));
+      .flatMap(([type,t])=>{
+        const info=buildInfo(type);
+        if(info.atLimit)return [];
+        const priority=info.allowed?0:info.instant?.allowed?1:info.locked?3:2;
+        const totalCost=Object.values(info.cost).reduce((sum,amount)=>sum+amount,0);
+        return [{type,t,info,priority,totalCost}];
+      })
+      .sort((a,b)=>a.priority-b.priority||a.totalCost-b.totalCost);
+    const signature=JSON.stringify([sandboxResources,harbourTier(),list.map(({type,info})=>[type,info.reason,info.count,info.maxCount,info.locked,info.instant,Object.entries(info.cost).map(([key,n])=>[key,n,afford({[key]:n})])])]);
     if(signature===catalogSignature){updateCatalogNavigation();return;}
     catalogSignature=signature;
     grid.classList.toggle('is-empty',!list.length);
     grid.innerHTML=list.length?list.map(({type,t,info})=>{
       const locked=info.locked;
-      const status=info.allowed?'':('<span class="build-status">'+icon(locked?'lock':info.reason==='All builders are busy'?'clock':'info',17)+esc(info.reason)+'</span>');
+      const available=info.allowed||info.instant?.allowed;
+      const status=info.allowed?'':('<span class="build-status">'+icon(locked?'lock':info.instant?.allowed?'gems':info.reason==='All builders are busy'?'clock':'info',17)+esc(info.instant?.allowed?'Instant available':info.reason)+'</span>');
       const countLabel=type==='landingCraft'?'Berths':'Built';
-      const label=t.name+'. '+t.description+' '+costText(info.cost)+'. Build time '+duration(info.seconds)+'. '+countLabel+' '+info.count+' of '+info.maxCount+'. '+info.reason;
-      return '<button type="button" class="build-card'+(locked?' is-locked':'')+'" data-build="'+type+'"'+(!info.allowed?' disabled':'')+' aria-label="'+esc(label)+'">'+
-        '<span class="build-art">'+modelImage(type,1,t.name,true)+'</span>'+
+      const time=sandboxResources?'Instant build':'Build time '+duration(info.seconds);
+      const label=t.name+'. '+t.description+' '+costText(info.cost)+'. '+time+'. '+countLabel+' '+info.count+' of '+info.maxCount+'. '+info.reason;
+      return '<button type="button" class="build-card'+(locked?' is-unavailable':'')+'" data-build="'+type+'"'+(!available?' disabled':'')+' aria-label="'+esc(label+(info.instant?.allowed&&!info.allowed?' Instant available.':''))+'">'+
+        '<span class="build-art">'+modelImage(type,type==='landingCraft'?harbourTier():1,t.name,true)+'</span>'+
         '<span class="build-card-copy"><strong class="build-title">'+esc(t.name)+'</strong><span class="build-description">'+esc(t.description)+'</span>'+
         '<span class="build-order">'+(locked?status:costMarkup(info.cost)+status)+'</span>'+
-        '<span class="build-details"><span>'+icon('clock',16)+duration(info.seconds)+'</span><span>'+countLabel+' '+info.count+' / '+info.maxCount+'</span></span></span></button>';
-    }).join(''):'<div class="catalog-empty" role="status">No matches for this search.</div>';
-    for(const card of grid.querySelectorAll('[data-build]'))card.onclick=()=>{if(!card.disabled)A.build(card.dataset.build);};
+        '<span class="build-details"><span>'+(sandboxResources?'Instant':icon('clock',16)+duration(info.seconds))+'</span><span>'+countLabel+' '+info.count+' / '+info.maxCount+'</span></span></span></button>';
+    }).join(''):'<div class="catalog-empty" role="status">'+(catalogQuery?'No matches for this search.':'Nothing to build in this category.')+'</div>';
+    for(const card of grid.querySelectorAll('[data-build]'))card.onclick=()=>{
+      if(card.disabled)return;
+      if(card.dataset.build==='landingCraft'&&!sandboxResources)showLandingCraftOrder();else A.build(card.dataset.build);
+    };
     hydrateModels(grid);
     grid.scrollLeft=savedScroll||0;
-    if(focusType){const target=grid.querySelector('[data-build="'+focusType+'"]');if(target&&!target.disabled)target.focus({preventScroll:true});}
+    if(focusType){
+      const target=grid.querySelector('[data-build="'+focusType+'"]:not(:disabled)');
+      (target||grid).focus({preventScroll:true});
+    }
     updateCatalogNavigation();
   }
   function updatePlacement(){
@@ -635,17 +820,36 @@ const UI=(()=>{
     document.body.classList.toggle('is-placing',!!info.active);
     setSurfaceVisible(bar,!!info.active);
     if(!info.active){placementSignature='';return;}
-    const signature=JSON.stringify(info);if(signature===placementSignature)return;placementSignature=signature;
-    el('placementBar').classList.toggle('is-invalid',info.pending&&!info.valid);
-    let help='Choose a spot, then confirm construction.';
-    if(!info.valid)help=info.reason;
-    else if(info.wall)help='Drag a line to place walls.';
-    else if(info.moving)help='Drag and release, or tap a tile.';
-    const controls=(info.canRotate?button('','rotate',{icon:'rotate',className:'icon-only',aria:'Rotate building',title:'Rotate'}):'')+
-      button('','cancelPlacement',{icon:'close',className:'icon-only',aria:'Cancel placement',title:'Cancel'})+
-      (info.moving?'':button(info.wall?'Build':'Confirm','confirm',{icon:'check',className:'primary',disabled:!info.valid||!info.pending,aria:'Confirm '+(info.wall?info.count+' wall segments':'building placement')}));
-    el('placementBar').innerHTML='<div class="placement-copy"><strong>'+esc(info.moving?'Move '+info.name:info.wall?'Place '+info.name:info.name)+'</strong><p>'+esc(help)+'</p>'+(info.moving?'':'<div class="placement-meta">'+(info.wall?'<span class="placement-count">'+info.count+' segment'+(info.count===1?'':'s')+'</span>':'')+costMarkup(info.cost)+'</div>')+'</div><div class="placement-actions">'+controls+'</div>';
-    bindActions(el('placementBar'));
+    const level=moving?.l??placement.statueLevel??1;
+    const signature=JSON.stringify([info,sandboxResources,level]);if(signature===placementSignature)return;placementSignature=signature;
+    const focused=bar.contains(document.activeElement)?document.activeElement.dataset.uiAction:null;
+    const invalid=info.pending&&!info.valid;
+    bar.classList.toggle('is-invalid',invalid&&!info.instant?.allowed);
+    const title=(info.moving?'Move ':info.wall?'Place ':'')+info.name;
+    const help=!info.valid&&(!sandboxResources||info.pending)?info.reason:
+      info.moving?'Tap a tile or drag to move.':
+      info.wall?'Drag across tiles to lay a line.':
+      sandboxResources?'Tap a tile or drag to place.':'Tap a clear tile to move the preview.';
+    const tools=(info.canRotate?button('','rotate',{icon:'rotate',className:'icon-only',aria:'Rotate building',title:'Rotate'}):'')+
+      button('','cancelPlacement',{icon:'close',className:'icon-only',aria:'Cancel placement',title:'Cancel'});
+    const actions=(info.moving||sandboxResources?'':button(placement.statueId?'Place':'Build','confirm',{
+      icon:placement.statueId?'check':'build',className:'primary placement-build',disabled:!info.valid||!info.pending,
+      aria:info.wall?'Build '+info.count+' wall segments':(placement.statueId?'Place ':'Build ')+title
+    }))+
+      (info.instant?button('Instant '+number(info.instant.cost.gems||0),'instantPlacement',{
+        icon:'gems',className:'primary placement-instant',disabled:!info.instant.allowed,title:info.instant.reason,
+        aria:'Build instantly for '+number(info.instant.cost.gems||0)+' crystals'}):'');
+    const time=info.seconds?'<span class="placement-duration">'+icon('clock',19)+duration(info.seconds)+'</span>':'';
+    const meta=(info.wall?'<span class="placement-count">'+info.count+' segment'+(info.count===1?'':'s')+'</span>':'')+
+      (!info.moving&&!sandboxResources&&!placement.statueId?costMarkup(info.cost):'')+time;
+    bar.innerHTML='<div class="placement-preview" aria-hidden="true">'+modelImage(info.type,level)+'</div>'+
+      '<header class="placement-heading"><div class="placement-copy"><h2>'+esc(title)+'</h2>'+
+      '<p class="placement-hint'+(invalid?' is-warning':'')+'" role="status">'+esc(help)+'</p></div>'+
+      '<div class="placement-tools">'+tools+'</div></header>'+
+      (meta||actions?'<div class="placement-footer">'+(meta?'<div class="placement-meta">'+meta+'</div>':'')+
+        (actions?'<div class="placement-actions">'+actions+'</div>':'')+'</div>':'');
+    bindActions(bar);
+    if(focused)bar.querySelector('[data-ui-action="'+focused+'"]:not(:disabled)')?.focus({preventScroll:true});
   }
   function updateEditToolbar(){
     const info=editInfo(),workbench=el('editWorkbench');
@@ -687,39 +891,44 @@ const UI=(()=>{
       '<div class="ui-size-control"><input id="'+id+'" type="range" min="0" max="100" step="1" value="'+value+
       '" aria-valuetext="'+volumeLabel(value)+'" style="--range-fill:'+value+'%"></div></div>';
   }
-  let settingsTab='village';
+  let settingsTab='island';
+  function updateCloudRecovery(){
+    const recovery=el('islandCloudRecovery');
+    if(recovery)recovery.hidden=CloudVillage.phase!=='conflict';
+  }
   function showSettings(){
-    const tabs=['Village','Display','Audio','Advanced'].map(label=>{
+    const tabs=['Island','Display','Audio'].map(label=>{
       const section=label.toLowerCase();
       return '<button type="button" data-settings-tab="'+section+'" aria-pressed="'+(settingsTab===section)+'">'+label+'</button>';
     }).join('');
+    const islandChoices=[
+      {id:'survival',name:'Survival',description:'Gather resources and grow your village.',icon:'home'},
+      {id:'creative',name:'Creative',description:'Unlimited resources, all buildings unlocked, and instant construction and upgrades.',icon:'build'}
+    ].map(({id,name,description,icon})=>{
+      const current=(CloudVillage.link?.island??(sandboxResources?'creative':'survival'))===id;
+      return button('<span>'+name+'<small>'+description+'</small></span>','switchIsland',{
+        arg:id,icon,iconSize:32,pressed:current,className:'settings-tile'+(current?' primary':'')
+      });
+    }).join('');
     modal('Settings',
       '<div class="settings-navigation" role="group" aria-label="Settings sections">'+tabs+'</div>'+
-      '<div class="settings-board" data-settings-active="'+settingsTab+'"><section class="settings-section" data-settings-section="village" aria-labelledby="settingsVillage"><h3 id="settingsVillage">Village</h3><div class="village-settings">'+
-      button('<span>Customize village<small>Names and crest</small></span>','villageProfile',{icon:state.profile.crest,iconSize:38,className:'settings-tile village-customize'})+
-      button('Edit layout','enterEdit',{icon:'edit',iconSize:29,className:'settings-tile',disabled:!!editSession})+
-      button('Collect all','collectAll',{icon:'collect',iconSize:29,className:'settings-tile'})+
-      button('Builders','builders',{icon:'build',iconSize:29,className:'settings-tile'})+
-      button('Village guard','army',{icon:'army',iconSize:29,className:'settings-tile'})+
-      button('Population','population',{icon:'home',iconSize:29,className:'settings-tile population-entry'})+
-      button('<span>Building showroom<small>Preview every level</small></span>','showroom',{icon:'map',iconSize:34,className:'settings-tile showroom-entry'})+'</div></section>'+
+      '<div class="settings-board" data-settings-active="'+settingsTab+'"><section class="settings-section island-settings" data-settings-section="island" aria-labelledby="settingsIsland"><h3 id="settingsIsland">Island settings</h3>'+
+      islandIdentity()+button('Edit island','editIsland',{arg:'settings',icon:'edit',className:'settings-tile full'})+
+      '<div class="setting-card island-recovery" id="islandCloudRecovery" hidden><p>A newer village save is online.</p>'+
+      button('Load cloud village','islandRecover',{icon:'home'})+'</div>'+
+      '<h4 id="settingsIslands">Switch island</h4><div class="island-choices" role="group" aria-labelledby="settingsIslands">'+islandChoices+'</div></section>'+
       '<section class="settings-section display-section" data-settings-section="display" aria-labelledby="settingsDisplay"><h3 id="settingsDisplay">Island display</h3>'+
-      '<div class="setting-card"><div class="setting-label">'+icon('map',33)+'<h4 id="graphicsLabel">Graphics quality</h4></div>'+
-      '<div class="quality-options" role="group" aria-labelledby="graphicsLabel">'+buttonQuality('balanced','Balanced')+buttonQuality('high','High')+'</div></div>'+
-      '<div class="setting-card motion-card"><div class="setting-label">'+icon('wave',33)+'<div><h4 id="motionLabel">Island animation</h4><p>Scenery, workers and defenses</p></div></div>'+
-      settingToggle('motion','motionLabel',ambientMotion)+'</div>'+
+      '<div class="setting-card"><div class="setting-label">'+icon('map',33)+'<div><h4 id="graphicsLabel">Graphics quality</h4><p id="graphicsHelp">Low hides NPCs and reduces scenery effects.</p></div></div>'+
+      '<div class="quality-options" role="group" aria-labelledby="graphicsLabel" aria-describedby="graphicsHelp">'+buttonQuality('low','Low')+buttonQuality('balanced','Balanced')+buttonQuality('high','High')+'</div></div>'+
       '<div class="setting-card ui-size-card"><div class="setting-label">'+icon('move',33)+'<label for="uiSizeSlider">UI size</label></div>'+
       '<output id="uiSizeValue" for="uiSizeSlider">'+uiSize+'%</output>'+
       '<div class="ui-size-control"><input id="uiSizeSlider" type="range" min="'+MIN_UI_SIZE+'" max="'+MAX_UI_SIZE+'" step="'+UI_SIZE_STEP+
-      '" value="'+uiSize+'" aria-valuetext="'+uiSize+'%"><div class="ui-size-ticks" aria-hidden="true"><span>'+MIN_UI_SIZE+'%</span><span>'+DEFAULT_UI_SIZE+'%</span><span>'+MAX_UI_SIZE+'%</span></div></div></div></section>'+
+      '" value="'+uiSize+'" aria-valuetext="'+uiSize+'%"><div class="ui-size-ticks" aria-hidden="true"><span>'+MIN_UI_SIZE+'%</span><span>'+DEFAULT_UI_SIZE+'%</span><span>'+MAX_UI_SIZE+'%</span></div></div></div>'+
+      button('<span>Building showroom<small>Preview every level</small></span>','showroom',{icon:'map',iconSize:30,className:'settings-tile showroom-entry'})+'</section>'+
       '<section class="settings-section audio-section" data-settings-section="audio" aria-labelledby="settingsAudio"><h3 id="settingsAudio">Audio</h3><div class="audio-options">'+
-      volumeControl('music','Music')+volumeControl('effects','Sound effects')+'</div></section>'+
-      '<section class="settings-section advanced-section" data-settings-section="advanced" aria-labelledby="settingsAdvanced"><h3 id="settingsAdvanced">Advanced</h3><div class="advanced-options">'+
-      '<div class="setting-card sandbox-card"><div class="setting-label">'+icon('gems',33)+'<div><h4 id="sandboxLabel">Unlimited resources</h4><p>Free spending and all build unlocks for this session. Village changes are saved.</p></div></div>'+
-      settingToggle('toggleSandbox','sandboxLabel',sandboxResources)+'</div>'+
-      button('Start a new village','newVillage',{icon:'reset',iconSize:29,className:'danger reset-village'})+
-      '</div></section></div>',[],'settings');
+      volumeControl('music','Music')+volumeControl('effects','Sound effects')+'</div></section></div>',[],'settings');
     activePanel='settings';el('dialogPanel').classList.add('settings-panel');
+    updateCloudRecovery();
     const body=el('panelbody'),tabButtons=body.querySelectorAll('[data-settings-tab]');
     for(const tab of tabButtons)tab.onclick=()=>{
       settingsTab=tab.dataset.settingsTab;
@@ -751,24 +960,26 @@ const UI=(()=>{
         control.setAttribute('aria-valuetext',label);
         control.style.setProperty('--range-fill',value+'%');
       };
-      if(channel==='effects')control.onchange=()=>GameAudio.play('tap');
+      if(channel==='effects')control.onchange=()=>GameAudio.play('click');
     }
   }
-  function showShowroom(){
-    const levels=Array.from({length:MAX_BUILDING_LEVEL},(_,index)=>index+1);
-    const entries=Object.entries(types).filter(([type])=>activeBuildingType(type));
-    const levelOptions=cap=>levels.slice(0,cap).map(level=>'<option value="'+level+'">Level '+level+'</option>').join('');
-    modal('Building showroom',
-      '<div class="showroom-controls"><label>Building <select id="showroomFilter"><option value="">All buildings</option>'+
-      entries.map(([key,type])=>'<option value="'+key+'">'+esc(type.name)+'</option>').join('')+
-      '</select></label><label>Jump to level <select id="showroomLevel">'+levelOptions(MAX_BUILDING_LEVEL)+
-      '</select></label>'+button('Settings','settings',{className:'showroom-back'})+'</div>'+
-      '<div id="showroomMap" class="showroom-map" role="region" aria-label="Building model map" tabindex="0"></div>');
-    activePanel='showroom';
+  function showroomSurface(){
     el('overlay').classList.add('showroom-open');
     el('dialogPanel').classList.add('showroom-panel');
-    const map=el('showroomMap'),jump=el('showroomLevel'),filter=el('showroomFilter');
-    let observer,frame=0,queue=new Set();
+  }
+  function showShowroom(restore){
+    const {models,groups,catalog}=ShowroomViewer;
+    const options=Object.entries(groups).map(([group,label])=>'<optgroup label="'+label+'">'+
+      catalog.filter(key=>models[key].group===group).map(key=>'<option value="'+key+'">'+esc(models[key].name)+'</option>').join('')+
+      '</optgroup>').join('');
+    modal('Building showroom',
+      '<div class="showroom-controls"><label for="showroomFilter">Model</label><select id="showroomFilter">'+
+      '<option value="">All models</option>'+options+'</select></div>'+
+      '<div id="showroomMap" class="showroom-map" role="region" aria-label="Models"></div>');
+    activePanel='showroom';
+    showroomSurface();
+    const map=el('showroomMap'),filter=el('showroomFilter'),queue=new Set();
+    let observer,frame=0;
     function stop(){
       observer?.disconnect();
       if(frame)cancelAnimationFrame(frame);
@@ -776,38 +987,37 @@ const UI=(()=>{
     }
     function paint(){
       frame=0;
-      const img=queue.values().next().value;
-      if(!img)return;
-      queue.delete(img);img.src=showroomArt(img.dataset.showroomType,+img.dataset.showroomLevel);
+      for(let i=0;i<3&&queue.size;i++){
+        const img=queue.values().next().value;
+        queue.delete(img);
+        const {showroomType:type,showroomLevel:level}=img.dataset,key=type+':'+level;
+        if(!showroomThumbs.has(key)){
+          if(showroomThumbs.size>=96)showroomThumbs.delete(showroomThumbs.keys().next().value);
+          showroomThumbs.set(key,showroomArt(type,Number(level)));
+        }
+        img.src=showroomThumbs.get(key);
+      }
       if(queue.size)frame=requestAnimationFrame(paint);
     }
     function enqueue(img){
       if(!img.getAttribute('src'))queue.add(img);
       if(queue.size&&!frame)frame=requestAnimationFrame(paint);
     }
-    function goToLevel(){
-      const section=el('showroom-stage-'+jump.value);
-      if(section){
-        map.scrollTop=section.offsetTop;
-        if(!observer){
-          queue.clear();
-          section.querySelectorAll('img[data-showroom-type]').forEach(enqueue);
-        }
-      }
-    }
     function layout(){
-      stop();map.classList.toggle('showroom-compare',!!filter.value);
-      const cap=filter.value?buildingLevelCap(filter.value):MAX_BUILDING_LEVEL;
-      const target=Math.min(Number(jump.value)||1,cap);
-      jump.innerHTML=levelOptions(cap);jump.value=String(target);
-      const visible=filter.value?entries.filter(([key])=>key===filter.value):entries;
-      map.innerHTML=levels.slice(0,cap).map(level=>
-        '<section class="showroom-stage" id="showroom-stage-'+level+'" aria-labelledby="showroom-heading-'+level+'">'+
-        '<h3 id="showroom-heading-'+level+'">Level '+level+'</h3><div class="showroom-plots">'+visible.filter(([key])=>level<=buildingLevelCap(key)).map(([key,type])=>
-          '<figure class="showroom-plot"><div class="showroom-ground"><img data-showroom-type="'+key+
-          '" data-showroom-level="'+level+'" alt="" draggable="false"></div><figcaption>'+esc(type.name)+'</figcaption></figure>'
-        ).join('')+'</div></section>'
-      ).join('');
+      stop();map.scrollTop=0;
+      const card=(type,level)=>{
+        const model=models[type],title=esc(model.name),label=esc(model.levels[level-1]);
+        return '<button type="button" class="showroom-card" data-ui-action="inspectShowroom" data-ui-arg="'+type+
+          '" value="'+level+'" aria-label="View '+title+', '+label+' in 3D">'+
+          '<span class="showroom-ground"><img data-showroom-type="'+type+'" data-showroom-level="'+level+
+          '" alt="" draggable="false"></span><span class="showroom-card-label"><strong>'+title+'</strong><small>'+label+
+          '</small></span></button>';
+      };
+      const filtered=models[filter.value];
+      map.innerHTML='<div class="showroom-plots">'+(filtered?filtered.levels.map((_,i)=>card(filter.value,i+1)):
+        catalog.map(type=>card(type,1))).join('')+'</div>';
+      bindActions(map);
+      const images=map.querySelectorAll('img[data-showroom-type]');
       if(typeof IntersectionObserver==='function'){
         observer=new IntersectionObserver(changes=>{
           for(const {target,isIntersecting} of changes){
@@ -815,73 +1025,143 @@ const UI=(()=>{
             else queue.delete(target);
           }
         },{root:map,rootMargin:'110px'});
-        map.querySelectorAll('img[data-showroom-type]').forEach(img=>observer.observe(img));
-      }
-      goToLevel();
+        images.forEach(img=>observer.observe(img));
+      }else images.forEach(enqueue);
     }
-    jump.onchange=goToLevel;
     filter.onchange=layout;
     stopShowroom=stop;
+    filter.value=models[restore?.filter]?restore.filter:'';
     layout();
+    if(restore){
+      map.scrollTop=restore.scroll;
+      const card=Array.from(map.querySelectorAll('button')).find(node=>node.dataset.uiArg===restore.type&&Number(node.value)===restore.level);
+      requestAnimationFrame(()=>{if(activePanel==='showroom'&&card?.isConnected)card.focus({preventScroll:true});});
+    }
   }
-  function settingToggle(action,label,enabled){
-    return '<button type="button" class="motion-toggle" data-ui-action="'+action+'" role="switch" aria-labelledby="'+label+'" aria-checked="'+String(!!enabled)+'">'+
-      '<span class="toggle-track" aria-hidden="true"></span><span>'+(enabled?'On':'Off')+'</span></button>';
+  function showShowroomViewer(type,level){
+    const info=ShowroomViewer.models[type];
+    if(!info?.levels[level-1])return;
+    const control=(action,symbol,label)=>'<button type="button" class="showroom-view-control" data-view-command="'+action+
+      '" aria-label="'+label+'" title="'+label+'">'+symbol+'</button>';
+    const variants=info.levels.length>1;
+    modal(info.name,
+      '<div class="showroom-view-nav">'+button('Back to showroom','backToShowroom',{className:'showroom-back'})+
+      '<div class="showroom-level-nav">'+(variants?'<button type="button" id="showroomPrevious" aria-label="Previous model level">‹</button>':'')+
+      '<span id="showroomViewedLevel" aria-live="polite">'+esc(info.levels[level-1])+'</span>'+
+      (variants?'<button type="button" id="showroomNext" aria-label="Next model level">›</button>':'')+'</div>'+
+      (type==='landingCraft'?'<label class="showroom-ramp"><input type="checkbox" id="showroomRamp"> Ramp down</label>':'')+'</div>'+
+      '<div id="showroomViewport" class="showroom-viewport" tabindex="0" aria-label="'+esc(info.name)+
+      ' 3D model" aria-describedby="showroomHelp"></div>'+
+      '<div class="showroom-view-tools"><div role="group" aria-label="Model controls">'+
+      control('left','↶','Rotate left')+control('right','↷','Rotate right')+
+      control('out','−','Zoom out')+control('in','+','Zoom in')+control('reset','Reset','Reset view')+
+      '</div><p id="showroomHelp">Drag to rotate. Scroll or pinch to zoom.</p></div>');
+    activePanel='showroomViewer';
+    showroomSurface();
+    el('dialogPanel').classList.add('showroom-viewer-panel');
+    const stage=el('showroomViewport'),viewer=ShowroomViewer.mount(stage,type,level),ramp=el('showroomRamp');
+    stopShowroom=viewer.stop;
+    el('panelbody').querySelectorAll('[data-view-command]').forEach(node=>node.onclick=()=>viewer.run(node.dataset.viewCommand));
+    function refresh(){
+      el('showroomViewedLevel').textContent=info.levels[level-1];
+      if(variants){el('showroomPrevious').disabled=level===1;el('showroomNext').disabled=level===info.levels.length;}
+    }
+    function selectLevel(step){
+      level=Math.max(1,Math.min(info.levels.length,level+step));
+      viewer.setModel(level,!!ramp?.checked);refresh();
+    }
+    if(variants){el('showroomPrevious').onclick=()=>selectLevel(-1);el('showroomNext').onclick=()=>selectLevel(1);}
+    if(ramp)ramp.onchange=()=>viewer.setModel(level,ramp.checked);
+    refresh();
+    requestAnimationFrame(()=>{if(activePanel==='showroomViewer'&&stage.isConnected)stage.focus({preventScroll:true});});
   }
   function buttonQuality(value,label){
     const chosen=qualityMode===value;
     return '<button type="button" class="quality-choice" data-ui-action="quality" data-ui-arg="'+value+'" aria-pressed="'+chosen+'">'+(chosen?icon('check',21):'')+label+'</button>';
   }
-  function paintCrest(emblem,face,crest,color){
+  function paintCrest(emblem,face,crest,color,profile){
     emblem.dataset.crestColor=color;
-    if(face.dataset.crest!==crest){
-      face.innerHTML=icon(crest,52);
+    const avatar=profile?.avatar||profile?.avatarPreset||'';
+    if(face.dataset.crest!==crest||(face.dataset.avatar||'')!==avatar){
+      face.innerHTML=avatar?FriendNetworkUI.avatar(profile):icon(crest,52);
       face.dataset.crest=crest;
+      face.dataset.avatar=avatar;
     }
   }
-  function showVillageProfile(){
+  function islandIdentity(){
+    const {name,crest,color}=state.profile;
+    return '<div class="profile-preview island-identity"><span class="village-emblem" data-crest-color="'+color+'">'+
+      '<span class="crest-face">'+icon(crest,52)+'</span></span><div class="profile-preview-copy"><strong>'+esc(name)+
+      '</strong><small>'+(sandboxResources?'Creative island':'Survival island')+'</small></div></div>';
+  }
+  let profileOverviewSignature='',profileOverviewPlayer=null;
+  function showProfileOverview(focusAction){
+    const profile=FriendNetworkUI.profile,connected=CloudVillage.verified&&!!CloudVillage.link;
+    const level=playerLevel(),xp=state.playerXp,earned=xp%playerXpPerLevel,left=playerXpPerLevel-earned;
+    const buildings=state.buildings.filter(b=>!b.stored&&(!b.buildEndsAt||b.upgradeTo)).length;
+    const signature=JSON.stringify([state.profile,state.level,xp,connected,sandboxResources,buildings]);
+    if(activePanel==='profileOverview'&&profileOverviewSignature===signature&&profileOverviewPlayer===profile)return;
+    profileOverviewSignature=signature;profileOverviewPlayer=profile;
+    const playerName=profile?'@'+profile.username:state.profile.username;
+    const nextLevel='Level '+number(level+1),towardLevel=number(left)+' XP to '+nextLevel;
+    const player='<section class="profile-overview-card player-overview" aria-labelledby="playerOverviewTitle">'+
+      '<h3 id="playerOverviewTitle">Player</h3><div class="player-identity">'+FriendNetworkUI.avatar(profile)+
+      '<div><strong>'+esc(playerName)+'</strong><small>Level '+number(level)+'</small></div></div>'+
+      '<div class="profile-xp"><div class="profile-xp-label"><strong>'+towardLevel+'</strong><span>'+number(earned)+' / '+playerXpPerLevel+' XP</span></div>'+
+      '<div class="profile-xp-track" role="progressbar" aria-label="XP toward '+nextLevel+'" aria-valuemin="0" aria-valuemax="'+playerXpPerLevel+
+      '" aria-valuenow="'+earned+'" aria-valuetext="'+towardLevel+'"><i style="width:'+(earned/playerXpPerLevel*100)+'%"></i></div>'+
+      '<span class="profile-total-xp">'+number(xp)+' total XP</span></div>'+
+      '<div class="profile-overview-actions">'+button('Edit player profile','accountProfile',{icon:'edit',className:'primary',disabled:!connected})+
+      (connected?button('Sign out','accountLogout'):'')+'</div></section>';
+    const island='<section class="profile-overview-card island-overview" aria-labelledby="islandOverviewTitle">'+
+      '<h3 id="islandOverviewTitle">Island</h3>'+islandIdentity()+
+      '<dl class="island-overview-stats"><div><dt>'+icon('home',22)+'Headquarters</dt><dd>Level '+number(state.level)+
+      '</dd></div><div><dt>'+icon('build',22)+'Buildings</dt><dd>'+number(buildings)+'</dd></div></dl>'+
+      '<div class="profile-overview-actions">'+button('Edit island','editIsland',{icon:'edit',className:'primary'})+'</div></section>';
+    modal('Profile','<div class="profile-overview">'+player+island+'</div>',[],'friends');
+    activePanel='profileOverview';el('dialogPanel').classList.add('profile-panel','profile-overview-panel');
+    if(focusAction)requestAnimationFrame(()=>el('panelbody').querySelector('[data-ui-action="'+focusAction+'"]')?.focus({preventScroll:true}));
+  }
+  function showIslandEditor(fromSettings){
     const current=state.profile;
+    const back=()=>{
+      if(!fromSettings){showProfileOverview('editIsland');return;}
+      settingsTab='island';showSettings();
+      requestAnimationFrame(()=>el('panelbody').querySelector('[data-ui-action="editIsland"]')?.focus({preventScroll:true}));
+    };
     const choices=(options,key,selected,render)=>Object.entries(options).map(([value,label])=>
       '<label class="profile-choice"><input type="radio" name="'+key+'" value="'+value+'"'+(value===selected?' checked':'')+'><span>'+
       render(value)+'<span>'+label+'</span></span></label>').join('');
-    modal('Customize village','<form id="villageProfile" novalidate>'+
+    modal('Edit island','<form id="villageProfile" novalidate>'+
       '<div class="profile-intro"><div class="profile-preview">'+
-      '<span class="village-emblem" id="profileEmblem"><span class="crest-face" id="profileCrest"></span><span class="village-rank" id="profilePlayerLevel" aria-hidden="true">'+playerLevelText(playerLevel())+'</span></span>'+
-      '<div class="profile-preview-copy"><strong id="profilePreviewName"></strong><small id="profilePreviewUsername"></small></div></div>'+
-      '<div class="profile-fields"><div class="profile-name"><label for="profileName">Village name</label>'+
+      '<span class="village-emblem" id="profileEmblem"><span class="crest-face" id="profileCrest"></span></span>'+
+      '<div class="profile-preview-copy"><strong id="profilePreviewName"></strong><small>Headquarters level '+number(state.level)+'</small></div></div>'+
+      '<div class="profile-name"><label for="profileName">Island name</label>'+
       '<input type="text" id="profileName" value="'+esc(current.name)+'" maxlength="'+VILLAGE_NAME_LIMIT+'" required autocomplete="off" aria-describedby="profileNameLimit profileError">'+
       '<small id="profileNameLimit" class="profile-limit">'+VILLAGE_NAME_LIMIT+' characters max</small>'+
-      '<p id="profileError" class="profile-error" role="alert" hidden></p></div>'+
-      '<div class="profile-name"><label for="profileUsername">Username</label>'+
-      '<input type="text" id="profileUsername" value="'+esc(current.username)+'" maxlength="'+PROFILE_NAME_LIMIT+'" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="profileUsernameError">'+
-      '<p id="profileUsernameError" class="profile-error" role="alert" hidden></p></div></div></div>'+
+      '<p id="profileError" class="profile-error" role="alert" hidden></p></div></div>'+
       '<fieldset class="profile-fieldset"><legend>Crest symbol</legend><div class="crest-grid">'+
       choices(villageCrests,'crest',current.crest,value=>icon(value,36))+'</div></fieldset>'+
       '<fieldset class="profile-fieldset"><legend>Crest colour</legend><div class="crest-colors">'+
       choices(villageColors,'color',current.color,value=>'<i class="crest-swatch" data-crest-color="'+value+'"></i>')+'</div></fieldset>'+
       '<p id="profileSaveError" class="profile-error" role="alert" hidden></p>'+
-      '<div class="profile-actions">'+button('Cancel','close')+'<button type="submit" class="ui-button primary">Save village</button></div></form>');
+      '<div class="profile-actions"><button type="button" id="cancelIslandEdit" class="ui-button">Cancel</button>'+
+      '<button type="submit" class="ui-button primary">Save island</button></div></form>',[],'home');
     activePanel='villageProfile';el('dialogPanel').classList.add('profile-panel');
-    const form=el('villageProfile'),nameInput=el('profileName'),usernameInput=el('profileUsername'),saveError=el('profileSaveError');
-    const fields=[
-      {key:'name',input:nameInput,error:el('profileError'),message:'Enter a village name.'},
-      {key:'username',input:usernameInput,error:el('profileUsernameError'),message:'Enter a username.'}
-    ];
+    const form=el('villageProfile'),nameInput=el('profileName'),nameError=el('profileError'),saveError=el('profileSaveError');
+    el('cancelIslandEdit').onclick=back;
     const draft=()=>({
       name:normalizeProfileName(nameInput.value),
-      username:normalizeProfileName(usernameInput.value),
       crest:form.querySelector('input[name="crest"]:checked').value,
       color:form.querySelector('input[name="color"]:checked').value
     });
     function updatePreview(){
-      const {name,username,crest,color}=draft();
+      const {name,crest,color}=draft();
       el('profilePreviewName').textContent=name||current.name;
-      el('profilePreviewUsername').textContent=username||current.username;
       paintCrest(el('profileEmblem'),el('profileCrest'),crest,color);
     }
     form.oninput=event=>{
-      const field=fields.find(({input})=>input===event.target);
-      if(field){field.error.hidden=true;field.input.removeAttribute('aria-invalid');}
+      if(nameInput===event.target){nameError.hidden=true;nameInput.removeAttribute('aria-invalid');}
       saveError.hidden=true;
       updatePreview();
     };
@@ -889,24 +1169,62 @@ const UI=(()=>{
     form.onsubmit=event=>{
       event.preventDefault();
       const next=draft();
-      const nameTooLong=!validVillageNameLength(next.name,current.name);
-      const invalid=fields.find(({key})=>!next[key]||(key==='name'&&nameTooLong));
-      if(invalid){
-        invalid.error.textContent=next[invalid.key]?'Use '+VILLAGE_NAME_LIMIT+' characters or fewer.':invalid.message;
-        invalid.error.hidden=false;
-        invalid.input.setAttribute('aria-invalid','true');invalid.input.focus();return;
+      if(!next.name||!validVillageNameLength(next.name,current.name)){
+        nameError.textContent=next.name?'Use '+VILLAGE_NAME_LIMIT+' characters or fewer.':'Enter an island name.';
+        nameError.hidden=false;
+        nameInput.setAttribute('aria-invalid','true');nameInput.focus();return;
       }
       if(!A.setVillageProfile(next)){
-        saveError.textContent='Your browser could not save the village profile.';saveError.hidden=false;return;
+        saveError.textContent='The island profile could not be saved.';saveError.hidden=false;return;
       }
-      closeModal();toast('Village updated');
+      back();toast('Island updated');
     };
     updatePreview();
   }
   function showArmy(){
     const info=armyInfo(),full=info.count>=info.capacity,can=!full&&afford(info.cost)&&!editSession;
-    modal('Your village guard','<div class="army-hero">'+icon('army',78)+'<div><h3>'+esc(state.profile.name)+' Guard</h3><div class="army-count">'+info.count+' <small>/ '+info.capacity+' troops</small></div><p>Barracks and army camps provide troop spaces.</p></div></div><p class="notice">Train guards and grow your army capacity. This build focuses on developing your village; battles are not playable yet.</p><div class="army-cost"><span>Train one guard</span>'+costMarkup(info.cost)+'</div>'+button('Train a guard','train',{icon:'army',className:'primary full large',disabled:!can})+(!can?'<p class="requirement-note">'+esc(editSession?'Save your layout before training':full?'Your army is full. Build or upgrade barracks and camps.':'Not enough resources')+'</p>':'')+'<div class="section-heading"></div>'+button('View army buildings','catalog',{arg:'army',icon:'build',className:'full'}));
+    modal('Your village guard','<div class="army-hero">'+icon('army',78)+'<div><h3>'+esc(state.profile.name)+' Guard</h3><div class="army-count">'+info.count+' <small>/ '+info.capacity+' troops</small></div><p>Barracks and army camps provide troop spaces.</p></div></div><p class="notice">For overseas raids, load a squad onto a landing craft at the harbour.</p><div class="army-cost"><span>Train one guard</span>'+costMarkup(info.cost)+'</div>'+button('Train a guard','train',{icon:'army',className:'primary full large',disabled:!can})+(!can?'<p class="requirement-note">'+esc(editSession?'Save your layout before training':full?'Your army is full. Build or upgrade barracks and camps.':'Not enough resources')+'</p>':'')+'<div class="section-heading"></div>'+button('View army buildings','catalog',{arg:'army',icon:'build',className:'full'}));
     activePanel='army';
+  }
+  function showMarketplace(){
+    const now=Date.now();
+    let board=marketplaceBoard(now);
+    if(!board){
+      if(activePanel==='marketplace')closeModal();
+      else toast('Build a Market to trade resources.');
+      return;
+    }
+    if(!board.seen){
+      board={...board,seen:true};
+      state.marketplace=board;
+      save();
+    }
+    const resetAt=dailyQuestResetAt(board.day),countdown=duration(Math.max(1,(resetAt-now)/1000));
+    const caps=resourceCaps(),offers=marketplaceOffers(board);
+    const reasons=offers.map(offer=>marketplaceTradeReason(offer,caps));
+    const signature=JSON.stringify([board,reasons]);
+    if(activePanel==='marketplace'&&signature===marketplaceSignature){
+      const clock=el('marketplaceCountdown');
+      if(clock.textContent!==countdown)clock.textContent=countdown;
+      return;
+    }
+    marketplaceSignature=signature;
+    const material=(key,amount,label)=>'<div class="market-material"><span>'+label+'</span>'+icon(key,48)+
+      '<strong>'+number(amount)+'</strong><small>'+resourceLabels[key]+'</small></div>';
+    const trades=offers.map(({slot,key,price,payment,reward,amount,remaining,limit},index)=>{
+      const reason=reasons[index];
+      const description='Trade '+number(price)+' '+resourceLabels[payment].toLowerCase()+' for '+number(amount)+' '+resourceLabels[reward].toLowerCase();
+      return '<li class="market-offer'+(remaining?'':' market-offer-sold-out')+'">'+
+        '<div class="market-exchange">'+material(payment,price,'You give')+icon('arrow',24)+
+        material(reward,amount,'You get')+'</div>'+
+        '<div class="market-offer-actions"><span class="market-offer-count">'+remaining+' of '+limit+' left</span>'+
+        button(remaining?'Trade':'Sold out','tradeAtMarket',{arg:slot,value:key,className:'primary market-trade',disabled:!!reason,aria:description})+
+        (reason&&remaining?'<span class="market-offer-note">'+esc(reason)+'</span>':'')+'</div></li>';
+    }).join('');
+    modal('Marketplace','<div class="market-reset">'+icon('clock',29)+'<span>New offers at midnight</span><time id="marketplaceCountdown" datetime="'+
+      new Date(resetAt).toISOString()+'">'+countdown+'</time></div><ul class="market-offers" aria-label="Daily trades">'+trades+'</ul>',[],'marketplace');
+    activePanel='marketplace';
+    el('dialogPanel').classList.add('marketplace-panel');
   }
   function updateQuestCountdown(resetAt){
     const countdown=el('dailyQuestCountdown');
@@ -926,9 +1244,51 @@ const UI=(()=>{
       missingGold?'<p class="daily-reward-note">Make room for '+number(missingGold)+' more gold to claim this chest.</p>':
       '<p class="daily-reward-note">A new chest arrives at local midnight.</p>';
     modal('Daily reward','<div class="daily-reward-display"><div class="daily-reward-art">'+icon('dailyChest',124)+'</div>'+
-      '<ul class="daily-reward-prizes" aria-label="Chest rewards">'+items+'</ul></div>'+action+next,[],'dailyChest');
+      '<ul class="daily-reward-prizes" aria-label="Chest rewards">'+items+'</ul></div>'+action+next+
+      button('Redeem code','rewardCode',{className:'reward-code-entry'}),[],'dailyChest');
     activePanel='dailyReward';
     el('dialogPanel').classList.add('daily-reward-panel');
+  }
+  function showRewardCode(){
+    const reason=sandboxResources?'Switch to Survival to redeem codes.':!CloudVillage.verified?'Sign in to redeem a code.':'';
+    const form=reason?'<p class="notice">'+esc(reason)+'</p>':
+      '<form class="reward-code-form"><label for="rewardCodeInput">Reward code</label><div class="friends-field">'+
+      '<input id="rewardCodeInput" type="text" required maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false">'+
+      '<button class="ui-button primary" type="submit">Redeem</button></div>'+
+      '<p class="reward-code-status" role="status"></p><div class="reward-code-items" hidden></div></form>';
+    modal('Redeem code',form+button('Back to daily reward','dailyReward'),[],'dailyChest');
+    activePanel='rewardCode';
+    const entry=el('panelbody').querySelector('.reward-code-form');
+    if(!entry)return;
+    const input=el('rewardCodeInput'),submit=entry.querySelector('button'),status=entry.querySelector('[role="status"]');
+    const items=entry.querySelector('.reward-code-items');
+    const back=el('panelbody').querySelector('[data-ui-action="dailyReward"]'),close=el('close');
+    let attempt=null;
+    entry.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled)return;
+      const code=input.value.trim().toUpperCase();
+      if(attempt?.code!==code)attempt={code,id:crypto.randomUUID()};
+      const rect=submit.getBoundingClientRect();
+      const origin=rect.width&&rect.height?gameViewport.point(rect.left+rect.width/2,rect.top+rect.height/2):null;
+      input.disabled=submit.disabled=back.disabled=close.disabled=true;
+      status.textContent='Redeeming…';items.hidden=true;
+      el('dialogPanel').focus({preventScroll:true});
+      try{
+        const reward=await CloudVillage.redeemRewardCode(code,attempt.id,origin);
+        status.textContent='Reward added to your island.';
+        items.innerHTML=costMarkup(reward,{reward:true});items.hidden=false;
+        input.value='';attempt=null;
+      }catch(error){
+        status.textContent=error.message;
+      }finally{
+        input.disabled=submit.disabled=back.disabled=false;
+        if(entry.isConnected&&activePanel==='rewardCode'){
+          close.disabled=false;
+          if(!villageLoading)input.focus({preventScroll:true});
+        }
+      }
+    };
   }
   function showDailyQuests(board=ensureDailyQuests()){
     const resetAt=dailyQuestResetAt(board.day),signature=JSON.stringify([board.day,board.level,board.quests,state.pendingMilestones,!!completedStatueWorkshop('sculptor'),state.level]);
@@ -991,7 +1351,7 @@ const UI=(()=>{
   }
   function nextBuilderMessage(total){
     const level=total*5+1;
-    return level<=buildingLevelCap('hq')?'Next builder at Headquarters level '+level+'.':'All builder slots unlocked.';
+    return level<=MAX_BUILDING_LEVEL?'Next builder at Headquarters level '+headquartersTier(level)+'.':'All builder slots unlocked.';
   }
   function showPopulation(){
     const {residents,limit,housing,food}=populationInfo(),builders=builderInfo().total;
@@ -1019,8 +1379,9 @@ const UI=(()=>{
   function showBuilders(){
     const info=builderInfo(),now=Date.now();
     const jobs=state.buildings.filter(b=>b.buildEndsAt>now).map(b=>'<div class="section-heading"><h3>'+esc(types[b.type].name)+'</h3><small>Level '+b.l+'</small></div>'+jobMarkup(b));
+    if(state.gunboat?.buildEndsAt>now)jobs.push('<div class="section-heading"><h3>Gunboat refit</h3></div><div class="job-card">'+landingCraftProgress(state.gunboat)+jobFinishMarkup(state.gunboat)+'</div>');
     for(const craft of state.landingCraft){
-      if(craft.buildEndsAt>now)jobs.push('<div class="section-heading"><h3>Landing craft</h3><small>Berth '+craft.berth+'</small></div><div class="job-card">'+landingCraftProgress(craft)+'</div>');
+      if(craft.buildEndsAt>now)jobs.push('<div class="section-heading"><h3>Landing craft</h3><small>Berth '+craft.berth+'</small></div><div class="job-card">'+landingCraftProgress(craft)+jobFinishMarkup(craft)+'</div>');
     }
     modal('The builders’ lodge','<div class="army-hero">'+icon('build',72)+'<div><h3>Ready to build</h3><div class="army-count">'+info.free+' <small>/ '+info.total+' available</small></div><p>'+nextBuilderMessage(info.total)+'</p></div></div>'+(jobs.length?'<div class="section-heading"><h3>Work in progress</h3></div>'+jobs.join(''):'<p class="notice">Your builders are ready for a new project.</p>')+button('Choose your next building','catalog',{icon:'build',className:'primary full large'}));
     activePanel='builders';
@@ -1028,60 +1389,223 @@ const UI=(()=>{
   function landingCraftProgress(craft){
     const remaining=Math.max(0,craft.buildEndsAt-Date.now()),total=craft.jobDuration||landingCraftSeconds*1000;
     const progress=Math.max(0,1-remaining/total)*100;
-    return '<div class="job-head"><span>Under construction</span><span data-countdown="'+craft.buildEndsAt+'">'+duration(remaining/1000)+'</span></div>'+
+    const label=craft.upgradeTo?'Upgrading to level '+craft.upgradeTo:'Under construction';
+    return '<div class="job-head"><span>'+label+'</span><span data-countdown="'+craft.buildEndsAt+'">'+duration(remaining/1000)+'</span></div>'+
       '<div class="job-track"><i data-job-progress="'+craft.buildEndsAt+'" data-job-duration="'+total+'" style="width:'+progress+'%"></i></div>';
   }
-  function troopImage(type,className){
-    const model=landingTroopSprite(type);
+  function troopImage(type,className,usePortrait=false){
+    const {character,artwork}=landingTroops[type];
+    const image=troopArtwork[artwork]?.[usePortrait?'icons':'previews'];
+    if(image)return '<img class="'+className+(usePortrait?' troop-character-art':'')+'" src="'+image+'" alt="" decoding="async">';
+    if(usePortrait&&character)return '<img class="'+className+' troop-character-art" src="'+raiderPortraitArt[character]+'" alt="" decoding="async">';
+    const model=landingTroopSprite(type,0,usePortrait?6:12);
     model.url ||= model.cv.toDataURL('image/png');
     return '<img class="'+className+'" src="'+model.url+'" alt="">';
   }
-  function showLandingCraft(berth,choice=null,count=null){
+  function gunboatAbilityIcon(type){
+    const image=gunboatArtwork[type];
+    return image?'<img class="gunboat-ability-art" src="'+image+'" alt="" draggable="false">':icon(gunboatAbilities[type].icon,56);
+  }
+  function gunboatAbilityEffect(type,value){
+    if(type==='artillery'||type==='barrage')return number(Math.round(value*gunboatDamageScale))+
+      (type==='barrage'?' damage per rocket':' damage');
+    if(type==='critters')return number(value)+' critters';
+    if(type==='medkit')return number(value*gunboatMedkitPulses)+' healing per troop';
+    return number(value)+' s';
+  }
+  function showGunboatAbility(type){
+    const info=gunboatResearchInfo(type);
+    if(!info)return;
+    const ability=gunboatAbilities[type],signature=JSON.stringify([type,info]);
+    if(activePanel==='gunboatAbility'&&signature===gunboatAbilitySignature)return;
+    activeGunboatAbility=type;
+    gunboatAbilitySignature=signature;
+    const {level,current,next,pending,locked}=info;
+    const effect=gunboatAbilityEffect(type,current.value),nextEffect=next?gunboatAbilityEffect(type,next.value):'';
+    const rows=Array.from({length:gunboatAbilityCap(type,MAX_BUILDING_LEVEL)},(_,index)=>{
+      const rank=index+1,tier=gunboatAbilityTier(type,rank);
+      return '<tr'+(!locked&&rank===level?' aria-current="true"':'')+'><th scope="row">'+rank+'</th><td>'+
+        gunboatAbilityEffect(type,tier.value)+'</td><td>'+tier.hq+'</td></tr>';
+    }).join('');
+    const research=pending?.type===type?'<div class="job-card"><div class="job-head"><b>Researching level '+pending.level+'</b>'+
+      '<span data-countdown="'+pending.endsAt+'">'+duration((pending.endsAt-Date.now())/1000)+'</span></div>'+
+      '<div class="job-track"><i data-job-progress="'+pending.endsAt+'" data-job-duration="'+next.minutes*60000+'"></i></div></div>':
+      next&&!locked?'<div class="gunboat-research-action">'+button('Research level '+(level+1)+' '+costMarkup(info.cost),
+        'researchGunboatAbility',{arg:type,value:level,className:'primary',disabled:!info.allowed})+
+      '<span>'+duration(next.minutes*60)+'</span></div>':'';
+    const reason=info.reason&&pending?.type!==type?'<p class="notice">'+esc(info.reason)+'</p>':'';
+    modal(ability.name,button('Back to Gunboat','craftInfo',{arg:'gunboat',value:'abilities',className:'gunboat-back'})+
+      '<div class="gunboat-detail"><div class="gunboat-detail-art">'+gunboatAbilityIcon(type)+'</div>'+
+      '<div><p class="dialog-copy">'+esc(ability.description)+'</p><div class="gunboat-effect"><span>'+
+      (locked?'Level 1 preview':'Level '+level)+'</span><strong>'+effect+'</strong></div>'+
+      (next&&!locked?'<div class="gunboat-effect"><span>Level '+(level+1)+'</span><strong>'+nextEffect+'</strong></div>':'')+
+      '<div class="gunboat-effect"><span>Energy cost</span><strong>'+ability.cost+' · +'+ability.reuse+' per use</strong></div></div></div>'+
+      research+reason+'<details class="gunboat-level-table"><summary>All levels</summary>'+
+      '<table><thead><tr><th scope="col">Level</th><th scope="col">Effect</th><th scope="col">HQ</th></tr></thead><tbody>'+
+      rows+'</tbody></table></details>',[],'harbour');
+    el('dialogPanel').classList.add('building-panel');
+    activePanel='gunboatAbility';
+  }
+  function showLandingCraftInfo(berth,expandAbilities=false){
+    const craft=vesselAt(berth);
+    if(!craft)return;
+    const gunboat=berth==='gunboat',name=gunboat?'Gunboat':'Landing Craft';
+    const level=gunboat?craft.l:landingCraftLevel(craft),tier=gunboat?currentGunboatTier():harbourTier();
+    const hq=headquartersProgress(),signature=JSON.stringify([berth,craft,tier,gunboat?hq:0]);
+    if(activePanel==='craftInfo'&&signature===craftInfoSignature&&!expandAbilities)return;
+    const abilitiesOpen=expandAbilities||(activePanel==='craftInfo'&&!!el('vesselAbilityMenu')?.open);
+    selectedBerth=berth;
+    craftInfoSignature=signature;
+    const squad=craft.squad,troop=landingTroops[squad?.type];
+    const capacity=landingDeckCapacity(level),used=troop?squad.count*troop.space:0;
+    const statLabel=gunboat?'Starting energy':'Troop capacity';
+    const amount=gunboat?number(gunboatEnergy(level)):number(used)+' / '+number(capacity);
+    const description=gunboat?
+      'The Gunboat supports your troops with artillery, battlefield supplies, and flares that direct movement. Upgrade your Headquarters to unlock more abilities and refit the Gunboat to start raids with more energy. Each enemy building you destroy adds 3 energy.':
+      'Each Landing Craft ferries one squad to the beach during a raid. Upgrade the craft to add deck space and carry more troops.';
+    let abilities='';
+    if(gunboat){
+      const levels=readyGunboatAbilityLevels(craft,hq);
+      const cards=Object.entries(gunboatAbilities).map(([type,ability])=>{
+        const locked=ability.hq>hq,level=levels[type]??1;
+        const status=locked?'Unlocks at HQ '+ability.hq:craft.abilityResearch?.type===type?'Researching level '+(level+1):'Level '+level;
+        return button(gunboatAbilityIcon(type)+'<span><strong>'+esc(ability.name)+'</strong><small>'+
+          (locked?icon('lock',14):'')+status+'</small></span>',
+          'gunboatAbility',{arg:type,className:'gunboat-ability-button'+(locked?' locked':''),aria:ability.name+', '+status});
+      }).join('');
+      abilities='<details id="vesselAbilityMenu" class="vessel-ability-menu"'+(abilitiesOpen?' open':'')+'>'+
+        '<summary>Gunboat abilities</summary><div class="gunboat-ability-grid">'+cards+'</div></details>';
+    }
+    modal(gunboat?name:name+' · Berth '+berth,'<div class="building-overview">'+
+      '<div class="building-stage"><div class="building-preview-label">Level '+level+'</div>'+
+      modelImage(gunboat?'harbourBoat':'landingCraft',tier,name)+'</div><div class="building-details">'+
+      '<table class="building-stats"><caption class="visually-hidden">'+name+' stats</caption><tbody><tr><th scope="row">'+
+      icon(gunboat?'raidEnergy':'army',23)+statLabel+'</th><td>'+amount+'</td></tr></tbody></table>'+
+      (gunboat?'':'<p class="vessel-squad">'+esc(troop?squad.count+' × '+troop.name:'Empty deck')+'</p>')+
+      (craft.buildEndsAt?'<div class="job-card">'+landingCraftProgress(craft)+'</div>':'')+
+      '</div></div><p class="building-description">'+description+'</p>'+abilities,[],gunboat?'harbour':'info');
+    activePanel='craftInfo';
+    el('dialogPanel').classList.add('building-panel','vessel-info-panel');
+    if(expandAbilities)requestAnimationFrame(()=>el('vesselAbilityMenu')?.querySelector('summary')?.focus({preventScroll:true}));
+  }
+  function showLandingCraftUpgrade(berth){
+    const craft=vesselAt(berth),gunboat=berth==='gunboat';
+    const name=gunboat?'Gunboat':'Landing Craft',model=gunboat?'harbourBoat':'landingCraft';
+    const tier=gunboat?currentGunboatTier():harbourTier(),capacityAt=gunboat?gunboatEnergy:landingDeckCapacity;
+    if(!craft)return;
+    if(activePanel==='craftUpgrade'&&selectedBerth===berth&&craftUpgradeInProgress&&!craft.buildEndsAt)
+      return showLandingCraftInfo(berth);
+    const info=landingCraftUpgradeInfo(craft,gunboat);
+    const signature=JSON.stringify([berth,info,headquartersProgress(),craft.buildEndsAt]);
+    if(activePanel==='craftUpgrade'&&signature===craftUpgradeSignature)return;
+    selectedBerth=berth;
+    craftUpgradeSignature=signature;
+    craftUpgradeInProgress=!!craft.buildEndsAt;
+    if(craft.buildEndsAt){
+      modal(gunboat?'Gunboat refit':'Landing Craft · Berth '+berth,'<div class="craft-construction">'+modelImage(model,tier,name)+
+        '<div class="job-card">'+landingCraftProgress(craft)+jobFinishMarkup(craft)+'</div></div>',[],'harbour');
+      activePanel='craftUpgrade';
+      el('dialogPanel').classList.add('building-panel');
+      return;
+    }
+    const troopGains=gunboat?'':Object.entries(landingTroops).flatMap(([type,troop])=>{
+      const gain=landingSquadCapacity(type,info.nextLevel)-landingSquadCapacity(type,info.level);
+      if(!gain||troop.unlock>Math.max(headquartersProgress(),info.nextLevel))return [];
+      return ['<li>'+troopImage(type,'unlock-troop',true)+'<strong>'+esc(troop.name)+'</strong><small>+'+gain+' per craft</small></li>'];
+    }).join('');
+    const header=info.maxed?name+' · Max level':'Upgrade '+name+' to Level '+info.nextLevel;
+    const capacity=capacityAt(info.level),next=capacityAt(info.nextLevel);
+    modal(header,'<div class="craft-upgrade-layout"><div class="craft-construction">'+modelImage(model,tier,name)+
+      '<p class="dialog-copy">'+(gunboat?'':'Berth '+berth+' · ')+'Level '+info.level+'</p></div><div>'+
+      '<table class="building-stats"><caption class="visually-hidden">'+name+' upgrade stats</caption><tbody><tr><th scope="row">'+icon(gunboat?'raidEnergy':'army',23)+
+      (gunboat?'Starting energy':'Troop capacity')+'</th><td>'+capacity+(info.maxed?'':' → '+next)+'</td>'+
+      (info.maxed?'':'<td><span class="stat-gain">+'+(next-capacity)+'</span></td>')+'</tr>'+
+      (info.xp?'<tr><th scope="row" colspan="2">Experience points</th><td><span class="stat-gain">+'+info.xp+'</span></td></tr>':'')+
+      '</tbody></table>'+
+      (troopGains?'<section class="hq-unlocks"><h3>Carries more</h3><ul class="hq-unlock-grid">'+troopGains+'</ul></section>':'')+
+      '</div></div>'+
+      (info.maxed?'':workChoices(info,'Upgrade','upgradeCraft','instantCraftUpgrade',berth,info.level,'upgrade')),[],'harbour');
+    activePanel='craftUpgrade';
+    el('dialogPanel').classList.add('building-panel');
+  }
+  function showLandingCraft(berth){
     const craft=landingCraftAt(berth);
     if(!craft)return;
-    const capacity=landingCraftCapacity(),current=craft.squad,loaded=current?landingTroops[current.type]:null;
-    const type=choice||current?.type||'infantry',troop=landingTroops[type];
-    const troopStats=landingTroopStats(type);
-    const max=Math.floor(capacity/troop.space);
-    const affordable=sandboxResources?max:Math.floor((state.res.gold+(current?.paid||0))/troop.gold);
-    count=Math.max(1,Math.min(max,count??(current?.type===type?current.count:Math.min(max,affordable))));
-    const signature=JSON.stringify([berth,type,count,craft,state.res.gold,state.level,sandboxResources,!!editSession]);
+    if(craft.buildEndsAt&&!craft.upgradeTo)return showLandingCraftInfo(berth);
+    const level=landingCraftLevel(craft),current=craft.squad;
+    const signature=JSON.stringify([berth,level,current,state.res.gold,constructionHeadquarters(),sandboxResources,!!editSession,craft.buildEndsAt]);
     if(activePanel==='craft'&&signature===craftPanelSignature)return;
-    selectedBerth=berth;selectedTroop=type;squadAmount=count;craftPanelSignature=signature;
-    if(craft.buildEndsAt){
-      modal('Landing Craft · Berth '+berth,'<div class="craft-construction">'+modelImage('landingCraft',1,'Landing Craft')+
-        '<div class="job-card">'+landingCraftProgress(craft)+'</div></div>',[],'harbour');
-    }else{
-      const used=loaded?loaded.space*current.count:0;
-      const quote=landingSquadQuote(craft,type,count),release=landingSquadQuote(craft,'',0);
-      const roster=Object.entries(landingTroops).map(([key,unit])=>{
-        const locked=constructionHeadquarters()<unit.unlock,selected=type===key;
-        const requirement='Headquarters level '+unit.unlock;
-        const meta=locked?icon('lock',15)+esc('HQ '+unit.unlock):icon('army',16)+unit.space+' / troop';
-        return '<button type="button" class="troop-option'+(locked?' is-locked':'')+'" data-ui-action="previewSquad" data-ui-arg="'+key+
-          '" aria-pressed="'+selected+'" aria-label="'+esc(unit.name+(locked?', requires '+requirement:', '+unit.space+' deck spaces each'))+'">'+
-          '<span class="troop-option-art">'+troopImage(key,'troop-mini')+'</span><strong>'+esc(unit.name)+'</strong><span>'+meta+'</span></button>';
-      }).join('');
-      const cost=quote.cost?costMarkup({gold:quote.cost}):quote.refund?'<span class="troop-refund">+'+number(quote.refund)+' gold back</span>':'<span>Free</span>';
-      const action=quote.reason==='Squad is already up to date'?'Squad loaded':'Load squad';
-      modal('Landing Craft · Berth '+berth,'<div class="troop-manifest"><span>'+icon('harbour',25)+
-        '<strong>'+esc(loaded?current.count+' × '+loaded.name:'Empty deck')+'</strong></span><span>'+
-        icon('army',24)+'<strong>'+used+' / '+capacity+' spaces</strong></span></div>'+
-        '<div class="troop-picker"><div class="troop-preview"><div class="troop-portrait troop-'+type+'">'+troopImage(type,'troop-hero')+'</div>'+
-        '<div class="troop-info"><small>'+esc(troop.role)+'</small><h3>'+esc(troop.name)+'</h3><p>'+esc(troop.description)+'</p>'+
-        '<p class="troop-statline">'+number(troopStats.health)+' health'+(troopStats.damage?' · '+number(troopStats.damage)+' damage':'')+'</p>'+
-        '<div class="troop-depth">'+icon('army',21)+'<span>'+count*troop.space+' of '+capacity+' spaces</span></div></div></div>'+
-        '<div class="troop-roster"><h3>Choose troops</h3><div class="troop-options" role="group" aria-label="Troop types">'+roster+'</div></div></div>'+
-        '<div class="troop-order"><div class="troop-quantity" role="group" aria-label="Squad size">'+
-        button('−','squadAmount',{arg:-1,disabled:count<=1,aria:'Remove one troop'})+
-        '<output aria-live="polite" aria-label="Troop count">'+count+'</output>'+
-        button('+','squadAmount',{arg:1,disabled:count>=max,aria:'Add one troop'})+'</div>'+
-        button(esc(action)+(quote.allowed?'<span class="troop-action-price">'+cost+'</span>':''),'loadSquad',{className:'primary troop-load',disabled:!quote.allowed})+
-        (current?button('Unload','unloadSquad',{disabled:!release.allowed}):'')+
-        (quote.reason&&action!=='Squad loaded'?'<p class="troop-requirement">'+esc(quote.reason)+'</p>':'')+'</div>',[],'harbour');
-    }
+    selectedBerth=berth;craftPanelSignature=signature;
+
+    const roster=Object.entries(landingTroops).map(([type,troop])=>{
+      const count=landingSquadCapacity(type,level),quote=landingSquadQuote(craft,type,count);
+      const sameType=current?.type===type,full=sameType&&current.count===count;
+      const description=full?'Already loaded':quote.reason;
+      const price=quote.cost?costMarkup({gold:quote.cost}):
+        quote.refund?'<span>+'+number(quote.refund)+' gold back</span>':'<span>Free</span>';
+      const label=sameType?'Fill craft':current?'Change troops':'Load squad';
+      const status=quote.allowed?'<span>'+label+'</span>'+price:
+        esc(description)+(quote.reason==='Not enough gold'?price:'');
+      const card='<span class="troop-choice-art">'+troopImage(type,'troop-choice-portrait',true)+
+        (count?'<span class="troop-choice-count">× '+count+'</span>':'')+'</span>'+
+        '<span class="troop-choice-copy"><strong>'+esc(troop.name)+'</strong>'+
+        '<span class="troop-choice-status">'+status+'</span></span>';
+      const aria=troop.name+' · '+(quote.allowed?label+' with '+count+' for '+
+        (quote.cost?number(quote.cost)+' gold':quote.refund?number(quote.refund)+' gold back':'free'):description);
+      return '<li class="troop-choice'+(quote.allowed?'':' is-unavailable')+(sameType?' is-loaded':'')+'">'+
+        button(card,'loadSquad',{arg:type,value:count,className:'troop-choice-load',disabled:!quote.allowed,aria})+
+        button('','troopInfo',{arg:type,className:'troop-choice-info',icon:'info',iconSize:26,aria:'About '+troop.name})+'</li>';
+    }).join('');
+    modal('Choose Troops','<ul class="troop-options" aria-label="Troop types">'+roster+'</ul>',[],'harbour');
     activePanel='craft';
     el('dialogPanel').classList.add('troop-panel');
+  }
+  function showTroopInfo(type){
+    if(!Object.hasOwn(landingTroops,type))return;
+    const troop=landingTroops[type],stats=landingTroopStats(type);
+    const statValue=(base,value)=>number(base)+(value>base?' <small class="stat-gain">+'+number(value-base)+'</small>':'');
+    const statsRows=[
+      ['Health','health',statValue(troop.health,stats.health)],
+      ['Unit size','army',troop.space+(troop.space===1?' space':' spaces')],
+      ['Training cost','gold',number(troop.gold)+' gold'],
+      ['Training time','clock','Instant'],
+      ['Movement speed','move',troop.pace],
+      [troop.healing?'Heal range':'Range','raidFlare',troop.reach],
+      troop.healing?['Healing / sec','raidMedkit',number(troop.healing)]:['Damage / sec','raidArtillery',statValue(troop.damage,stats.damage)],
+      ...(troop.healOnHit?[['Health restored per hit','raidMedkit',number(troop.healOnHit)]]:[])
+    ].map(([label,symbol,value])=>'<tr><th scope="row">'+icon(symbol,22)+esc(label)+'</th><td>'+value+'</td></tr>').join('');
+    modal(troop.name,button('Back to troops','troopPicker',{arg:type,className:'troop-detail-back',icon:'arrow',iconSize:20})+
+      '<div class="troop-detail"><div class="troop-detail-portrait">'+troopImage(type,'troop-detail-art')+
+      '<strong class="troop-detail-level">Level 1</strong></div><div class="troop-detail-copy">'+
+      '<table class="building-stats"><caption class="visually-hidden">Level 1 '+esc(troop.name)+' stats</caption>'+
+      '<tbody>'+statsRows+'</tbody></table><div class="troop-detail-role"><h3>'+esc(troop.role)+'</h3>'+
+      '<p>'+esc(troop.description)+'</p></div></div></div>');
+    activePanel='troopInfo';
+    el('dialogPanel').classList.add('troop-panel','troop-detail-panel');
+  }
+  function updateReinforcement(){
+    const quote=landingReinforcementQuote();
+    const hidden=!quote.orders.length||!!editSession;
+    el('reinforceHome').hidden=el('reinforceMap').hidden=hidden;
+    if(activePanel==='reinforce'){
+      if(hidden)closeModal();else showReinforcement(quote);
+    }
+  }
+  function showReinforcement(quote=landingReinforcementQuote()){
+    if(!quote.orders.length||editSession)return;
+    const confirmed=JSON.stringify(quote.orders),signature=JSON.stringify([confirmed,quote.reason]);
+    if(activePanel==='reinforce'&&signature===reinforcementSignature)return;
+    const troops=new Map();
+    for(const {type,missing} of quote.orders)troops.set(type,(troops.get(type)||0)+missing);
+    const list=Array.from(troops,([type,count])=>'<li class="reinforcement-troop">'+
+      troopImage(type,'reinforcement-art',true)+'<span>'+esc(landingTroops[type].name)+'</span><strong>× '+number(count)+'</strong></li>').join('');
+    modal('Reinforce all crafts','<p class="reinforcement-intro">Would you like to reinforce your crafts with these troops?</p>'+
+      '<ul class="reinforcement-troops">'+list+'</ul>'+
+      button('Reinforce'+costMarkup({gold:quote.gold},{freeLabel:'Free'}),'confirmReinforcement',{
+        arg:confirmed,className:'primary reinforcement-confirm',disabled:!!quote.reason
+      })+(quote.reason?'<p class="reinforcement-note">'+esc(quote.reason)+'</p>':''),[],'army');
+    activePanel='reinforce';reinforcementSignature=signature;
+    el('dialogPanel').classList.add('reinforcement-panel');
   }
   function storageHint(text,model){
     return '<div class="storage-hint">'+(model?'<span aria-hidden="true">'+modelImage(model)+'</span>':'')+'<p>'+esc(text)+'</p></div>';
@@ -1090,10 +1614,10 @@ const UI=(()=>{
     const amount=state.res[key],cap=resourceCaps()[key],rate=resourceRates()[key];
     const label=resourceLabels[key],unlimited=!Number.isFinite(cap);
     const producers=state.buildings.filter(b=>types[b.type].yield===key);
-    const sources=producers.filter(b=>!b.buildEndsAt),trade=key==='stone'?stoneTrade():null;
+    const sources=producers.filter(b=>!b.buildEndsAt),market=key==='stone'&&marketBuildingLevel()>0;
     const vault=raidableResources.includes(key)?activeVault():null;
     const exposure=vault&&!sandboxResources?homeRaidExposure(key,vault):null;
-    const signature=JSON.stringify([key,amount,cap,rate,producers.length,sources.map(b=>[b.type,b.l,b.storedYield]),trade,sandboxResources,
+    const signature=JSON.stringify([key,amount,cap,rate,producers.length,sources.map(b=>[b.type,b.l,b.storedYield]),market,sandboxResources,
       exposure?.fullReserve,exposure?.coverage,exposure?.protected,exposure?.atRisk]);
     if(activePanel==='resources'&&signature===storageSignature)return;
     activeResource=key;storageSignature=signature;
@@ -1127,12 +1651,12 @@ const UI=(()=>{
     }else if(key==='stone'){
       html+=storageHint('Build a Stone Quarry or clear boulders to gather stone.','rock');
     }else{
-      const guides={gold:['Build a Residence or Gold Mine to earn gold.','cottage'],wood:['Build a Sawmill to produce planks.','lumber'],
+      const guides={gold:['Build a Residence or Gold Mine to earn gold.','cottage'],wood:['Build a Sawmill to produce wood.','lumber'],
         wheat:['Build a Farm to grow wheat.','farm'],iron:['Build an Iron Mine to produce iron.','ironmine']};
       html+=storageHint(...guides[key]);
     }
-    if(trade&&!trade.available)html+=storageHint('Build a Market to buy stone with gold.','market');
-    if(trade?.available&&!sandboxResources)actions.push(button('Buy '+number(trade.amount||2500)+' stone · '+number(trade.cost.gold||5000)+' gold','buyStone',{icon:'stone',iconSize:32,className:'primary full',disabled:!trade.amount}));
+    if(key==='stone'&&!market)html+=storageHint('Build a Market to trade for stone.','market');
+    if(market)actions.push(button('Open Marketplace','marketplace',{icon:'marketplace',iconSize:32,className:'primary full'}));
     if(unlimited||key==='stone')actions.push(button('View daily quests','dailyQuests',{icon:'flag',iconSize:34,className:'primary full'}));
     if(!unlimited)actions.push(button('View economy buildings','catalog',{arg:'economy',icon:'build',iconSize:34,className:'full'}));
     html+='<div class="storage-actions">'+actions.join('')+'</div></div>';
@@ -1149,45 +1673,23 @@ const UI=(()=>{
     const viewport=window.visualViewport;
     if(!viewport)return;
     const layer=el('interfaceLayer');
-    let lastTop=0,lastBottom=0;
+    let lastInsets='';
     const update=()=>{
       const unzoomed=Math.abs(viewport.scale-1)<.01;
       const top=unzoomed?Math.max(0,Math.round(viewport.offsetTop)):0;
       const bottom=unzoomed?Math.max(0,Math.round(window.innerHeight-viewport.height-top)):0;
-      if(top!==lastTop)layer.style.setProperty('--visible-top',top+'px');
-      if(bottom!==lastBottom)layer.style.setProperty('--visible-bottom',bottom+'px');
-      lastTop=top;lastBottom=bottom;
+      const insets=gameViewport.sideways?[0,bottom,0,top]:[top,0,bottom,0];
+      if(lastInsets===insets.join(','))return;
+      lastInsets=insets.join(',');
+      ['top','right','bottom','left'].forEach((edge,i)=>layer.style.setProperty('--visible-'+edge,insets[i]+'px'));
     };
     viewport.addEventListener('resize',update);
     viewport.addEventListener('scroll',update);
     window.addEventListener('resize',update);
     update();
   }
-  function setupLandscapeApp(){
-    if(!navigator.standalone&&!matchMedia('(display-mode: standalone) and (any-pointer: coarse)').matches)return;
-    const portrait=matchMedia('(orientation: portrait)');
-    const prompt=el('rotateScreen');
-    const updatePrompt=()=>{
-      if(portrait.matches&&!prompt.open)prompt.showModal();
-      if(!portrait.matches&&prompt.open)prompt.close();
-    };
-    const lockLandscape=()=>{
-      if(document.visibilityState==='visible')screen.orientation?.lock?.('landscape').catch(()=>{});
-    };
-    prompt.addEventListener('cancel',event=>event.preventDefault());
-    portrait.addEventListener('change',updatePrompt);
-    document.addEventListener('visibilitychange',lockLandscape);
-    lockLandscape();
-    updatePrompt();
-  }
   function init(){
     if(initialized)return;initialized=true;
-    if(location.protocol==='https:'||location.protocol==='http:'){
-      for(const [rel,href] of [['manifest','/manifest.webmanifest'],['apple-touch-icon','/rival-raiders-192.png']]){
-        const link=document.createElement('link');link.rel=rel;link.href=href;document.head.append(link);
-      }
-      setupLandscapeApp();
-    }
     applyUiSize();
     followVisualViewport();
     el('resources').innerHTML=resourceKeys.map(key=>'<button class="resource-card" data-resource="'+key+'" id="'+key+'Card" title="'+resourceLabels[key]+'"'+(key==='iron'?' hidden':'')+'>'+
@@ -1201,7 +1703,8 @@ const UI=(()=>{
       for(const [root,{visible,parts}] of uiTransitions)playTransition(root,visible,parts,false);
     });
     ArchipelagoView.init();
-    const bindings={villageHome:showVillageProfile,buildButton:()=>showCatalog('economy'),dailyRewardButton:()=>showDailyReward(),settingsButton:showSettings,objectivesButton:()=>showDailyQuests(),
+    const bindings={villageHome:()=>showProfileOverview(),buildButton:()=>showCatalog('economy'),dailyRewardButton:()=>showDailyReward(),settingsButton:showSettings,objectivesButton:()=>showDailyQuests(),
+      reinforceHome:()=>showReinforcement(),reinforceMap:()=>showReinforcement(),
       catalogBuild:()=>showCatalog('economy'),editBuild:()=>showCatalog('economy'),
       catalogEditLayout:()=>{
         closeModal();
@@ -1219,10 +1722,14 @@ const UI=(()=>{
     el('overlay').addEventListener('click',event=>{if(event.target===el('overlay'))closeModal();});
     document.addEventListener('keydown',event=>{
       if(!isModalOpen())return;
-      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeModal();return;}
+      if(event.key==='Escape'){
+        event.preventDefault();event.stopPropagation();
+        if(activePanel==='showroomViewer')showShowroom(showroomReturn);else closeModal();
+        return;
+      }
       if(event.key==='Tab'){
         const modes=el('catalogModes');
-        const nodes=Array.from(el('dialogPanel').querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],[tabindex="0"]'))
+        const nodes=Array.from(el('dialogPanel').querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],summary,[tabindex="0"]'))
           .filter(n=>!n.hidden&&(!modes.hidden||!modes.contains(n))&&(!n.getClientRects||n.getClientRects().length));
         const first=nodes[0],last=nodes.at(-1);
         if(!first){event.preventDefault();el('dialogPanel').focus();return;}
@@ -1232,7 +1739,9 @@ const UI=(()=>{
     });
     updateHUD();updatePlacement();updateEditToolbar();
   }
-  return {init,updateHUD,showCatalog,showBuilding,selectBuilding,selectObstacle,positionSpot,showSettings,showArmy,showBuilders,showLandingCraft,modal,closeModal,closeBuildingPanel,hideSelection,updatePlacement,updateEditToolbar,toast,refreshSelection,paintResourceMotion,resourceTarget,pulseResource,announceResourceChange:text=>{el('resourceStatus').textContent=text;},
-    isModalOpen,isCatalogOpen:()=>activePanel==='catalog',closeCatalog:()=>{if(activePanel==='catalog')closeModal();},costMarkup,escape:esc,duration};
+  return {init,updateHUD,showCatalog,showBuilding,selectBuilding,selectObstacle,selectLandingCraft,selectedLandingCraft,positionSpot,showSettings,showProfileOverview,updateCloudRecovery,showArmy,showBuilders,showLandingCraft,showLandingCraftUpgrade,showMarketplace,troopImage,modal,closeModal,closeBuildingPanel,hideSelection,updatePlacement,updateEditToolbar,toast,refreshSelection,paintResourceMotion,resourceTarget,pulseResource,announceResourceChange:text=>{el('resourceStatus').textContent=text;},
+    closeTroopPicker:berth=>{if(activePanel==='craft'&&selectedBerth===berth)closeModal(true);},
+    animateLandingRampClose:beginLandingRampClose,
+    isModalOpen,isCatalogOpen:()=>activePanel==='catalog',closeCatalog:()=>{if(activePanel==='catalog')closeModal();},costMarkup,gunboatAbilityIcon,escape:esc,duration};
 })();
 

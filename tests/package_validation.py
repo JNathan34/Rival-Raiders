@@ -34,14 +34,18 @@ def digest(data):
 game_bytes, full_bytes = GAME.read_bytes(), FULL.read_bytes()
 game, full = game_bytes.decode('utf-8'), full_bytes.decode('utf-8')
 assert full_bytes == game_bytes, 'Download paths contain different game builds'
-assert '<iframe' not in full and 'id="play"' not in full and 'id="menu"' not in full, 'A start screen still wraps the village'
-assert 'id="world"' in full and 'id="buildButton"' in full, 'The game does not open directly into a village'
-assert not any(marker in game for marker in ('/*__DAILY_QUESTS__*/', '/*__VISUAL_ENGINE__*/', '/*__UI_ENGINE__*/', '/*__ACTIONS__*/', '__ASSETS_JSON__'))
+assert '<iframe' not in full and 'id="play"' not in full and 'id="menu"' not in full
+assert '<body data-account-locked>' in full and 'id="requiredSignIn"' in full and 'class="interface-layer" inert' in full
+assert 'id="world"' in full and 'id="buildButton"' in full
+assert not any(marker in game for marker in ('/*__HEADQUARTERS_PROGRESSION__*/', '/*__PLAYER_PROGRESSION__*/', '/*__RAIDER_ROSTER__*/', '/*__DAILY_QUESTS__*/', '/*__VISUAL_ENGINE__*/', '/*__UI_ENGINE__*/', '/*__ACTIONS__*/', '__ASSETS_JSON__'))
 assert 'ASSETS.' not in game and 'ui-assets.json' not in game
 embedded_font = b64encode((ROOT / 'src/fonts/nunito-latin.woff2').read_bytes()).decode('ascii')
 assert f'url(data:font/woff2;base64,{embedded_font})' in game, 'The interface font must be available offline'
 assert '<title>Rival Raiders · Oakhaven</title>' in game
-for name, mime in [('harbour.webp', 'webp'), ('wordmark.webp', 'webp'), ('icon-64.png', 'png')]:
+portraits = sorted((ROOT / 'src/brand/portraits').glob('*.webp'))
+assert len(portraits) == 16
+for name, mime in [('harbour.webp', 'webp'), ('wordmark.webp', 'webp'), ('first-light.webp', 'webp'), ('icon-64.png', 'png'),
+                   *((f'portraits/{path.name}', 'webp') for path in portraits)]:
     artwork = b64encode((ROOT / 'src/brand' / name).read_bytes()).decode('ascii')
     assert f'data:image/{mime};base64,{artwork}' in game, f'{name} must be available offline'
 manifest = json.loads((ROOT / 'dist/manifest.webmanifest').read_text(encoding='utf-8'))
@@ -54,6 +58,14 @@ for key in ('gold', 'wood', 'stone', 'wheat', 'iron', 'gems'):
     uri = f'data:image/webp;base64,{artwork}'
     assert f'<image id="material-icon-{key}" width="64" height="64" href="{uri}"/>' in game
     assert game.count(uri) == 1, f'The {key} artwork should be embedded once'
+
+troop_art = ROOT / 'src/troop-art'
+for variant, count in [('icons', 8), ('previews', 7), ('sheets', 7), ('actions', 7)]:
+    images = list((troop_art / variant).glob('*.webp'))
+    assert len(images) == count
+    for path in images:
+        asset = b64encode(path.read_bytes()).decode('ascii')
+        assert game.count(f'data:image/webp;base64,{asset}') == 1, f'{path.name} must be embedded once'
 
 pages = {}
 for name, text in [('gameplay', game), ('full_game', full)]:
@@ -71,11 +83,11 @@ report = {
     'gameplay_bytes': len(game_bytes),
     'full_game_bytes': len(full_bytes),
     'download_paths_match': True,
-    'opens_directly_into_village': True,
+    'requires_google_sign_in': True,
     'legacy_cropped_ui_assets_absent': True,
     'pages': pages,
     'source_sha256': source_hashes,
 }
 output = ROOT / 'tests/package-validation.json'
 output.write_bytes((json.dumps(report, indent=2) + '\n').encode('utf-8'))
-print(json.dumps({key: report[key] for key in ('gameplay_sha256', 'download_paths_match', 'opens_directly_into_village', 'legacy_cropped_ui_assets_absent')}))
+print(json.dumps({key: report[key] for key in ('gameplay_sha256', 'download_paths_match', 'requires_google_sign_in', 'legacy_cropped_ui_assets_absent')}))

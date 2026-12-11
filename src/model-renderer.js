@@ -14,20 +14,62 @@ function daylightRgb(type,hex){
     : [luma+(r-luma)*1.18+10,luma+(g-luma)*1.18+9,luma+(b-luma)*1.18+7];
   return channels.map(channel=>Math.max(0,Math.min(255,Math.round(channel))));
 }
+function landingCraftLightColor(face,level,lights){
+  if(!lights||level===1&&lights==='green')return face.color;
+  // The lamps are baked into the vertex colours. Isolate their lenses from the fittings.
+  const lens=face.p.every(([x,y,z])=>{
+    if(level===1)return x>=1.888&&x<=1.992&&Math.abs(y)<=.168&&z>=.668&&z<=.677;
+    if(level===2)return x>=2.784&&x<=2.868&&y>=.353&&y<=.437&&z>=.541&&z<=.630;
+    return x>=3.350&&x<=3.381&&z>=.607&&z<=.641&&(Math.abs(y-.479)<=.030||Math.abs(y+.444)<=.030);
+  });
+  if(!lens)return face.color;
+  const shade=Math.max(parseInt(face.color.slice(1,3),16),parseInt(face.color.slice(3,5),16))/255;
+  const rgb=lights==='red'?[Math.min(255,shade*245+44),shade*60+4,shade*36+4]:
+    [shade*163,Math.min(255,shade*242+36),shade*55];
+  return '#'+rgb.map(channel=>Math.round(channel).toString(16).padStart(2,'0')).join('');
+}
+const landingRampMotionFrames=18;
+const utilityRampFaces=new Set(utilityRampFaceRanges.flatMap(([start,end])=>Array.from({length:end-start},(_,i)=>start+i)));
 function mesh(type, level=1, options={}) {
-  if(Object.hasOwn(harbourModels,type))return importedMesh(type,level,harbourModels);
-  if(Object.hasOwn(wildlifeModels,type)){
+  if(type==='landingCraft'&&(options.rotation||options.ramp||options.lights||options.rampStep)){
+    const progress=(options.rampStep??0)/landingRampMotionFrames;
+    const suppliedRamp=level===1&&(options.ramp||progress);
     const angle=(options.rotation||0)*Math.PI/6,cos=Math.cos(angle),sin=Math.sin(angle);
-    return importedMesh(type,level,wildlifeModels).map(face=>({
+    const [length,beam,height]=landingCraftModelScales[level-1];
+    const openAngle=Math.atan2(.91,.42)*(1-progress),utilityAngle=71*Math.PI/180*progress;
+    const openCos=options.ramp?.42:Math.cos(openAngle),openSin=options.ramp?.91:Math.sin(openAngle);
+    const utilityCos=Math.cos(utilityAngle),utilitySin=Math.sin(utilityAngle),extension=1-.48*progress;
+    return importedMesh(suppliedRamp?'landingCraftRampDown':type,level,harbourModels).map((face,index)=>({
+      ...face,color:landingCraftLightColor(face,level,options.lights),p:face.p.map(([x,y,z])=>{
+        if(suppliedRamp&&progress&&utilityRampFaces.has(index)){
+          // Raise the Utility ramp about its exported hinge as the panel retracts.
+          const dx=x-.158,dz=z-.372;
+          x=.164+(.158+dx*utilityCos+dz*utilitySin-.164)*extension;
+          z=.364+(.372-dx*utilitySin+dz*utilityCos-.364)*extension;
+        }else if(!suppliedRamp&&(options.ramp||progress)&&x<.24*length&&Math.abs(y)<.48*beam&&z>.46*height){
+          const dx=x-.233*length,dz=z-.467*height;
+          x=.233*length+dx*openCos-dz*openSin;z=.467*height+dx*openSin+dz*openCos;
+        }
+        return [x*cos-y*sin,x*sin+y*cos,z];
+      })
+    }));
+  }
+  if(type==='harbourBoat'&&options.rotation||Object.hasOwn(wildlifeModels,type)){
+    const angle=(options.rotation||0)*Math.PI/6,cos=Math.cos(angle),sin=Math.sin(angle);
+    return importedMesh(type,level,type==='harbourBoat'?harbourModels:wildlifeModels).map(face=>({
       ...face,p:face.p.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z])
     }));
   }
+  if(Object.hasOwn(harbourModels,type))return importedMesh(type,level,harbourModels);
   if(!naturalTypes.has(type))return buildingMesh(type,level,options);
   return Object.hasOwn(coastalModels,type)?importedMesh(type,level):natureMesh(type,level);
 }
 function modelSprite(type, level=1, mode='full', sampleOverride=0, options={}, cache=modelCache) {
   const ratio=naturalTypes.has(type)?3:sampleOverride||(scale*dpr<=4.2?MODEL_SAMPLE:8);
-  const key=type+':'+level+':'+mode+':'+ratio+':'+(options.mask??'')+':'+(options.rotation||0)+(options.yaw?':'+options.yaw:'');
+  const key=type+':'+level+':'+mode+':'+ratio+':'+(options.mask??'')+':'+(options.rotation||0)+(options.yaw?':'+options.yaw:'')+
+    (type==='hq'&&options.enemy?':enemy':'')+(type==='landingCraft'&&options.ramp?':ramp':'')+
+    (type==='landingCraft'&&options.rampStep?':ramp-'+options.rampStep:'')+
+    (type==='landingCraft'&&options.lights?':'+options.lights:'')+(options.kick?':kick':'');
   if(cache?.has(key)) return cache.get(key);
   const geometry=mesh(type,level,options);
   const isolatedPart=mode==='crops'||mode==='watch-cover';
@@ -35,14 +77,14 @@ function modelSprite(type, level=1, mode='full', sampleOverride=0, options={}, c
     mode==='preview'?geometry.concat(buildingPlateFaces(types[type].size)):
     geometry.filter(f=>isolatedPart?f.part===mode:mode!=='base'||!f.part);
   const outline=!naturalTypes.has(type)&&!isolatedPart;
-  const castShadow=cache&&mode!=='preview'&&mode!=='watch-cover'&&!options.yaw&&!Object.hasOwn(wildlifeModels,type);
+  const castShadow=cache&&mode!=='preview'&&mode!=='watch-cover'&&!options.yaw&&!options.rampStep&&!Object.hasOwn(wildlifeModels,type);
   const result=rasterModel(type,faces,ratio,outline,castShadow);
   cache?.set(key,result);return result;
 }
-function rasterModel(type,faces,ratio,outline,castShadow){
+function rasterModel(type,faces,ratio,outline,castShadow,project=projectModel,depthAt=p=>p[0]+p[1]+.8*p[2]){
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   for(const f of faces) for(const p of f.p) {
-    const [x,y]=projectModel(p);
+    const [x,y]=project(p);
     minX=Math.min(minX,x);maxX=Math.max(maxX,x);
     minY=Math.min(minY,y);maxY=Math.max(maxY,y);
   }
@@ -55,7 +97,7 @@ function rasterModel(type,faces,ratio,outline,castShadow){
   const W=cv.width,H=cv.height,im=ctx.createImageData(W,H),pixels=im.data;
   const depth=new Float32Array(W*H);depth.fill(-Infinity);
   for(const f of faces) {
-    const verts=f.p.map(p=>{const [x,y]=projectModel(p);return [(x-minX)*ratio,(y-minY)*ratio,p[0]+p[1]+.8*p[2]+(f.bias||0)];});
+    const verts=f.p.map(p=>{const [x,y]=project(p);return [(x-minX)*ratio,(y-minY)*ratio,depthAt(p)+(f.bias||0)];});
     const [r,g,b]=daylightRgb(type,f.color);
     for(let t=1;t<verts.length-1;t++) {
       const A=verts[0],B=verts[t],C=verts[t+1];
@@ -145,13 +187,13 @@ function buildingPreviewMode(type,level){
 }
 function art(type,level=1){const m=modelSprite(type,level,buildingPreviewMode(type,level),4);return m.url||(m.url=m.cv.toDataURL('image/png'));}
 function showroomArt(type,level){
-  const m=modelSprite(type,level,buildingPreviewMode(type,level),2,{},null);
+  const m=modelSprite(type,level,types[type]?buildingPreviewMode(type,level):'full',2,{},null);
   const preview=document.createElement('canvas');
   preview.width=304;preview.height=222;
-  const ctx=preview.getContext('2d'),size=types[type].size;
-  const factor=Math.min(1.42,274/m.w,166/Math.max(1,size*16-m.y));
+  const ctx=preview.getContext('2d');
+  const factor=Math.min(250/m.w,176/m.h,3.4);
   ctx.imageSmoothingQuality='high';
-  ctx.drawImage(m.cv,152+m.x*factor,175+(m.y-size*16)*factor,m.w*factor,m.h*factor);
+  ctx.drawImage(m.cv,(304-m.w*factor)/2,(222-m.h*factor)/2,m.w*factor,m.h*factor);
   return preview.toDataURL('image/png');
 }
 function objectModelOptions(o){

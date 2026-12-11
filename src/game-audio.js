@@ -89,7 +89,7 @@ const GameAudio=(()=>{
  }
  function syncMix(){
   if(!ctx)return;
-  const now=ctx.currentTime,visible=!document.hidden;
+  const now=ctx.currentTime,visible=!document.hidden&&villageRunning&&!villagePaused;
   musicLevel.gain.setTargetAtTime(visible?volumes.music/100*.72:0,now,.04);
   effectLevel.gain.setTargetAtTime(visible?volumes.effects/100*.86:0,now,.025);
   const playMusic=visible&&volumes.music>0&&ctx.state==='running';
@@ -123,7 +123,7 @@ const GameAudio=(()=>{
   else ctx.resume().then(syncMix,()=>{});
  }
  function unlock(event){
-  if(!event.isTrusted||event.repeat||(event.type==='pointerdown'&&event.pointerType!=='mouse'))return;
+  if(!villageRunning||villagePaused||document.hidden||!event.isTrusted||event.repeat||(event.type==='pointerdown'&&event.pointerType!=='mouse'))return;
   if(!ctx)prepare();
   resume();
  }
@@ -155,11 +155,19 @@ const GameAudio=(()=>{
    hit(time,489,.26,.17,473,'triangle');hit(time,1228,.22,.11,1220);hit(time+.092,829,.23,.15);texture(time,3050,.11,.16,2.5);
   },
   gems:time=>chime(time,[83,88,92,95],.15),
-  tap:time=>hit(time,490,.085,.087,370,'triangle'),
+  click(time){
+   hit(time,880,.052,.14,490,'triangle');texture(time,2250,.035,.09,2);
+  },
+  tap(time){
+   hit(time,530,.095,.15,350,'triangle');texture(time,1050,.052,.09,1.8);
+  },
   place(time){
    hit(time,175,.15,.23,76,'triangle');texture(time+.013,720,.13,.15);hit(time+.091,330,.16,.095,445);
   },
   complete:time=>chime(time,[62,66,69,74],.13),
+  raidShot:time=>texture(time,1150,.065,.08,1.3),
+  raidSlam(time){hit(time,155,.12,.09,66,'triangle');texture(time,460,.10,.05,1.3);},
+  raidBlast(time){hit(time,118,.15,.095,46,'triangle');texture(time,340,.19,.14,1.3);},
   reward:time=>chime(time,[69,74,78,81],.16),
   chop(time){
    hit(time,201,.105,.18,95,'triangle');texture(time,940,.12,.23,1.2);
@@ -170,7 +178,7 @@ const GameAudio=(()=>{
   }
  };
  function play(cue,delay=0){
-  if(!ctx||!volumes.effects||document.hidden||!Object.hasOwn(cues,cue))return;
+  if(!ctx||!volumes.effects||!villageRunning||villagePaused||document.hidden||!Object.hasOwn(cues,cue))return;
   const time=ctx.currentTime+.012+delay;
   if(Math.abs(time-(lastCue.get(cue)??-1))<.038)return;
   lastCue.set(cue,time);
@@ -182,6 +190,16 @@ const GameAudio=(()=>{
    if(amount>0)play(resource,delay+index++*.12);
   }
  }
+ function playControl(event,selector){
+  if(!event.isTrusted||!volumes.effects)return;
+  const control=event.target.closest?.(selector);
+  if(!control||control.matches(':disabled')||control.closest('[inert],[aria-disabled="true"]'))return;
+  if(ctx?.state!=='running')unlock(event);
+  play('click');
+ }
+ // Delegate in capture so controls that rebuild their panel still get feedback.
+ document.addEventListener('click',event=>playControl(event,'button,a[href],summary,input[type="checkbox"],input[type="radio"]'),true);
+ document.addEventListener('change',event=>playControl(event,'select'),true);
  function setVolume(channel,value){
   if(!Object.hasOwn(volumes,channel))return;
   volumes[channel]=normalize(value,volumes[channel]);
@@ -189,5 +207,5 @@ const GameAudio=(()=>{
   syncMix();
   return volumes[channel];
  }
- return {play,collect,setVolume,volume:channel=>volumes[channel]};
+ return {play,collect,setVolume,syncMix,volume:channel=>volumes[channel]};
 })();

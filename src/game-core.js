@@ -1,11 +1,65 @@
 'use strict';
+const serverVillage=/*__SERVER_VILLAGE__*/false;
 /*__AUDIO_ENGINE__*/
 const $=id=>document.getElementById(id),canvas=$('world'),c=canvas.getContext('2d');
+const gameViewport=(()=>{
+ const mobile=matchMedia('(pointer: coarse)');
+ let sideways=false;
+ function update(){
+  const next=(mobile.matches||navigator.standalone===true)&&innerHeight>innerWidth;
+  if(next===sideways)return;
+  sideways=next;
+  document.body.classList.toggle('sideways-game',sideways);
+ }
+ function resize(){
+  const previous=sideways;
+  update();
+  if(previous!==sideways){
+   // A gesture or resource flight belongs to the coordinate system it started in.
+   releaseWorldPointer();
+   resourceFlights.length=0;
+  }
+ }
+ function lockLandscape(){
+  if(document.visibilityState!=='visible'||!mobile.matches)return;
+  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)
+   screen.orientation?.lock?.('landscape').catch(()=>{});
+ }
+ update();
+ window.addEventListener('resize',resize);
+ mobile.addEventListener('change',resize);
+ document.addEventListener('visibilitychange',lockLandscape);
+ lockLandscape();
+ return {
+  get sideways(){return sideways;},
+  point(x,y){
+   if(!sideways)return [x,y];
+   const rect=document.body.getBoundingClientRect();
+   return [y-rect.top,rect.right-x];
+  },
+  canvasPoint(event,element,w,h){
+   const rect=element.getBoundingClientRect();
+   const {clientX:x,clientY:y}=event;
+   // A clockwise quarter-turn sends local +x down the screen and local +y left.
+   return sideways?[(y-rect.top)*w/(rect.height||w),(rect.right-x)*h/(rect.width||h)]:
+    [(x-rect.left)*w/(rect.width||w),(y-rect.top)*h/(rect.height||h)];
+  }
+ };
+})();
 const N=64,TW=64,TH=32,SAVE='frontier-strategy-v11';
-const PRODUCTION_REVISION=4,MAX_BUILDING_LEVEL=25;
-const BUILDING_PROGRESSION_REVISION=2;
+const PRODUCTION_REVISION=5,MAX_BUILDING_LEVEL=25;
+const marketOfferGroups=[
+ [['wood',500,'stone',450],['gold',950,'stone',500],['wood',700,'stone',625]],
+ [['wood',1000,'gold',525],['wheat',1000,'gold',500],['wheat',1500,'gold',800],['wood',1600,'gold',825]],
+ [['gold',750,'wood',600],['wood',600,'wheat',750],['gold',1200,'wood',1000],
+  ['stone',1200,'iron',300,10],['gold',2500,'iron',500,10]]
+];
+/*__HEADQUARTERS_PROGRESSION__*/
+/*__PLAYER_PROGRESSION__*/
+/*__RAIDER_ROSTER__*/
+const BUILDING_PROGRESSION_REVISION=HEADQUARTERS_PROGRESSION_REVISION;
 const MAX_CONSTRUCTION_LOOKAHEAD=14*24*60*60*1000;
-const PROFILE_NAME_LIMIT=24,VILLAGE_NAME_LIMIT=16,XP_PER_PLAYER_LEVEL=100;
+const PROFILE_NAME_LIMIT=24,VILLAGE_NAME_LIMIT=16;
 const villageCrests={oak:'Oak',wave:'Wave',sun:'Sun',mountain:'Mountain',lighthouse:'Lighthouse',sail:'Sail',fox:'Fox',star:'Star'};
 const villageColors={teal:'Harbour teal',blue:'Royal blue',green:'Forest green',plum:'Plum',ember:'Ember'};
 const defaultVillageProfile={name:'Oakhaven',username:'Player',crest:'oak',color:'teal'};
@@ -30,55 +84,60 @@ const formerOutput={cottage:'gold',quarry:'stone',windmill:'wood'};
 const OUTSKIRTS_DISTANCE=18;
 const treeHarvest={young:{gold:250,wood:20},mature:{gold:700,wood:45},ancient:{gold:2000,wood:90}};
 /*__ELEMENTAL_STATUES__*/
+/*__MINE_RULES__*/
+/*__DEFENSE_STATS__*/
 const types={
- hq:{name:'Headquarters',category:'economy',size:3,cost:{gold:230,wood:200},description:'Sets your population limit and unlocks buildings and builders as you upgrade it.',unlock:1,health:2400},
- cottage:{name:'Residence',category:'economy',size:2,cost:{wood:150},description:'Houses islanders and earns gold.',unlock:1,yield:'gold',rate:120,health:650},
- farm:{name:'Farm',category:'economy',size:2,cost:{gold:100,wood:75},description:'Feeds the population and grows wheat to collect.',unlock:1,yield:'wheat',rate:115,health:500},
- lumber:{name:'Sawmill',category:'economy',size:2,cost:{wood:50},description:'A spinning blade turns logs into planks for your village.',unlock:1,yield:'wood',rate:120,health:850},
- quarry:{name:'Stone Quarry',category:'economy',size:2,cost:{wood:200},description:'Cuts stone for buildings and upgrades.',unlock:2,yield:'stone',rate:120,health:850},
- ironmine:{name:'Iron Mine',category:'economy',size:2,cost:{wood:600,stone:200},description:'Hauls ore from a hillside shaft and smelts it into iron.',unlock:3,yield:'iron',rate:120,health:1250},
- mine:{name:'Gold Mine',category:'economy',size:2,cost:{wood:6200,stone:1600,iron:420},description:'Extracts gold. Collect its output to fund upgrades and forest clearance.',unlock:6,yield:'gold',rate:360,health:900},
+ hq:{name:'Headquarters',category:'economy',size:3,cost:{gold:230,wood:200},description:'Sets your population limit and unlocks buildings and builders as you upgrade it.',unlock:1,health:2400,maxLevel:headquartersStages.length},
+ cottage:{name:'Residence',category:'economy',size:2,cost:{wood:150},description:'The Residence houses islanders and earns gold. Upgrade the Residence to house more islanders and increase its gold production!',unlock:1,yield:'gold',rate:120,health:650},
+ farm:{name:'Farm',category:'economy',size:2,cost:{gold:100,wood:75},description:'The Farm grows wheat and provides food for your islanders. Upgrade the Farm to grow more wheat and feed more islanders!',unlock:1,yield:'wheat',rate:115,health:500},
+ lumber:{name:'Sawmill',category:'economy',size:2,cost:{wood:50},description:'The Sawmill produces wood, a construction material for building simple structures. Upgrade the Sawmill to increase its production rate!',unlock:1,yield:'wood',rate:120,health:850},
+ quarry:{name:'Stone Quarry',category:'economy',size:2,cost:{wood:200},description:'The Stone Quarry produces stone for buildings and upgrades. Upgrade the Stone Quarry to increase its production rate!',unlock:7,yield:'stone',rate:120,health:850},
+ ironmine:{name:'Iron Mine',category:'economy',size:2,cost:{wood:600,stone:200},description:'The Iron Mine produces iron for advanced buildings and upgrades. Upgrade the Iron Mine to increase its production rate!',unlock:10,yield:'iron',rate:120,health:1250},
+ mine:{name:'Gold Mine',category:'economy',size:2,cost:{wood:6200,stone:1600,iron:420},description:'The Gold Mine produces gold for upgrades, troop training, and clearing obstacles. Upgrade the Gold Mine to increase its production rate!',unlock:6,yield:'gold',rate:360,health:900},
  barracks:{name:'Barracks',category:'army',size:2,cost:{gold:300,wood:200,stone:150},description:'Trains your village guard and increases army capacity.',unlock:1,health:1200,troops:10},
  windmill:{name:'Windmill',category:'economy',size:2,cost:{gold:180,wood:160,stone:80},description:'Its sails turn over the village fields.',unlock:1,health:800,retired:true},
  forge:{name:'Blacksmith',category:'army',size:2,cost:{gold:350,wood:200,stone:240},description:'A foundry workshop with a hot forge, metalworking equipment and brick chimneys.',unlock:1,health:1300,retired:true},
- tower:{name:'Watchtower',category:'defense',size:1,cost:{wood:100},description:'A compact lookout. Upgrade its defenses as the village grows.',unlock:1,health:1300,damage:35,range:5},
- cannon:{name:'Cannon',category:'defense',size:1,cost:{wood:11600,stone:2030},description:'A heavy village defense with a cast-iron barrel.',unlock:6,health:1100,damage:55,range:4},
- mortar:{name:'Mortar',category:'defense',size:1,cost:{wood:1180},description:'A reinforced mortar emplacement for the outer defenses.',unlock:4,health:1000,damage:85,range:7},
- machinegun:{name:'Machine Gun',category:'defense',size:1,cost:{wood:3300},description:'A rapid-fire turret for short-range village defense.',unlock:4,health:975,damage:42,range:3},
- flamethrower:{name:'Flamethrower',category:'defense',size:1,cost:{wood:11500,stone:3500,iron:800},description:'An armoured emplacement for the village’s closest approaches.',unlock:9,health:1150,damage:52,range:2},
- rocketlauncher:{name:'Rocket Launcher',category:'defense',size:2,cost:{wood:22500,stone:12000,iron:4500},description:'A long-range defense with a rotating cluster of launch pods.',unlock:13,health:1650,damage:145,range:10,maxLevel:15},
- emplauncher:{name:'EMP Launcher',category:'defense',size:1,cost:{wood:45000,stone:29000,iron:17000},description:'A compact pulse defense with a scanning emitter and reinforced power cells.',unlock:17,health:1450,damage:95,range:6,maxLevel:10},
- landmine:{name:'Land Mine',category:'defense',size:1,plot:false,cost:{gold:50,wood:30,stone:15},description:'A low-profile perimeter defense with an amber marker.',unlock:2,health:180,maxLevel:1},
- antitankmine:{name:'Anti-Tank Mine',category:'defense',size:1,plot:false,cost:{wood:1200,stone:450,iron:120},description:'A heavy perimeter defense with a reinforced red housing and two amber markers.',unlock:10,health:320,maxLevel:1},
- empmine:{name:'EMP Mine',category:'defense',size:1,plot:false,cost:{wood:5200,stone:3500,iron:2000},description:'A compact pulse defense with a glowing blue core held in a bronze cradle.',unlock:21,health:240,maxLevel:1},
+ tower:{name:'Watchtower',category:'defense',size:1,cost:{wood:100},description:'A compact lookout. Upgrade its defenses as the village grows.',unlock:1},
+ cannon:{name:'Cannon',category:'defense',size:1,cost:{wood:11600,stone:2030},description:'A heavy village defense with a cast-iron barrel.',unlock:6},
+ mortar:{name:'Mortar',category:'defense',size:1,cost:{wood:1180},description:'A reinforced mortar emplacement for the outer defenses.',unlock:4},
+ machinegun:{name:'Machine Gun',category:'defense',size:1,cost:{wood:3300},description:'A rapid-fire turret for short-range village defense.',unlock:4},
+ flamethrower:{name:'Flamethrower',category:'defense',size:1,cost:{wood:11500,stone:3500},description:'An armoured emplacement for the village’s closest approaches.',unlock:9},
+ rocketlauncher:{name:'Rocket Launcher',category:'defense',size:2,cost:{wood:22500,stone:12000,iron:4500},description:'A long-range defense with a rotating cluster of launch pods.',unlock:13,maxLevel:15},
+ emplauncher:{name:'EMP Launcher',category:'defense',size:1,cost:{wood:45000,stone:29000,iron:17000},description:'A compact pulse defense with a scanning emitter and reinforced power cells.',unlock:17,maxLevel:10},
+ landmine:{name:'Land Mine',category:'defense',size:1,plot:false,description:'Blasts nearby troops after they walk within trigger range.'},
+ antitankmine:{name:'Boom Mine',category:'defense',size:1,plot:false,description:'Deals heavy damage in a small area after troops walk within trigger range.'},
+ empmine:{name:'Shock Mine',category:'defense',size:1,plot:false,description:'Damages and temporarily stuns nearby troops when it detonates.'},
  wall:{name:'Wall',category:'defense',size:1,cost:{gold:15,wood:16},description:'Drag a line to build connected walls. Upgrade from timber through cut stone to reinforced coastal alloy.',unlock:1,wall:true,health:650,maxLevel:8},
  stonewall:{name:'Stone Wall',category:'defense',size:1,replacedBy:'wall'},
  gate:{name:'Village Gate',category:'defense',size:1,retired:true},
  warehouse:{name:'Warehouse',size:2,retired:true},
- goldstorage:{name:'Gold Storage',category:'economy',size:2,cost:{wood:130},description:'A secure vault for the village’s gold.',unlock:1,health:1700,capacity:[15000,25000,40000,80000,150000,250000,500000],stores:['gold']},
- woodstorage:{name:'Wood Storage',category:'economy',size:2,cost:{wood:320},description:'A covered yard for storing planks.',unlock:2,health:1300,capacity:[25000,50000,100000,150000,200000,300000,500000],stores:['wood']},
- stonestorage:{name:'Stone Storage',category:'economy',size:2,cost:{wood:2300,stone:160},description:'A masonry yard for stored stone.',unlock:3,health:1500,capacity:[8000,16000,32000,64000,125000,250000,500000],stores:['stone']},
- ironstorage:{name:'Iron Storage',category:'economy',size:2,cost:{wood:3900,stone:1000,iron:120},description:'A sheltered depot for iron ingots.',unlock:4,health:1600,capacity:[8000,16000,32000,64000,125000,250000],stores:['iron']},
- bunker:{name:'Vault',category:'economy',size:2,cost:{wood:300},description:'Fully protects its own reserves and shields a percentage of resources in village storage and production buildings.',unlock:2,stores:raidableResources},
+ goldstorage:{name:'Gold Storage',category:'economy',size:2,cost:{wood:130},description:'A secure vault for the village’s gold.',unlock:3,health:1700,capacity:[15000,25000,40000,80000,150000,250000,500000],stores:['gold']},
+ woodstorage:{name:'Wood Storage',category:'economy',size:2,cost:{wood:320},description:'A covered yard for storing wood.',unlock:2,health:1300,capacity:[25000,50000,100000,150000,200000,300000,500000],stores:['wood']},
+ stonestorage:{name:'Stone Storage',category:'economy',size:2,cost:{wood:2300,stone:160},description:'A masonry yard for stored stone.',unlock:6,health:1500,capacity:[8000,16000,32000,64000,125000,250000,500000],stores:['stone']},
+ ironstorage:{name:'Iron Storage',category:'economy',size:2,cost:{wood:3900,stone:1000},description:'A sheltered depot for iron ingots.',unlock:9,health:1600,capacity:[8000,16000,32000,64000,125000,250000],stores:['iron']},
+ bunker:{name:'Vault',category:'economy',size:2,cost:{wood:300},description:'Protects a reserve of your resources and shields a percentage of the rest if your island is raided.',unlock:2},
  armycamp:{name:'Army Camp',category:'army',size:2,cost:{gold:450,wood:260,stone:100},description:'A dedicated encampment with 20 troop spaces at level 1.',unlock:2,health:800,troops:20},
- radar:{name:'Radar',category:'army',size:2,cost:{},description:'Unlocks more areas of the Archipelago as you upgrade it.',unlock:1,health:1000,maxLevel:5},
+ radar:{name:'Radar',category:'army',size:2,cost:{},description:'Build a Radar to chart new islands. Upgrade it to reach more distant waters.',unlock:1,health:1000,maxLevel:5},
  sculptor:{name:'Sculptor',category:'army',size:2,cost:{wood:2800,stone:750},description:'Refines power stones and carves elemental statues. Upgrade it to deploy more statues.',unlock:5,health:1250,maxLevel:8},
  statuestorage:{name:'Statue Storage',category:'army',size:2,cost:{wood:48000,stone:28000,iron:10000},description:'Keeps completed statues in reserve until you place them. Each level adds one space.',unlock:13,health:2000,maxLevel:6},
  ...Object.fromEntries(Object.entries(statueElements).map(([element,info])=>[element+'statue',{
   name:info.name+' Statue',category:'decor',size:1,plot:false,cost:{},description:'An elemental statue carved by the Sculptor.',unlock:5,health:600,maxLevel:3,statueElement:element
  }])),
- market:{name:'Market',category:'economy',size:2,cost:{gold:750,wood:330,stone:180},description:'Earns gold and lets you buy stone from visiting traders.',unlock:2,yield:'gold',rate:165,health:850},
+ market:{name:'Market',category:'economy',size:2,cost:{gold:750,wood:330,stone:180},description:'Exchange resources with visiting traders. Three offers refresh at midnight. Upgrade the Market for more trades per offer.',unlock:2,health:850},
  builderhut:{name:'Builder’s Lodge',category:'economy',size:2,cost:{gold:740,wood:380,stone:220},description:'Provides extra homes for islanders. Builder slots unlock with Headquarters upgrades.',unlock:2,health:850},
  statue:{name:'Guardian Statue',category:'decor',size:1,cost:{gold:150,stone:100},description:'A carved guardian watching over your settlement.',unlock:1,health:900,retired:true},
  fountain:{name:'Garden Fountain',category:'decor',size:2,cost:{gold:280,stone:180},description:'A sculpted stone fountain for the centre of your gardens.',unlock:1,health:800,maxLevel:1},
  flowerbed:{name:'Flower Garden',category:'decor',size:1,cost:{gold:45,wood:20},description:'A raised bed of colourful flowers with a neat timber border.',unlock:1,health:200,maxLevel:1},
  lantern:{name:'Lantern',category:'decor',size:1,cost:{gold:40,wood:15,stone:10},description:'A warm lantern to line your paths and village entrances.',unlock:1,health:250,maxLevel:1}
 };
+for(const [type,rule] of Object.entries(mineRules))
+ Object.assign(types[type],{cost:rule.cost,unlock:rule.unlock,maxLevel:rule.damage.length});
 function activeBuildingType(type){const t=types[type];return !!t&&!t.retired&&!t.replacedBy&&!t.statueElement;}
 // Construction and upgrades in minutes, indexed by the displayed target level minus one.
 // Published Boom Beach schedules use the longer early timings from before the catch-up update.
 // Frontier-only tiers continue the closest building's curve.
 const constructionMinutes={
+ ...Object.fromEntries(Object.entries(mineRules).map(([type,rule])=>[type,rule.minutes])),
  hq:[1,5,60,120,300,360,420,480,600,720,840,1080,1320,1440,1680,1920,2160,2400,2640,2880,3120,3360,3600,3840,4080],
  cottage:[2,5,45,105,135,210,240],
  lumber:[2,5,30,105,150,360,480,600,720,840,1200,1440,1680],
@@ -137,6 +196,7 @@ const buildingModelLevels={
 };
 function buildingLevelCap(type){return buildingModelLevels[type]?.length??types[type].maxLevel??MAX_BUILDING_LEVEL;}
 function buildingModelLevel(type,level){
+ if(Object.hasOwn(mineRules,type))return 1;
  const current=Math.max(1,Math.min(buildingLevelCap(type),level|0));
  return buildingModelLevels[type]?.[current-1]??current;
 }
@@ -152,6 +212,7 @@ function progressionStatLevel(level,cap){
  return starterLevels+Math.round((Math.min(level,cap)-starterLevels)*(MAX_BUILDING_LEVEL-starterLevels)/(cap-starterLevels));
 }
 function buildingStatLevel(type,level){
+ if(type==='hq')return headquartersTierProgress(level);
  return buildingModelLevels[type]?progressionStatLevel(level,buildingLevelCap(type)):level;
 }
 function currentBuildingStatLevel(b){
@@ -232,27 +293,37 @@ const harbourApproach={x:harbourShore-.65,y:harbourRow+.46};
 const harbourInnerPierX=harbourApproach.x+2.42;
 const harbourPierX=harbourApproach.x+7.44;
 const harbourBerths=[harbourInnerPierX,harbourPierX].flatMap((pierX,side)=>
- [-3.34,-1.62].map((offset,row)=>({id:side*2+row+1,pierX,x:pierX+1.45,y:harbourApproach.y+offset})));
-const harbourShipBerth={x:harbourInnerPierX+1.36,y:harbourApproach.y+.65,length:5.16};
+ [-3.34,-1.62].map((offset,row)=>({id:side*2+row+1,pierX,y:harbourApproach.y+offset,
+  // The longest hull needs more clearance from the pier just behind these inner berths.
+  get x(){return pierX+(side===0&&harbourTier(state?.level??1)===3?1.50:1.72);}
+ })));
+const harbourShipBerth={x:harbourInnerPierX+1.95,y:harbourApproach.y+3.54,length:5.16};
 const harbourDocks=[
  ...harbourBerths.map(slot=>({x:slot.pierX,y:slot.y})),
  ...[.10,1.82,3.54,5.26].map(offset=>({x:harbourInnerPierX,y:harbourApproach.y+offset})),
  {x:harbourPierX,y:harbourApproach.y+.10}
 ];
+function harbourTier(level=state.level){return level>=8?3:level>=4?2:1;}
+function currentGunboatTier(){return gunboatModelTier(state.gunboat?.l??1);}
+const harbourDockNames=['Wooden dock','Steel-braced timber dock','Concrete dock'];
 const landingCraftCosts=[{wood:550,gold:220},{wood:900,gold:350},{wood:1550,gold:600,stone:220},{wood:2700,gold:1000,stone:600}];
 const landingCraftSeconds=constructionMinutes.landingCraft[0]*60;
 const landingCraftCatalog={
  name:'Landing Craft',category:'army',description:'Carries a squad of troops. Built at the next available harbour berth.'
 };
-const landingTroops={
- infantry:{name:'Coastal Infantry',role:'Infantry',unlock:1,space:1,gold:30,health:160,damage:28,description:'Versatile rifle troops that make the most of a landing craft’s space.'},
- gunner:{name:'Heavy Gunner',role:'Heavy infantry',unlock:2,space:3,gold:100,health:720,damage:43,description:'Armoured infantry with a rotary gun for sustained fire.'},
- rocketeer:{name:'Rocketeer',role:'Ranged support',unlock:4,space:2,gold:145,health:125,damage:110,description:'Carries a shoulder launcher for long-range support.'},
- engineer:{name:'Field Engineer',role:'Utility',unlock:6,space:2,gold:180,health:230,damage:47,description:'Brings tools and field supplies for the squad.'},
- medic:{name:'Field Medic',role:'Support',unlock:8,space:2,gold:210,health:205,damage:0,description:'Carries a treatment kit to keep the squad in the field.'},
- tank:{name:'Coastal Light Tank',role:'Armour',unlock:10,space:5,gold:750,health:1950,damage:145,description:'An armoured vehicle that takes up five spaces aboard a landing craft.'}
-};
-function landingCraftCapacity(headquarters=state.level){return 5+Math.floor((headquarters-1)/3);}
+// Level 2 onward: wood, stone, iron, seconds and XP. Late prices fit the island's storage progression.
+const landingCraftUpgrades=[
+ [250,0,0,3,1],[3200,0,0,900,8],[9400,0,0,1800,12],[18300,0,0,2700,14],
+ [24400,4300,0,3600,15],[37000,7400,0,5400,17],[62000,13500,0,7200,20],
+ [97000,23100,6200,14400,22],[154000,39000,12500,21600,26],[212000,77000,22100,25200,28],
+ [320000,151000,40000,28800,28],[460000,276000,79000,36000,34],
+ [600000,400000,125000,43200,40],[720000,500000,180000,50400,46],
+ [840000,600000,255000,57600,54],[960000,720000,340000,64800,58],
+ [1080000,840000,425000,72000,60],[1200000,960000,510000,86400,61],
+ [1350000,1100000,600000,100800,66],[1500000,1250000,690000,108000,68],
+ [1650000,1400000,800000,115200,70],[1800000,1550000,910000,122400,72],
+ [1950000,1700000,1020000,129600,74],[2100000,1850000,1140000,136800,76]
+];
 const harbourTrail=[[38.2,34.5],[41.1,34.5],[44.5,36.2],[46.5,39.7],[50.6,41.2],[harbourShore-.5,45.45]];
 const coastalHarbourTrail=[[30.25,49.5],[33.6,49.4],[36.7,48.4],[40.6,46.1],[44.6,44.1],[48.7,43.2],harbourTrail.at(-1)];
 function trailDistances(points){
@@ -338,10 +409,10 @@ function starterBuildings(){
  const now=Date.now();
  return [
   ['b1','cottage',18,46],['b3','hq',...newHeadquartersStart],['b6','lumber',19,49,25],
-  ['b9','tower',22,46],['b24','radar',22,42],['b25','goldstorage',23,48]
+  ['b9','tower',22,46]
  ].map(([id,type,x,y,storedYield=0])=>({id,type,x,y,l:1,r:0,storedYield,lastProducedAt:now}));
 }
-function playerLevel(){return 1+Math.floor(state.playerXp/XP_PER_PLAYER_LEVEL);}
+function playerLevel(){return playerLevelFromXp(state.playerXp);}
 function buildingXp(type,upgrading=false){return (types[type].wall?1:10)*(upgrading?2:1);}
 function grantBuildingXp(type,upgrading=false,count=1){
  state.playerXp=Math.min(Number.MAX_SAFE_INTEGER,state.playerXp+count*buildingXp(type,upgrading));
@@ -359,32 +430,64 @@ function estimateBuildingXp(buildings){
  }
  return xp;
 }
-function fresh(){const buildings=starterBuildings();return {schema:11,productionRevision:PRODUCTION_REVISION,buildingProgressionRevision:BUILDING_PROGRESSION_REVISION,coastalStart:true,profile:{...defaultVillageProfile},playerXp:0,res:{gold:650,wood:500,stone:0,wheat:0,iron:0,gems:10},level:1,troops:0,cleared:[],paths:[...starterPaths],buildings,landingCraft:[],elemental:normalizeElementalProgress(),archipelago:normalizeArchipelago(null,buildings,Date.now()),landmarkSite:landmarkSite(buildings),nextId:Math.max(...buildings.map(b=>Number(b.id.slice(1))))+1,lastTick:Date.now(),dailyQuests:null,dailyReward:null,claimedGoals:[],pendingMilestones:[],stats:{treesCleared:0,outskirtsCleared:0,wallsBuilt:0}};}
+function fresh(){const buildings=starterBuildings();return {schema:11,troopBalance:troopBalanceRevision,productionRevision:PRODUCTION_REVISION,buildingProgressionRevision:BUILDING_PROGRESSION_REVISION,coastalStart:true,profile:{...defaultVillageProfile},playerXp:0,res:{gold:650,wood:500,stone:0,wheat:0,iron:0,gems:10},level:1,troops:0,cleared:[],paths:[...starterPaths],buildings,landingCraft:[{berth:1,l:1}],gunboat:{l:1},elemental:normalizeElementalProgress(),archipelago:normalizeArchipelago(null,buildings,Date.now()),landmarkSite:landmarkSite(buildings),nextId:Math.max(...buildings.map(b=>Number(b.id.slice(1))))+1,lastTick:Date.now(),dailyQuests:null,dailyReward:null,marketplace:null,claimedGoals:[],pendingMilestones:[],stats:{treesCleared:0,outskirtsCleared:0,wallsBuilt:0}};}
 function normalizeDailyReward(raw){
  if(!Number.isInteger(raw?.day)||raw.day<0||raw.day>=100000000||!Number.isSafeInteger(raw.gold)||raw.gold<1)return null;
  return {day:raw.day,gold:raw.gold};
 }
-function normalizeLandingCraft(raw,now,headquarters){
+function normalizeJobCost(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return;
+ const entries=Object.entries(value);
+ if(entries.every(([key,amount])=>resourceKeys.includes(key)&&Number.isSafeInteger(amount)&&amount>=0&&amount<=1e12))
+  return Object.fromEntries(entries);
+}
+function normalizeLandingCraft(raw,now,headquarters,resources,savedBalance){
  if(!Array.isArray(raw))return [];
+ const oldRoster=landingTroopRoster(savedBalance);
  return harbourBerths.flatMap(({id})=>{
   const craft=raw.find(value=>value?.berth===id);
   if(!craft)return [];
-  const clean={berth:id};
+  const level=landingCraftLevel(craft,headquarters,savedBalance),clean={berth:id,l:level};
   if(Number.isFinite(craft.buildEndsAt)&&craft.buildEndsAt>0&&craft.buildEndsAt<=now+MAX_CONSTRUCTION_LOOKAHEAD){
    clean.buildEndsAt=craft.buildEndsAt;
    // Original saves only recorded the deadline of the three-second harbour job.
    clean.jobDuration=Number.isFinite(craft.jobDuration)&&craft.jobDuration>0
     ?Math.min(craft.jobDuration,MAX_CONSTRUCTION_LOOKAHEAD):3000;
+   const target=landingCraftUpgradeTarget(craft,level);
+   if(target)clean.upgradeTo=target;
+   const paid=normalizeJobCost(craft.jobCost);
+   if(paid)clean.jobCost=paid;
   }
-  const squad=craft.squad,troop=squad&&Object.hasOwn(landingTroops,squad.type)?landingTroops[squad.type]:null;
-  if(!clean.buildEndsAt&&troop&&Number.isSafeInteger(squad.count)&&squad.count>0){
-   const count=Math.min(squad.count,Math.floor(landingCraftCapacity(headquarters)/troop.space));
-   if(count)clean.squad={type:squad.type,count,paid:Number.isSafeInteger(squad.paid)?Math.max(0,Math.min(squad.paid,count*troop.gold)):0};
+  const squad=craft.squad,oldTroop=squad&&Object.hasOwn(oldRoster,squad.type)?oldRoster[squad.type]:null;
+  if((!clean.buildEndsAt||clean.upgradeTo)&&oldTroop&&Number.isSafeInteger(squad.count)&&squad.count>0){
+   const readyLevel=clean.upgradeTo&&clean.buildEndsAt<=now?clean.upgradeTo:level;
+   const troop=Object.hasOwn(landingTroops,squad.type)?landingTroops[squad.type]:null;
+   const count=troop&&troop.unlock<=headquarters?Math.min(squad.count,landingSquadCapacity(squad.type,readyLevel)):0;
+   // Saved Riflemen may still carry credit at the previous rate.
+   const paidPerTroop=Math.max(oldTroop.gold,landingTroopRoster(1)[squad.type]?.gold??0);
+   const oldPaid=Number.isSafeInteger(squad.paid)?Math.max(0,Math.min(squad.paid,squad.count*paidPerTroop)):0;
+   const paid=count===squad.count?oldPaid:Math.floor(oldPaid/squad.count*count);
+   resources.gold=Math.min(1e12,resources.gold+oldPaid-paid);
+   if(count)clean.squad={type:squad.type,count,paid};
   }
+  if(!clean.squad&&typeof craft.lastTroopType==='string'&&Object.hasOwn(landingTroops,craft.lastTroopType))
+   clean.lastTroopType=craft.lastTroopType;
   return [clean];
  });
 }
-function validateVillage(raw,legacy=false){
+function normalizeGunboat(raw,now,progress){
+ const l=Number.isInteger(raw?.l)?Math.max(1,Math.min(raw.l,progress+1,gunboatMaxLevel)):1;
+ const abilityLevels=readyGunboatAbilityLevels({abilityLevels:raw?.abilityLevels},progress,now);
+ const abilityResearch=gunboatResearchTarget({abilityLevels,abilityResearch:raw?.abilityResearch},progress);
+ const equipment={...(Object.keys(abilityLevels).length?{abilityLevels}:{}),
+  ...(abilityResearch&&abilityResearch.endsAt<=now+MAX_CONSTRUCTION_LOOKAHEAD?
+   {abilityResearch:{type:abilityResearch.type,endsAt:abilityResearch.endsAt}}:{})};
+ const upgradeTo=raw?.l===l&&gunboatUpgradeTarget(raw,progress);
+ if(!upgradeTo||raw.buildEndsAt>now+MAX_CONSTRUCTION_LOOKAHEAD)return {l,...equipment};
+ const paid=normalizeJobCost(raw.jobCost);
+ return {l,...equipment,upgradeTo,buildEndsAt:raw.buildEndsAt,jobDuration:gunboatUpgrades[l-1][3]*60000,...(paid?{jobCost:paid}:{})};
+}
+function validateVillage(raw,legacy=false,creative=false){
  if(!raw||!raw.res||!Array.isArray(raw.buildings)||raw.buildings.length<1||raw.buildings.length>1200||!Array.isArray(raw.cleared))return null;
  const revision=Number.isInteger(raw.productionRevision)?raw.productionRevision:0;
  const progressionRevision=Number.isInteger(raw.buildingProgressionRevision)?raw.buildingProgressionRevision:0;
@@ -405,7 +508,7 @@ function validateVillage(raw,legacy=false){
   for(let i=0;i<size;i++)for(let j=0;j<size;j++){const x=b.x+i,y=b.y+j,key=x+','+y;if(used.has(key)||land(x,y)!==2)return null;used.add(key);if(retired)released.push(key);}
   if(b.type==='hq'){if(hq)return null;hq=b;}
   let previous=revision<1||retired?formerOutput[b.type]:null;
-  if((b.type==='farm'&&revision<2)||(b.type==='quarry'&&revision>=1&&revision<4))previous='gold';
+  if((b.type==='farm'&&revision<2)||(b.type==='quarry'&&revision>=1&&revision<4)||(b.type==='market'&&revision<5))previous='gold';
   if(previous){
     // Credit inventory earned before the production change in its original material.
     res[previous]=Math.min(1e12,res[previous]+b.storedYield);
@@ -421,28 +524,38 @@ function validateVillage(raw,legacy=false){
   b.type=originalType.replacedBy||b.type;
   const cap=buildingLevelCap(b.type),upgrade=Number.isInteger(value.upgradeTo);
   const timed=Number.isFinite(value.buildEndsAt)&&value.buildEndsAt>0&&value.buildEndsAt<=now+MAX_CONSTRUCTION_LOOKAHEAD;
+  const headquarters=b.type==='hq';
+  if(headquarters&&value.l>savedHeadquartersCap(progressionRevision))return null;
   const previousCap=progressionRevision<1&&Object.hasOwn(buildingModelLevels,b.type)?MAX_BUILDING_LEVEL:
    progressionRevision===1?firstProgressionCaps[b.type]:undefined;
   const previousStats=previousCap?progressionStatLevel(b.l,previousCap):undefined;
-  b.l=previousCap?compressBuildingLevel(b.type,previousStats):Math.min(b.l,cap);
+  b.l=headquarters?savedHeadquartersLevel(b.l,progressionRevision):previousCap?compressBuildingLevel(b.type,previousStats):Math.min(b.l,cap);
   let target=value.upgradeTo;
-  if(previousCap&&upgrade){
+  if(headquarters&&progressionRevision===3&&upgrade){
+   target=target===value.l+1?savedHeadquartersLevel(target,progressionRevision):undefined;
+   if(timed&&target&&Number.isInteger(value.workFromStatLevel)&&value.workFromStatLevel>b.l&&value.workFromStatLevel<target)
+    b.l=value.workFromStatLevel;
+  }else if(previousCap&&upgrade){
    if(timed&&target===value.l+1&&target<=previousCap){
     // Keep the paid upgrade going to the tier that includes its old benefits.
-    target=compressBuildingLevel(b.type,progressionStatLevel(target,previousCap));
+    const targetStats=progressionStatLevel(target,previousCap);
+    target=compressBuildingLevel(b.type,targetStats);
     b.l=target-1;
    }else target=undefined;
   }
-  const validUpgrade=upgrade&&target===b.l+1&&target<=cap;
+  const validUpgrade=upgrade&&target<=cap&&(target===b.l+1||
+   headquarters&&progressionRevision>=3&&validHeadquartersUpgrade(b.l,target));
   if(timed&&(!upgrade||validUpgrade)){
    b.buildEndsAt=value.buildEndsAt;
+   const paid=normalizeJobCost(value.jobCost);
+   if(paid)b.jobCost=paid;
    b.jobStartedAt=Number.isFinite(value.jobStartedAt)?value.jobStartedAt:now;
    b.jobDuration=Number.isFinite(value.jobDuration)?Math.max(0,value.jobDuration):Math.max(1,value.buildEndsAt-now);
    if(validUpgrade){
     b.upgradeTo=target;
     // Keep earned benefits while work on a former penultimate level finishes.
     const workFrom=value.workFromStatLevel??previousStats;
-    if(Number.isInteger(workFrom)&&workFrom>buildingStatLevel(b.type,b.l)&&workFrom<buildingStatLevel(b.type,target)){
+    if(!headquarters&&Number.isInteger(workFrom)&&workFrom>buildingStatLevel(b.type,b.l)&&workFrom<buildingStatLevel(b.type,target)){
      b.workFromStatLevel=workFrom;
     }
    }
@@ -468,12 +581,24 @@ function validateVillage(raw,legacy=false){
  stats.outskirtsCleared=Number(raw.stats?.outskirtsCleared>0||raw.stats?.regionsClaimed>0);
  const playerXp=Number.isSafeInteger(raw.playerXp)&&raw.playerXp>=0?raw.playerXp:estimateBuildingXp(buildings);
  const claimedGoals=Array.isArray(raw.claimedGoals)?raw.claimedGoals.filter(id=>legacyQuestRewards.has(id)):[];
- const pendingMilestones=migrateLegacyQuestRewards(raw,hq.l,stats,claimedGoals);
+ const hqProgress=currentBuildingStatLevel(hq);
+ const deckProgress=creative?MAX_BUILDING_LEVEL:hq.upgradeTo&&hq.buildEndsAt<=now?buildingStatLevel('hq',hq.upgradeTo):hqProgress;
+ const landingCraft=normalizeLandingCraft(raw.landingCraft,now,deckProgress,res,raw.troopBalance??0);
+ const pendingMilestones=migrateLegacyQuestRewards(raw,hqProgress,stats,claimedGoals);
  const paths=legacy?undefined:normalizePaths(raw.paths);
- return {schema:11,productionRevision:PRODUCTION_REVISION,buildingProgressionRevision:BUILDING_PROGRESSION_REVISION,coastalStart:!legacy&&raw.coastalStart===true,profile:normalizeVillageProfile(raw.profile),playerXp,res,buildings,cleared,...(paths?{paths}:{}),landingCraft:normalizeLandingCraft(raw.landingCraft,now,hq.l),elemental:normalizeElementalProgress(raw.elemental,buildings,now),archipelago:normalizeArchipelago(raw.archipelago,buildings,now),landmarkSite:landmarkSite(buildings,raw.landmarkSite),level:hq.l,troops,nextId:Math.max(nextId,Number.isInteger(raw.nextId)?raw.nextId:1),lastTick:Number.isFinite(raw.lastTick)?Math.min(now,raw.lastTick):now,dailyQuests:normalizeDailyQuests(raw.dailyQuests,now),dailyReward:normalizeDailyReward(raw.dailyReward),claimedGoals,pendingMilestones,stats};
+ return {schema:11,troopBalance:troopBalanceRevision,productionRevision:PRODUCTION_REVISION,buildingProgressionRevision:BUILDING_PROGRESSION_REVISION,coastalStart:!legacy&&raw.coastalStart===true,profile:normalizeVillageProfile(raw.profile),playerXp,res,buildings,cleared,...(paths?{paths}:{}),landingCraft,gunboat:normalizeGunboat(raw.gunboat,now,deckProgress),elemental:normalizeElementalProgress(raw.elemental,buildings,now),archipelago:normalizeArchipelago(raw.archipelago,buildings,now,progressionRevision),landmarkSite:landmarkSite(buildings,raw.landmarkSite),level:hq.l,troops,nextId:Math.max(nextId,Number.isInteger(raw.nextId)?raw.nextId:1),lastTick:Number.isFinite(raw.lastTick)?Math.min(now,raw.lastTick):now,dailyQuests:normalizeDailyQuests(raw.dailyQuests,now),dailyReward:normalizeDailyReward(raw.dailyReward),marketplace:normalizeMarketplace(raw.marketplace,now),claimedGoals,pendingMilestones,stats};
 }
-let rawSave=null;try{rawSave=localStorage.getItem(SAVE);let legacy=false;if(!rawSave){rawSave=localStorage.getItem('frontier-strategy-v10')||localStorage.getItem('frontier-strategy-v09');legacy=!!rawSave;}if(rawSave)state=validateVillage(JSON.parse(rawSave),legacy);}catch{}
-if(!state){if(rawSave)try{localStorage.setItem(SAVE+'-recovery',rawSave);}catch{}state=fresh();}syncLookups();
+if(!serverVillage){
+ let rawSave=null;
+ try{
+  rawSave=localStorage.getItem(SAVE);let legacy=false;
+  if(!rawSave){rawSave=localStorage.getItem('frontier-strategy-v10')||localStorage.getItem('frontier-strategy-v09');legacy=!!rawSave;}
+  if(rawSave)state=validateVillage(JSON.parse(rawSave),legacy);
+  if(rawSave&&!state)localStorage.setItem(SAVE+'-recovery',rawSave);
+ }catch{if(rawSave)try{localStorage.setItem(SAVE+'-recovery',rawSave);}catch{}}
+}
+if(!state)state=fresh();
+syncLookups();
 function foundationKeys(buildings){
   const keys=new Set();
   for(const {type,x,y} of buildings){
@@ -515,7 +640,9 @@ function islandObstacles(){
   // keep their coordinates, and chopping a tree never changes its neighbours.
   const originalForest=thinForest(trees);
   // Open the approach after thinning so the coastal clearing cannot create new blockers.
-  const coastalPlots=foundationKeys([...formerStarterBuildings(),...starterBuildings()]);
+  const formerRadarPlot={type:'radar',x:22,y:42};
+  const formerGoldStoragePlot={type:'goldstorage',x:23,y:48};
+  const coastalPlots=foundationKeys([...formerStarterBuildings(),...starterBuildings(),formerRadarPlot,formerGoldStoragePlot]);
   const [hallX,hallY]=coastalHallStart;
   function outsideCoastalClearing({id,x,y}){
     const distance=Math.hypot(x-hallX-2,y-hallY-3);
@@ -587,8 +714,8 @@ function obstacleInfo(n){
   return {name,cost,reward,allowed:!reason,reason,kind};
 }
 function save(immediate=true){
+ if(serverVillage){globalThis.CloudVillage?.notify(immediate);return true;}
  try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}
- try{globalThis.CloudVillage?.notify(immediate);}catch{}
  return true;
 }
 function toast(text){if(typeof UI!=='undefined')UI.toast(text);}
@@ -605,8 +732,7 @@ const vaultLevels=[
  {health:4100,gold:600000,materials:300000,protection:84}
 ];
 function vaultTier(level){return vaultLevels[Math.max(1,Math.min(level,vaultLevels.length))-1];}
-function storageBuildingCapacity({type,l},resource){
- if(type==='bunker')return resource==='gold'?vaultTier(l).gold:vaultTier(l).materials;
+function storageBuildingCapacity({type,l}){
  const capacities=types[type].capacity;
  return capacities[Math.max(0,Math.min(l,capacities.length)-1)];
 }
@@ -668,7 +794,7 @@ function addResources(amount){const caps=resourceCaps(),added={};for(const[k,n]o
 function dailyRewardInfo(now=Date.now(),goldCapacity=resourceCaps().gold){
  const day=dailyQuestDay(now),lastClaim=state.dailyReward;
  const claimed=!!lastClaim&&lastClaim.day>=day;
- const gold=claimed?lastClaim.gold:500+100*(state.level-1)**2;
+ const gold=claimed?lastClaim.gold:500+100*(headquartersProgress()-1)**2;
  const missingGold=claimed?0:Math.max(0,gold+state.res.gold-goldCapacity);
  return {day,claimed,missingGold,reward:{gold,gems:3},resetAt:dailyQuestResetAt(claimed?lastClaim.day:day)};
 }
@@ -681,7 +807,7 @@ function buildingPopulation(type,level){
  return {};
 }
 function populationInfo(){
- const limit=headquartersPopulationLimit(state.level);
+ const limit=headquartersPopulationLimit(headquartersProgress());
  // The Headquarters provides basic shelter and rations for two settlers.
  let housing=2,food=2;
  for(const b of state.buildings){
@@ -700,45 +826,100 @@ function populationJobs(buildings=state.buildings,residents=populationInfo().res
 }
 function buildingStats(b){
  const t=types[b.type],level=currentBuildingStatLevel(b);
+ const mine=Object.hasOwn(mineRules,b.type)?mineRules[b.type]:null;
+ if(mine)return {mineDamage:mine.damage[level-1],triggerRange:mine.trigger,blastRange:mine.splash,
+  ...(mine.stun?{shockDuration:mine.stun[level-1]}:{})};
  if(b.type==='bunker'){
   const vault=vaultTier(b.l);
   return {health:vault.health,vaultGold:vault.gold,vaultMaterials:vault.materials,vaultProtection:vault.protection};
  }
  const defense=t.category==='defense';
+ if(defense){
+  const weapon=defenseStatsFor(b.type,b.l,statueMultiplier('defenseHealth'),statueMultiplier('defenseDamage'));
+  if(weapon)return {health:weapon.health,damage:weapon.damage,range:weapon.reach,
+    ...(weapon.minimum?{minimumRange:raidFieldDistance(weapon.minimum)}:{}),
+    ...(weapon.splash?{splashRadius:raidFieldDistance(weapon.splash)}:{}),
+    ...(weapon.shockDuration?{shockDuration:weapon.shockDuration}:{})};
+ }
  const baseHealth=extractionTier(b.type,b.l)?.health??(t.health||500)*1.28**(level-1);
  const s={health:Math.round(baseHealth*(defense?statueMultiplier('defenseHealth'):1)),...buildingPopulation(b.type,level)};
- if(b.type==='hq'){s.populationLimit=headquartersPopulationLimit(b.l);s.builders=builderSlots(b.l);}
+ if(b.type==='hq'){s.populationLimit=headquartersPopulationLimit(level);s.builders=builderSlots(level);}
  if(t.yield){s.production=productionRate(b.type,b.l,level);s.capacity=producerCapacity(b.type,b.l,level);}
+ if(b.type==='market')s.marketBonusTrades=b.l-1;
  if(b.type==='sculptor')s.statueSlots=b.l+2;
  if(b.type==='statuestorage')s.statueStorage=b.l;
  if(t.stores)s.capacity=storageBuildingCapacity(b);
- if(t.damage){s.damage=Math.round(t.damage*1.25**(level-1)*(defense?statueMultiplier('defenseDamage'):1));s.range=t.range;}
  if(t.troops)s.troops=t.troops*level;
  return s;
 }
-function constructionHeadquarters(){return sandboxResources?MAX_BUILDING_LEVEL:state.level;}
+function headquartersProgress(){
+ const hall=state.buildings.find(b=>b.type==='hq');
+ return hall?.l===state.level?currentBuildingStatLevel(hall):headquartersTierProgress(state.level);
+}
+function constructionHeadquarters(){return sandboxResources?MAX_BUILDING_LEVEL:headquartersProgress();}
 function builderInfo(){
  const now=Date.now(),inProgress=job=>job.buildEndsAt>now;
- const used=state.buildings.filter(inProgress).length+state.landingCraft.filter(inProgress).length;
+ const used=state.buildings.filter(inProgress).length+state.landingCraft.filter(inProgress).length+
+  Number(!!state.gunboat&&inProgress(state.gunboat));
  const total=builderSlots(constructionHeadquarters());
  return {used,total,free:Math.max(0,total-used)};
 }
 function landingCraftAt(berth){return state.landingCraft.find(craft=>craft.berth===berth);}
+function vesselAt(berth){return berth==='gunboat'?state.gunboat:landingCraftAt(berth);}
+function landingCraftFull(craft){
+ const squad=craft?.squad;
+ return squad?.count>0&&squad.count>=landingSquadCapacity(squad.type,landingCraftLevel(craft));
+}
 function landingSquadQuote(craft,type,count){
  const troop=Object.hasOwn(landingTroops,type)?landingTroops[type]:null;
- const unloading=type===''&&count===0;
- const max=troop?Math.floor(landingCraftCapacity()/troop.space):0;
- const price=sandboxResources||unloading||!troop?0:troop.gold*count;
+ const max=landingSquadCapacity(type,landingCraftLevel(craft));
  const credit=craft?.squad?.paid||0;
+ const sameType=!!troop&&craft?.squad?.type===type;
+ const additional=sameType?count-craft.squad.count:count;
+ const price=troop?(sameType?credit:0)+(sandboxResources?0:troop.gold*additional):0;
  const net=price-credit;
- const unchanged=unloading?!craft?.squad:craft?.squad?.type===type&&craft.squad.count===count;
+ const unchanged=sameType&&craft.squad.count===count;
  const reason=!craft?'This berth is empty':editSession?'Save your layout before loading troops':
-  craft.buildEndsAt?'Construction in progress':
+  craft.buildEndsAt&&!craft.upgradeTo?'Construction in progress':
   unchanged?'Squad is already up to date':
-  !unloading&&(!troop||!Number.isSafeInteger(count)||count<1||count>max)?'Squad exceeds craft capacity':
-  !unloading&&constructionHeadquarters()<troop.unlock?'Requires Headquarters level '+troop.unlock:
+  !troop?'Choose a troop':
+  !Number.isSafeInteger(count)?'Choose a valid squad size':
+  constructionHeadquarters()<troop.unlock?'Requires Headquarters level '+headquartersTier(troop.unlock):
+  count!==max||max===0?max?'This craft loads '+max+' at a time':'Needs '+troop.space+' deck spaces':
   net>state.res.gold?'Not enough gold':'';
  return {allowed:!reason,reason,price,max,cost:Math.max(0,net),refund:Math.max(0,Math.min(-net,resourceCaps().gold-state.res.gold))};
+}
+function landingReinforcementQuote(){
+ const progress=constructionHeadquarters(),orders=[];
+ let gold=0;
+ for(const craft of state.landingCraft){
+  if(craft.buildEndsAt&&!craft.upgradeTo)continue;
+  const type=craft.squad?.type??craft.lastTroopType;
+  if(typeof type!=='string'||!Object.hasOwn(landingTroops,type)||landingTroops[type].unlock>progress)continue;
+  const count=landingSquadCapacity(type,landingCraftLevel(craft));
+  const missing=count-(craft.squad?.count??0);
+  if(missing<=0)continue;
+  const price=sandboxResources?0:missing*landingTroops[type].gold;
+  orders.push({berth:craft.berth,type,count,missing,price});
+  gold+=price;
+ }
+ const reason=!orders.length?'No landing craft need reinforcements':
+  editSession?'Save your layout before loading troops':gold>state.res.gold?'Not enough gold':'';
+ return {orders,gold,reason};
+}
+function gunboatResearchInfo(type,now=Date.now()){
+ const boat=state.gunboat,hq=headquartersProgress();
+ if(!Object.hasOwn(gunboatAbilities,type)||!boat)return null;
+ const level=readyGunboatAbilityLevels(boat,hq,now)[type]??1;
+ const current=gunboatAbilityTier(type,level),next=gunboatAbilityTier(type,level+1);
+ const job=gunboatResearchTarget(boat,hq),pending=job?.endsAt>now?job:null;
+ const cost={gold:sandboxResources?0:next?.gold??0};
+ const locked=hq<current.hq;
+ const reason=locked?'Requires Headquarters level '+current.hq:
+  !next?'Maximum level reached':hq<next.hq?'Requires Headquarters level '+next.hq:
+  pending?'Research in progress':editSession?'Save your layout before starting research':
+  !afford(cost)?'Not enough gold':'';
+ return {level,current,next,pending,cost,locked,reason,allowed:!reason};
 }
 // Each pair is the Headquarters level and the total slots it makes available.
 const buildingSlotMilestones={
@@ -759,9 +940,7 @@ const buildingSlotMilestones={
  flamethrower:[[12,2],[15,3],[18,4],[21,5],[24,6]],
  rocketlauncher:[[16,2],[19,3]],
  emplauncher:[[20,2]],
- landmine:[[2,3],[5,5],[8,7],[12,9],[16,11],[21,12]],
- antitankmine:[[10,2],[13,3],[16,4],[19,5],[22,6]],
- empmine:[[22,2],[24,3],[25,4]],
+ ...Object.fromEntries(Object.entries(mineRules).map(([type,rule])=>[type,rule.slots])),
  wall:[[1,25],[3,45],[5,70],[8,110],[11,155],[14,200],[17,245],[20,290],[24,350]],
  fountain:[[1,2],[5,4],[10,6],[15,9],[20,12]],
  flowerbed:[[1,12],[5,25],[10,45],[15,70],[20,100]],
@@ -775,18 +954,45 @@ function buildingCountLimit(type,headquarters=constructionHeadquarters()){
 }
 function additionalSlotReason(type,count,full='Building limit reached'){
  const next=buildingSlotMilestones[type]?.find(([level,limit])=>level>constructionHeadquarters()&&limit>count);
- return next?'More slots at Headquarters level '+next[0]:full;
+ return next?'More slots at Headquarters level '+headquartersTier(next[0]):full;
+}
+function speedupCrystals(seconds){
+ return Math.max(1,Math.ceil(seconds<=60?seconds/15:4*(seconds/60)**.63));
+}
+function instantQuote(seconds,materials,blocker=''){
+ if(!seconds)return null;
+ const cost={gems:speedupCrystals(seconds)+Math.ceil(Object.values(materials).reduce((sum,value)=>sum+value,0)/1000)};
+ const reason=blocker||(!afford(cost)?'Not enough crystals':'');
+ return {cost,reason,allowed:!reason};
 }
 function landingCraftBuildInfo(){
  const count=state.landingCraft.length,maxCount=buildingCountLimit('landingCraft');
  const berth=harbourBerths.find(slot=>slot.id<=maxCount&&!landingCraftAt(slot.id));
+ const atLimit=count>=maxCount||!berth;
  const next=berth||harbourBerths.find(slot=>!landingCraftAt(slot.id));
- const cost=landingCraftCosts[(next?.id||harbourBerths.length)-1];
- const reason=editSession?'Save your layout before constructing':
-  count>=maxCount||!berth?additionalSlotReason('landingCraft',count,'Harbour is full'):
-  !afford(cost)?'Not enough resources':!builderInfo().free?'All builders are busy':'';
- return {berth,reason,allowed:!reason,cost,seconds:landingCraftSeconds,
-  count,maxCount,requiredLevel:1};
+ const seconds=sandboxResources?0:landingCraftSeconds;
+ const cost=sandboxResources?{}:landingCraftCosts[(next?.id||harbourBerths.length)-1];
+ const blocker=editSession?'Save your layout before constructing':
+  atLimit?additionalSlotReason('landingCraft',count,'Harbour is full'):seconds&&!builderInfo().free?'All builders are busy':'';
+ const reason=blocker||(!afford(cost)?'Not enough resources':'');
+ return {berth,reason,allowed:!reason,cost,seconds,
+  count,maxCount,requiredLevel:1,atLimit,blocker,instant:instantQuote(seconds,cost,blocker)};
+}
+function landingCraftUpgradeInfo(craft,gunboat=false,freeBuilders){
+ const level=gunboat?craft?.l??1:landingCraftLevel(craft);
+ const maxed=level>=(gunboat?gunboatMaxLevel:landingCraftMaxLevel);
+ const nextLevel=maxed?level:level+1;
+ const requiredLevel=gunboat?level:nextLevel;
+ const [wood,stone,iron,timeValue,xp]=maxed?[0,0,0,0,0]:(gunboat?gunboatUpgrades:landingCraftUpgrades)[level-1];
+ const seconds=timeValue*(gunboat?60:1);
+ const cost=sandboxResources||maxed?{}:{wood,...(stone?{stone}:{}),...(iron?{iron}:{})};
+ const time=sandboxResources?0:seconds;
+ const blocker=!craft?'This berth is empty':maxed?'Maximum level reached':
+  craft.buildEndsAt?'Work already in progress':editSession?'Save your layout before upgrading':
+  constructionHeadquarters()<requiredLevel?'Requires Headquarters level '+headquartersTier(requiredLevel):
+  time&&!(freeBuilders??builderInfo().free)?'All builders are busy':'';
+ const reason=blocker||(!afford(cost)?'Not enough resources':'');
+ return {level,nextLevel,maxed,cost,seconds:time,xp,reason,blocker,allowed:!reason,instant:instantQuote(time,cost,blocker)};
 }
 function buildInfo(type){
  if(type==='landingCraft')return landingCraftBuildInfo();
@@ -795,10 +1001,15 @@ function buildInfo(type){
  if(t.statueElement)return {allowed:false,reason:'Carve this statue at the Sculptor'};
  if(!activeBuildingType(type))return {allowed:false,reason:'This building is retired'};
  const count=state.buildings.filter(b=>b.type===type).length,maxCount=buildingCountLimit(type),locked=constructionHeadquarters()<t.unlock;
- const reason=editSession?'Save your layout before constructing':
-  locked?'Requires Headquarters level '+t.unlock:count>=maxCount?additionalSlotReason(type,count):
-  !afford(t.cost)?'Not enough resources':t.buildSeconds>0&&!builderInfo().free?'All builders are busy':'';
- return {allowed:!reason,reason,cost:t.cost,seconds:t.buildSeconds,count,maxCount,requiredLevel:t.unlock,locked};
+ const atLimit=!locked&&count>=maxCount;
+ const requiredLevel=headquartersTier(t.unlock);
+ const seconds=sandboxResources?0:t.buildSeconds,cost=sandboxResources?{}:t.cost;
+ const blocker=editSession?'Save your layout before constructing':
+  locked?'Requires Headquarters level '+requiredLevel:atLimit?additionalSlotReason(type,count):
+  seconds>0&&!builderInfo().free?'All builders are busy':'';
+ const reason=blocker||(!afford(cost)?'Not enough resources':'');
+ return {allowed:!reason,reason,cost,seconds,count,maxCount,requiredLevel,locked,atLimit,
+  blocker,instant:instantQuote(seconds,cost,blocker)};
 }
 const upgradeHeadquartersLevels={
  cottage:[1,2,3,4,6,9,13,16,19,24,25,29],
@@ -856,6 +1067,13 @@ function upgradeQuote(type,level){
  let quote=upgradeQuotes.get(key);
  if(!quote){
   const t=types[type],cap=buildingLevelCap(type),nextLevel=Math.min(cap,level+1);
+  if(Object.hasOwn(mineRules,type)){
+   const mine=mineRules[type],index=nextLevel-1,maxed=level>=cap,requiredProgress=mine.hq[index];
+   quote={cost:maxed?{}:{gold:mine.upgradeGold[index]},seconds:maxed?0:constructionMinutes[type][index]*60,nextLevel,
+    requiredLevel:headquartersTier(requiredProgress),requiredProgress,maxed};
+   upgradeQuotes.set(key,quote);
+   return quote;
+  }
   const shorter=!!buildingModelLevels[type],nextStatLevel=buildingStatLevel(type,nextLevel);
   const baseCost=upgradeBaseCosts[type]||t.cost;
   const expensive=(baseCost.wood||0)>=1000;
@@ -866,9 +1084,9 @@ function upgradeQuote(type,level){
   const seconds=level<cap?(constructionMinutes[type]?.[nextLevel-1]??0)*60:0;
   const earlyCost=earlyUpgradeCosts[type]?.[nextLevel];
   const cost=earlyCost?{...earlyCost}:type==='hq'?{
-   wood:Math.round(25000*1.19**(nextLevel-6)/100)*100,
-   stone:Math.round(4900*1.23**(nextLevel-7)/100)*100,
-   iron:Math.round(1700*1.24**(nextLevel-7)/100)*100
+   wood:Math.round(25000*1.19**(nextStatLevel-6)/100)*100,
+   stone:Math.round(4900*1.23**(nextStatLevel-7)/100)*100,
+   ...(level>=types.ironmine.unlock?{iron:Math.round(1700*1.24**(nextStatLevel-7)/100)*100}:{})
   }:scaledCost(baseCost,growth);
   if(!earlyCost&&type!=='hq'&&!t.wall){
    if(type!=='quarry'&&nextLevel>=5&&!cost.stone)cost.stone=Math.ceil(growth*45);
@@ -877,9 +1095,9 @@ function upgradeQuote(type,level){
   const referenceHq=requiredLevels?.[nextLevel-2];
   const milestone=frontierUpgradeMilestones[type]?.findLast(([target])=>nextLevel>=target)?.[1]||1;
   const latestHq=shorter?MAX_BUILDING_LEVEL-(cap-nextLevel):MAX_BUILDING_LEVEL;
-  const requiredLevel=type==='hq'?1:Math.min(latestHq,Math.max(t.unlock,milestone,
+  const requiredProgress=type==='hq'?1:Math.min(latestHq,Math.max(t.unlock,milestone,
    shorter&&nextLevel>4?nextStatLevel-1:1,referenceHq??Math.max(nextLevel-1,requiredLevels?.at(-1)||1)));
-  quote={cost,seconds,nextLevel,requiredLevel,maxed:level>=cap};
+  quote={cost,seconds,nextLevel,requiredLevel:headquartersTier(requiredProgress),requiredProgress,maxed:level>=cap};
   upgradeQuotes.set(key,quote);
  }
  return quote;
@@ -889,8 +1107,8 @@ function upgradeBlocker(b,quote,freeBuilders){
  if(quote.maxed)return 'Maximum level reached';
  if(b.buildEndsAt)return 'Work already in progress';
  if(editSession||b.stored)return 'Save your layout before upgrading';
- if(constructionHeadquarters()<quote.requiredLevel)return 'Requires Headquarters level '+quote.requiredLevel;
- if(quote.seconds>0&&!freeBuilders)return 'All builders are busy';
+ if(constructionHeadquarters()<quote.requiredProgress)return 'Requires Headquarters level '+quote.requiredLevel;
+ if(!sandboxResources&&quote.seconds>0&&!freeBuilders)return 'All builders are busy';
  return '';
 }
 function upgradeSignState(b,freeBuilders){
@@ -900,15 +1118,79 @@ function upgradeSignState(b,freeBuilders){
  return afford(quote.cost)?'ready':'unaffordable';
 }
 function upgradeInfo(b){
- const quote=upgradeQuote(b.type,b.l);
- const reason=upgradeBlocker(b,quote,builderInfo().free)||(!afford(quote.cost)?'Not enough resources':'');
- return {...quote,allowed:!reason,reason,busy:!!b.buildEndsAt,
-  current:buildingStats(b),next:buildingStats({...b,l:quote.nextLevel})};
+ const quote=upgradeQuote(b.type,b.l),blocker=upgradeBlocker(b,quote,builderInfo().free);
+ const seconds=sandboxResources?0:quote.seconds,cost=sandboxResources?{}:quote.cost;
+ const reason=blocker||(!afford(cost)?'Not enough resources':'');
+ return {...quote,seconds,cost,allowed:!reason,reason,blocker,busy:!!b.buildEndsAt,
+  current:buildingStats(b),next:buildingStats({...b,l:quote.nextLevel}),instant:instantQuote(seconds,cost,blocker)};
 }
-function stoneTrade(){
- const room=Math.max(0,resourceCaps().stone-state.res.stone),amount=Math.min(2500,room,Math.floor(state.res.gold/2));
- const available=state.buildings.some(b=>b.type==='market'&&(!b.buildEndsAt||b.upgradeTo));
- return {available,amount,cost:{gold:amount*2}};
+function headquartersUnlocks(from,to){
+ const active=Object.keys(types).filter(type=>type!=='hq'&&activeBuildingType(type));
+ const buildings=[...active,'landingCraft'].flatMap(type=>{
+  const before=buildingCountLimit(type,from),after=buildingCountLimit(type,to);
+  return after>before?[{type,added:after-before,newBuilding:!before}]:[];
+ });
+ const troops=Object.keys(landingTroops).filter(type=>landingTroops[type].unlock>from&&landingTroops[type].unlock<=to);
+ const upgrades=active.flatMap(type=>{
+  const cap=buildingLevelCap(type);
+  let before=1,after=1;
+  for(let level=1;level<cap;level++){
+   const {requiredProgress}=upgradeQuote(type,level);
+   if(requiredProgress<=from)before=level+1;
+   if(requiredProgress<=to)after=level+1;
+  }
+  return after>before?[{type,level:after}]:[];
+ });
+ const craftLevel=Math.min(landingCraftMaxLevel,to);
+ if(craftLevel>from)upgrades.push({type:'landingCraft',level:craftLevel});
+ return {buildings,troops,upgrades,builders:builderSlots(to)-builderSlots(from),
+  population:headquartersPopulationLimit(to)-headquartersPopulationLimit(from)};
+}
+function normalizeMarketplace(raw,now){
+ if(!Number.isSafeInteger(raw?.day)||raw.day<0||raw.day>dailyQuestDay(now)+1||
+    !Number.isSafeInteger(raw.level)||raw.level<1||
+    !Number.isInteger(raw.hq)||raw.hq<1||raw.hq>MAX_BUILDING_LEVEL||
+    !Number.isInteger(raw.marketLevel)||raw.marketLevel<1||raw.marketLevel>buildingLevelCap('market')||
+    !Array.isArray(raw.used)||raw.used.length!==marketOfferGroups.length||
+    !raw.used.every((count,slot)=>Number.isInteger(count)&&count>=0&&count<=marketOfferLimit(slot,raw.marketLevel)))return null;
+ return {day:raw.day,level:raw.level,hq:raw.hq,marketLevel:raw.marketLevel,used:[...raw.used],...(raw.seen===true?{seen:true}:{})};
+}
+function marketOfferLimit(slot,marketLevel){return (slot===0?3:2)+marketLevel-1;}
+function marketBuildingLevel(){
+ return state.buildings.reduce((highest,b)=>b.type==='market'&&!b.stored&&(!b.buildEndsAt||b.upgradeTo)?
+  Math.max(highest,b.l):highest,0);
+}
+function marketplaceBoard(now=Date.now()){
+ const marketLevel=marketBuildingLevel();
+ if(!marketLevel)return null;
+ const day=dailyQuestDay(now);
+ if(state.marketplace?.day>=day){
+  return marketLevel>state.marketplace.marketLevel?{...state.marketplace,marketLevel}:state.marketplace;
+ }
+ return {day,level:playerLevel(),hq:headquartersProgress(),marketLevel,used:marketOfferGroups.map(()=>0)};
+}
+function marketplaceOffers(board){
+ const grade=Math.min(20,Math.floor((board.level-1)/4)),volume=1+grade*.22,bonus=1+grade*.015;
+ const round=amount=>Math.round(amount/25)*25;
+ const offeredPayments=new Set();
+ return marketOfferGroups.map((group,slot)=>{
+  const eligible=group.filter(route=>!route[4]||route[4]<=board.hq);
+  const distinct=eligible.filter(([payment])=>!offeredPayments.has(payment));
+  const routes=distinct.length?distinct:eligible;
+  const [payment,price,reward,amount]=routes[(board.day+slot)%routes.length];
+  offeredPayments.add(payment);
+  const used=board.used[slot],limit=marketOfferLimit(slot,board.marketLevel);
+  return {slot,key:`${board.day}:${slot}:${used}:${board.level}:${board.hq}`,payment,price:round(price*volume),
+   reward,amount:round(amount*volume*bonus),remaining:limit-used,limit};
+ });
+}
+function marketplaceTradeReason(offer,caps){
+ if(!offer.remaining)return 'Sold out';
+ if(editSession)return 'Save your layout first';
+ if(sandboxResources)return 'Available in Survival';
+ if(state.res[offer.payment]<offer.price)return 'Not enough '+offer.payment;
+ if(caps[offer.reward]-state.res[offer.reward]<offer.amount)return 'Not enough '+offer.reward+' storage';
+ return '';
 }
 function durationLabel(seconds){
  const n=Math.max(0,Math.ceil(seconds||0));
@@ -919,31 +1201,44 @@ function durationLabel(seconds){
 }
 function finishJobInfo(b){
  const remaining=Math.max(0,Math.ceil(((b?.buildEndsAt||0)-Date.now())/1000));
- const cost=sandboxResources?{}:{gems:Math.max(1,Math.ceil(remaining<=60?remaining/15:4*(remaining/60)**.63))};
+ const cost=sandboxResources?{}:{gems:speedupCrystals(remaining)};
  const reason=!b?.buildEndsAt||!remaining?'This job is already complete':editSession?'Save your layout before finishing work':!afford(cost)?'Not enough crystals':'';
  return {cost,remaining,allowed:!reason,reason};
 }
+function constructionJobAt(key){
+ return typeof key==='string'&&key.startsWith('b')?getBuilding(key,true):vesselAt(key==='gunboat'?key:Number(key));
+}
+function constructionJobCost(job,key){
+ if(job.jobCost)return job.jobCost;
+ if(job.type)return job.upgradeTo?
+  upgradeQuote(job.type,job.type==='hq'?job.upgradeTo-1:job.l).cost:types[job.type].cost;
+ if(!job.upgradeTo)return landingCraftCosts[job.berth-1];
+ const info=landingCraftUpgradeInfo(job,key==='gunboat');
+ return info.cost;
+}
+const constructionJobFields=['buildEndsAt','upgradeTo','jobStartedAt','jobDuration','jobCost','workFromStatLevel'];
 function armyInfo(){return {count:state.troops,capacity:state.buildings.reduce((n,b)=>n+(b.buildEndsAt&&!b.upgradeTo?0:(types[b.type].troops||0)*currentBuildingStatLevel(b)),0),cost:{gold:75,wood:15}};}
 function advanceSimulation(now=Date.now()){
- const previousQuests=state.dailyQuests,completed=[];
+ const previousQuests=state.dailyQuests,previousMarketplace=state.marketplace,completed=[];
  let changed=false,structureChanged=false,finishedAudibly=false;
  for(const b of state.buildings){
   const t=types[b.type];
   let from=Math.min(now,b.lastProducedAt||state.lastTick||now);
   if(b.buildEndsAt){
-   if(now<b.buildEndsAt){b.lastProducedAt=now;continue;}
-   from=Math.max(from,b.buildEndsAt);
+   if(!sandboxResources&&now<b.buildEndsAt){b.lastProducedAt=now;continue;}
+   const completedAt=Math.min(now,b.buildEndsAt);
+   from=Math.max(from,completedAt);
    b.lastProducedAt=from;
    const upgrading=!!b.upgradeTo;
-   completed.push({type:b.type,upgrading,at:b.buildEndsAt});
+   completed.push({type:b.type,upgrading,at:completedAt});
    const gained=upgrading?buildingStatLevel(b.type,b.upgradeTo)-currentBuildingStatLevel(b):1;
    grantBuildingXp(b.type,upgrading,gained);
    if(upgrading){b.l=b.upgradeTo;if(b.type==='hq')state.level=b.l;}
-   if(now-b.buildEndsAt<1700){
+   if(now-completedAt<1700){
     finishedAudibly=true;
     if(typeof queueConstructionDust==='function')queueConstructionDust(b);
    }
-   delete b.buildEndsAt;delete b.upgradeTo;delete b.jobStartedAt;delete b.jobDuration;delete b.workFromStatLevel;
+   for(const key of constructionJobFields)delete b[key];
    structureChanged=changed=true;
   }
   if(t.yield){
@@ -956,24 +1251,39 @@ function advanceSimulation(now=Date.now()){
    }else if(stored>=cap)b.lastProducedAt=now;
   }
  }
- for(const craft of state.landingCraft){
-  if(!craft.buildEndsAt||craft.buildEndsAt>now)continue;
+ for(const craft of [...state.landingCraft,state.gunboat].filter(Boolean)){
+  if(!craft.buildEndsAt||!sandboxResources&&craft.buildEndsAt>now)continue;
   if(now-craft.buildEndsAt<1700)finishedAudibly=true;
-  delete craft.buildEndsAt;
-  delete craft.jobDuration;
+  if(craft.upgradeTo){
+   craft.l=craft.upgradeTo;
+   const upgrades=craft===state.gunboat?gunboatUpgrades:landingCraftUpgrades;
+   state.playerXp=Math.min(Number.MAX_SAFE_INTEGER,state.playerXp+upgrades[craft.l-2][4]);
+   if(craft===state.gunboat)structureChanged=true;
+   delete craft.upgradeTo;
+  }
+  for(const key of constructionJobFields)delete craft[key];
+  changed=true;
+ }
+ const research=gunboatResearchTarget(state.gunboat,headquartersProgress());
+ if(research&&(sandboxResources||research.endsAt<=now)){
+  state.gunboat.abilityLevels={...state.gunboat.abilityLevels,[research.type]:research.level};
+  delete state.gunboat.abilityResearch;
+  finishedAudibly||=now-research.endsAt<1700;
   changed=true;
  }
  state.lastTick=now;
- if(editSession)for(const b of editSession.draft){const real=state.buildings.find(v=>v.id===b.id);if(real)for(const k of ['l','storedYield','buildEndsAt','upgradeTo','jobStartedAt','jobDuration','workFromStatLevel']){if(real[k]!==undefined)b[k]=real[k];else delete b[k];}}
+ if(editSession)for(const b of editSession.draft){const real=state.buildings.find(v=>v.id===b.id);if(real)for(const k of ['l','storedYield',...constructionJobFields]){if(real[k]!==undefined)b[k]=real[k];else delete b[k];}}
  if(structureChanged)markWorld();
  if(finishedAudibly)GameAudio.play('complete');
+ const board=marketplaceBoard(now);
+ if(board)state.marketplace=board;
  const quests=ensureDailyQuests(now);
  // A job that completed while the game was closed belongs to the day it finished.
  for(const job of completed)recordBuildingQuestProgress(job.type,job.upgrading,1,job.at);
  const introducedSculptor=grantSculptorStones();
- return updateArchipelagoProduction(now)||changed||introducedSculptor||previousQuests!==quests;
+ return updateArchipelagoProduction(now)||changed||introducedSculptor||previousQuests!==quests||previousMarketplace!==state.marketplace;
 }
-function ui(){UI.updateHUD();UI.updatePlacement();UI.updateEditToolbar();save();}
+function ui(immediate=true){UI.updateHUD();UI.updatePlacement();UI.updateEditToolbar();save(immediate);}
 
 /*__VISUAL_ENGINE__*/
 /*__UI_ENGINE__*/

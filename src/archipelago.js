@@ -1,6 +1,7 @@
 // Chart coordinates, islands and layouts are stable across visits. Only
 // discoveries, battle results and the player's outpost changes are saved.
 const chartSectorWidth=560,chartSectorHeight=460;
+const chartBasesPerReveal=2;
 const chartBounds={left:-3710,right:3710,top:-2140,bottom:2140};
 const chartHomeSector={id:'home',col:0,row:0,x:0,y:0};
 const archipelagoRegions=[
@@ -48,7 +49,7 @@ for(const [index,region] of archipelagoRegions.entries()){
     const resource=region.radar>=2&&(index+slot)%2===0?'iron':'stone';
     const tier=region.radar*3+1+slot+(index%2);
     const name=archipelagoBaseNames[index]?.[slot]||region.name+' '+(kind==='resource'?(resource==='iron'?'Mine':'Quarry'):kind==='village'?'Village':['Camp','Hold','Fort'][slot]);
-    archipelagoSites.push({id:region.id+'-'+slot,region:region.id,name,
+    archipelagoSites.push({id:region.id+'-'+slot,region:region.id,name,legacyOnly:slot>=chartBasesPerReveal,
       kind,x:region.x+dx+(index%3-1)*15,y:region.y+dy,resource,tier,
       rate:kind==='village'?75+tier*10:resource==='stone'?210+tier*38:130+tier*29,seed:31+index*3+slot});
   }
@@ -57,22 +58,52 @@ const chartRegions=new Map(archipelagoRegions.map(region=>[region.id,region]));
 const chartSites=new Map(archipelagoSites.map(site=>[site.id,site]));
 const archipelagoPlotSize=12, outpostStorageHours=72;
 const archipelagoDefenses=['tower','machinegun','mortar','cannon','flamethrower','rocketlauncher','emplauncher'];
+const outpostHoldTime=96*3600000;
+const campDay=24*3600000;
+
+function campRaidRoll(seed,time,salt){
+  let value=Math.floor(time/1000)^Math.imul(seed+1,salt);
+  value=Math.imul(value^(value>>>16),0x7feb352d);
+  value=Math.imul(value^(value>>>15),0x846ca68b);
+  return ((value^(value>>>16))>>>0)/0x100000000;
+}
+function scheduleCampRaid(site,now){
+  const days=3+campRaidRoll(site.seed,now,0x5bd1e995)*3;
+  return now+Math.floor(days*campDay);
+}
+function campGoldRate(site){return Math.min(180,30+(site.tier||1)*12);}
 
 function archipelagoLayout(site){
   const tier=site.tier||1,mirror=site.seed%2===0,pattern=site.seed%3;
-  const pieces=[['hq',pattern===1?6:4,2,Math.min(25,Math.ceil(tier*.84))]];
+  const fort=site.kind==='ai'&&tier>=3;
+  const command=fort?[[2,1],[7,2],[4,3]][Math.floor(site.seed/3)%3]:[pattern===1?6:4,2];
+  const pieces=[['hq',...command,headquartersTier(Math.ceil(tier*.84))]];
   if(site.kind==='resource')pieces.push([site.resource==='iron'?'ironmine':'quarry',2,5,Math.max(1,Math.ceil(tier*.48))]);
   const positions=[
     [[7,6],[4,8],[7,9],[9,7],[2,9],[9,4],[3,1],[9,9],[8,1]],
     [[5,6],[8,7],[3,8],[9,9],[4,4],[6,9],[2,2],[9,5],[8,1]],
     [[4,6],[8,6],[6,8],[4,9],[8,9],[2,8],[9,4],[9,8],[2,2]]
   ][pattern];
+  if(fort)positions.push([1,6],[8,4],[3,3],[6,1],[2,7]);
+  const fits=(type,x,y)=>{
+    const size=types[type].size;
+    return x+size<=11&&y+size<=11&&!pieces.some(([key,px,py])=>x<px+types[key].size&&x+size>px&&y<py+types[key].size&&y+size>py);
+  };
   const count=Math.min(9,2+Math.floor(tier*.48)+(site.kind==='resource'?2:0));
-  for(let i=0;i<count;i++){
+  const targetCount=pieces.length+count;
+  for(let i=0;i<(fort?positions.length:count)&&pieces.length<targetCount;i++){
     const list=archipelagoDefenses.slice(0,Math.min(archipelagoDefenses.length,2+Math.floor(tier/3)));
-    const type=list[(i+site.seed)%list.length],size=types[type].size,[x,y]=positions[i];
-    if(x+size>11||y+size>11||pieces.some(([key,px,py])=>x<px+types[key].size&&x+size>px&&y<py+types[key].size&&y+size>py))continue;
+    const type=list[(i+site.seed)%list.length],[x,y]=positions[i];
+    if(!fits(type,x,y))continue;
     pieces.push([type,x,y,Math.min(buildingLevelCap(type),1+Math.floor((tier+i%3)*.45))]);
+  }
+  if(fort&&tier>=5){
+    const screens=[[[2,8],[3,8],[3,9]],[[7,8],[8,8],[8,9]],[[5,7],[5,8],[6,8]]][pattern];
+    for(const [x,y] of screens)if(fits('wall',x,y))pieces.push(['wall',x,y,Math.min(buildingLevelCap('wall'),1+Math.floor(tier/4))]);
+  }
+  if(fort&&tier>=8){
+    const mine=tier>=13?'antitankmine':'landmine',x=pattern===0?3:pattern===1?7:9;
+    if(fits(mine,x,10))pieces.push([mine,x,10,1]);
   }
   return pieces.map(([type,x,y,l],i)=>({id:'island-'+i,type,x:mirror?archipelagoPlotSize-x-types[type].size:x,y,l}));
 }
@@ -84,54 +115,104 @@ function outpostPlacement(layout,building,x,y){
 }
 
 function validHomeRaidId(id){return typeof id==='string'&&/^[a-z\d_-]{1,96}$/i.test(id);}
-function normalizeArchipelago(raw,buildings,now){
+function archipelagoSiteCharted(site,chart=state.archipelago){
+  return !site.region||chart.opened.includes(site.region)&&(!site.legacyOnly||chart.legacyOpened.includes(site.region));
+}
+function normalizeArchipelago(raw,buildings,now,progressionRevision=BUILDING_PROGRESSION_REVISION){
   const opened=archipelagoRegions.filter(region=>Array.isArray(raw?.opened)&&raw.opened.includes(region.id)).map(region=>region.id);
-  const visible=site=>!site.region||opened.includes(site.region);
-  const defeated=archipelagoSites.filter(site=>site.kind==='ai'&&visible(site)&&Array.isArray(raw?.defeated)&&raw.defeated.includes(site.id)).map(site=>site.id);
+  // Older saves already charted a third site in these regions.
+  const legacyOpened=Array.isArray(raw?.legacyOpened)?opened.filter(id=>raw.legacyOpened.includes(id)):opened.slice();
+  const chart={opened,legacyOpened};
+  const defeated=archipelagoSites.filter(site=>site.kind==='ai'&&archipelagoSiteCharted(site,chart)&&Array.isArray(raw?.defeated)&&raw.defeated.includes(site.id)).map(site=>site.id);
+  const camps={};
+  for(const id of defeated){
+    const site=chartSites.get(id),record=raw?.camps?.[id];
+    const owned=record?.owned!==false;
+    const time=(value,fallback)=>Number.isFinite(value)&&value>0?Math.min(now,value):fallback;
+    const nextRaidAt=record?.nextRaidAt;
+    camps[id]={owned,stock:Number.isSafeInteger(record?.stock)?Math.max(0,Math.min(campGoldRate(site)*outpostStorageHours,record.stock)):0,
+      lastProducedAt:time(record?.lastProducedAt,now),
+      nextRaidAt:!owned?0:Number.isFinite(nextRaidAt)&&nextRaidAt>0?Math.min(now+6*campDay,nextRaidAt):scheduleCampRaid(site,now),
+      lastRaidAt:time(record?.lastRaidAt,0)};
+  }
   const outposts={};
   for(const site of archipelagoSites){
     const record=raw?.outposts?.[site.id];
-    if(site.kind!=='resource'||!visible(site)||!record)continue;
+    if(site.kind!=='resource'||!record||!archipelagoSiteCharted(site,chart))continue;
     const layout=archipelagoLayout(site),restored=[];
     for(const original of layout){
       const saved=Array.isArray(record.layout)?record.layout.find(b=>b?.id===original.id):undefined;
+      const savedLevel=original.type==='hq'&&Number.isInteger(saved?.l)
+        ?savedHeadquartersLevel(saved.l,progressionRevision):saved?.l;
       restored.push({...original,x:saved?.x??original.x,y:saved?.y??original.y,
-        l:Number.isInteger(saved?.l)?Math.max(original.l,Math.min(buildingLevelCap(original.type),saved.l)):original.l});
+        l:Number.isInteger(savedLevel)?Math.max(original.l,Math.min(buildingLevelCap(original.type),savedLevel)):original.l});
     }
     const validLayout=restored.every(b=>outpostPlacement(restored,b,b.x,b.y));
     outposts[site.id]={
       owned:record.owned===true,chooseUpgrade:record.owned===true&&record.chooseUpgrade===true,
       layout:validLayout?restored:restored.map((b,i)=>({...layout[i],l:b.l})),
       stock:Number.isFinite(record.stock)?Math.max(0,Math.min(1e7,Math.floor(record.stock))):0,
-      lastProducedAt:Number.isFinite(record.lastProducedAt)?Math.max(0,Math.min(now,record.lastProducedAt)):now
+      lastProducedAt:Number.isFinite(record.lastProducedAt)?Math.max(0,Math.min(now,record.lastProducedAt)):now,
+      recaptureAt:record.owned===true?(Number.isFinite(record.recaptureAt)&&record.recaptureAt>0?
+        Math.min(now+180*24*3600000,record.recaptureAt):now+outpostHoldTime):0,
+      reclaimed:record.reclaimed===true
     };
   }
   const built=type=>buildings.some(b=>b.type===type&&(!b.buildEndsAt||b.upgradeTo));
   const stone=raw?.materials?.stone===true||built('quarry');
   const homeRaids=Array.isArray(raw?.homeRaids)?[...new Set(raw.homeRaids.filter(validHomeRaidId))]:[];
-  return {opened,defeated,outposts,homeRaids,materials:{stone,iron:stone&&(raw?.materials?.iron===true||built('ironmine')),
+  return {...chart,defeated,camps,outposts,homeRaids,materials:{stone,iron:stone&&(raw?.materials?.iron===true||built('ironmine')),
     wheat:raw?.materials?.wheat===true||built('farm')}};
 }
 
-function advanceOutpost(site,outpost,now){
-  if(!outpost.owned)return false;
-  const rate=archipelagoOutput(site,outpost),limit=rate*outpostStorageHours;
-  const since=Math.max(outpost.lastProducedAt,now-outpostStorageHours*3600000);
-  const earned=Math.min(Math.floor((now-since)*rate/3600000),limit-outpost.stock);
+function advanceIslandStock(record,rate,now){
+  const limit=rate*outpostStorageHours;
+  const since=Math.max(record.lastProducedAt,now-outpostStorageHours*3600000);
+  const earned=Math.min(Math.floor((now-since)*rate/3600000),limit-record.stock);
   if(earned<=0)return false;
-  outpost.stock+=earned;
-  outpost.lastProducedAt=outpost.stock>=limit?now:since+earned*3600000/rate;
+  record.stock+=earned;
+  record.lastProducedAt=record.stock>=limit?now:since+earned*3600000/rate;
   return true;
 }
+function advanceOutpost(site,outpost,now){
+  return outpost.owned&&advanceIslandStock(outpost,archipelagoOutput(site,outpost),now);
+}
+function advanceCamp(site,camp,now,creative){
+  if(!camp.owned)return false;
+  const rate=campGoldRate(site);
+  let raided=false;
+  while(!creative&&camp.nextRaidAt<=now){
+    const raidAt=camp.nextRaidAt;
+    advanceIslandStock(camp,rate,raidAt);
+    // Rival crews vary from scouts to a full raiding party. Larger camps field a stronger garrison.
+    const pressure=campRaidRoll(site.seed,raidAt,0x27d4eb2d);
+    const strength=campRaidRoll(site.seed,raidAt,0x165667b1);
+    const garrison=.45+Math.min(10,site.tier||1)*.012;
+    camp.owned=pressure*.65+strength*.35<garrison;
+    camp.lastRaidAt=raidAt;
+    camp.nextRaidAt=camp.owned?scheduleCampRaid(site,raidAt):0;
+    if(!camp.owned)return true;
+    raided=true;
+  }
+  return advanceIslandStock(camp,rate,now)||raided;
+}
 function updateArchipelagoProduction(now){
-  const {materials,outposts}=state.archipelago;
+  const {materials,outposts,camps}=state.archipelago;
   const complete=type=>state.buildings.some(b=>b.type===type&&(!b.buildEndsAt||b.upgradeTo));
   let changed=false;
   if(!materials.stone&&complete('quarry'))changed=materials.stone=true;
   if(materials.stone&&!materials.iron&&complete('ironmine'))changed=materials.iron=true;
   if(!materials.wheat&&complete('farm'))changed=materials.wheat=true;
+  for(const [id,camp] of Object.entries(camps)){
+    if(advanceCamp(chartSites.get(id),camp,now,sandboxResources))changed=true;
+  }
   for(const [id,outpost] of Object.entries(outposts)){
-    if(advanceOutpost(chartSites.get(id),outpost,now))changed=true;
+    const recaptured=outpost.owned&&outpost.recaptureAt>0&&outpost.recaptureAt<=now&&!sandboxResources;
+    if(advanceOutpost(chartSites.get(id),outpost,recaptured?outpost.recaptureAt:now))changed=true;
+    if(recaptured){
+      Object.assign(outpost,{owned:false,chooseUpgrade:false,recaptureAt:0,reclaimed:true});
+      changed=true;
+    }
   }
   return changed;
 }
@@ -165,7 +246,7 @@ function revealArchipelagoRegion(id){
   return false;
 }
 function archipelagoSiteVisible(site){
-  return !!site&&(!site.region||state.archipelago.opened.includes(site.region))&&!state.archipelago.defeated.includes(site.id);
+  return !!site&&archipelagoSiteCharted(site);
 }
 function archipelagoReward(site){
   const tier=site.tier||1,bonus=site.kind==='resource'?1.46:1;
@@ -180,8 +261,10 @@ function archipelagoReward(site){
 
 function activeVault(){return state.buildings.find(b=>b.type==='bunker'&&(!b.buildEndsAt||b.upgradeTo));}
 function homeRaidExposure(resource,vault=activeVault()){
-  const fullReserve=vault?Math.min(state.res[resource],storageBuildingCapacity(vault,resource)):0;
-  const coverage=vault?vaultTier(vault.l).protection:0;
+  const protection=vault?vaultTier(vault.l):null;
+  const reserve=resource==='gold'?protection?.gold:protection?.materials;
+  const fullReserve=Math.min(state.res[resource],reserve??0);
+  const coverage=protection?.protection??0;
   const exposedPercent=100-coverage;
   let outside=state.res[resource]-fullReserve;
   const walletLoss=Math.floor(outside*exposedPercent/100);
@@ -228,17 +311,17 @@ function resolveHomeRaid(id,headquartersDestroyed){
   return {headquartersDestroyed,lost:Object.fromEntries(plans.filter(plan=>plan.atRisk>0).map(({resource,atRisk})=>[resource,atRisk]))};
 }
 
-// The battle system can call this after resolving a fight. The chart never
-// invokes it from the attack button or charges gold for a preview.
-function resolveArchipelagoBattle(id,playerWon,now=Date.now()){
+function resolveArchipelagoBattle(id,playerWon,now=Date.now(),creative=false){
   const site=chartSites.get(id);
   if(!archipelagoSiteVisible(site)||!['resource','ai'].includes(site.kind)||typeof playerWon!=='boolean')return false;
-  const {outposts,defeated,materials}=state.archipelago,previous=outposts[id];
-  if(site.kind==='ai'&&!playerWon)return false;
-  if(site.kind==='resource'&&(!!previous?.owned===playerWon||(playerWon&&!materials[site.resource])))return false;
+  const {outposts,defeated,camps,materials}=state.archipelago,previous=outposts[id],camp=camps[id];
+  if(site.kind==='ai'&&(!playerWon||camp?.owned))return false;
+  if(site.kind==='resource'&&(!!previous?.owned===playerWon||(playerWon&&!creative&&!materials[site.resource])))return false;
   const oldResources={...state.res},oldStones=deepCopy(state.elemental.stones);
+  const firstVictory=site.kind==='ai'&&!defeated.includes(id);
   if(site.kind==='ai'){
-    defeated.push(id);
+    if(firstVictory)defeated.push(id);
+    camps[id]={owned:true,stock:camp?.stock||0,lastProducedAt:now,nextRaidAt:scheduleCampRaid(site,now),lastRaidAt:0};
     addResources(archipelagoReward(site));
     raidPowerStones(site);
   }else{
@@ -246,12 +329,16 @@ function resolveArchipelagoBattle(id,playerWon,now=Date.now()){
     const stock={...previous};
     if(stock.owned)advanceOutpost(site,stock,now);
     outposts[id]={owned:playerWon,layout,stock:stock.stock||0,lastProducedAt:now,
+      recaptureAt:playerWon?now+outpostHoldTime:0,reclaimed:!playerWon,
       chooseUpgrade:playerWon&&layout.some(b=>b.l<buildingLevelCap(b.type))};
   }
   if(save())return true;
   state.res=oldResources;
   state.elemental.stones=oldStones;
-  if(site.kind==='ai')defeated.pop();
+  if(site.kind==='ai'){
+    if(firstVictory)defeated.pop();
+    if(camp)camps[id]=camp;else delete camps[id];
+  }
   else if(previous)outposts[id]=previous;
   else delete outposts[id];
   return false;
@@ -259,16 +346,28 @@ function resolveArchipelagoBattle(id,playerWon,now=Date.now()){
 function upgradeOutpostBuilding(id,buildingId){
   const outpost=state.archipelago.outposts[id],building=outpost?.layout.find(b=>b.id===buildingId);
   if(!outpost?.owned||!outpost.chooseUpgrade||!building||building.l>=buildingLevelCap(building.type))return false;
-  const previous={stock:outpost.stock,lastProducedAt:outpost.lastProducedAt};
+  const previous={stock:outpost.stock,lastProducedAt:outpost.lastProducedAt,recaptureAt:outpost.recaptureAt};
   const now=Date.now();
   advanceOutpost(chartSites.get(id),outpost,now);
   if(building.type==='quarry'||building.type==='ironmine')outpost.lastProducedAt=now;
   building.l++;
+  if(archipelagoDefenses.includes(building.type))outpost.recaptureAt+=24*3600000;
   outpost.chooseUpgrade=false;
   if(save())return true;
   building.l--;
   Object.assign(outpost,previous,{chooseUpgrade:true});
   return false;
+}
+function collectOutpost(id){
+  const outpost=state.archipelago.outposts[id],site=chartSites.get(id);
+  if(!outpost?.owned||!site?.resource)return 0;
+  advanceOutpost(site,outpost,Date.now());
+  const resource=site.resource,added=addResources({[resource]:outpost.stock})[resource];
+  if(!added)return 0;
+  outpost.stock-=added;
+  if(save())return added;
+  outpost.stock+=added;state.res[resource]-=added;
+  return 0;
 }
 function moveOutpostBuilding(id,buildingId,x,y){
   const outpost=state.archipelago.outposts[id],building=outpost?.layout.find(b=>b.id===buildingId);

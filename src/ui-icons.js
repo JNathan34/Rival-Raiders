@@ -1,5 +1,5 @@
 /* Shared material artwork and original vector illustrations for Rival Raiders. */
-const materialIconNames=new Set(['gold','wood','stone','wheat','iron','gems']);
+const materialIconNames=new Set(['gold','wood','stone','wheat','iron','gems','raidEnergy']);
 function materialIconId(name){return materialIconNames.has(name)?'material-icon-'+name:null;}
 let frontierIconSequence=0;
 function icon(name,size=24){
@@ -17,6 +17,13 @@ function icon(name,size=24){
     <linearGradient id="${id}-paper" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#fff9df"/><stop offset="1" stop-color="#ddc99d"/></linearGradient>
   </defs>`;
   const stroke='stroke="#503c29" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"';
+  const army=`<path d="M14 35c0-16 6-24 18-24s18 8 18 24v16H14Z" fill="${u('steel')}" ${stroke}/>
+    <path d="M19 33h26v15c-2 7-8 11-13 11S21 55 19 48Z" fill="#eac69a" ${stroke}/>
+    <path d="M11 32c1-14 7-23 21-23s20 9 21 23l-21 4Z" fill="${u('teal')}" ${stroke}/>
+    <path d="M29 9h6v27h-6Z" fill="${u('gold')}" ${stroke}/>
+    <path d="M22 42h2m16 0h2" stroke="#334a40" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M29 50q3 2 6 0" stroke="#a97750" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M21 18q-5 4-5 9" stroke="#a5dac3" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   const shapes={
     friends:`<path d="M31 51v-8c0-8 4-13 12-13s12 5 12 13v8Z" fill="${u('steel')}" ${stroke}/><circle cx="43" cy="22" r="9" fill="#eac894" ${stroke}/><path d="M7 53V42c0-9 6-15 16-15s16 6 16 15v11Z" fill="${u('lagoon')}" ${stroke}/><circle cx="23" cy="20" r="11" fill="#f1d5a2" ${stroke}/><path d="M14 44v6m18-6v6" stroke="#a8ebe3" stroke-width="2.5" stroke-linecap="round"/>`,
     dailyChest:`<g stroke="#473028" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -59,6 +66,10 @@ function icon(name,size=24){
     pencil:`<path d="M10 42 43 9q4-4 9 1l4 4q4 4 0 8L23 54 7 58Z" fill="#e5aa56" stroke="#4c3829" stroke-width="4" stroke-linejoin="round"/>
       <path d="m10 42 13 12-16 4Zm29-29 13 13 5-6-13-13Z" fill="#f0d5a6" stroke="#4c3829" stroke-width="3.5" stroke-linejoin="round"/><path d="m17 43 25-25" stroke="#ffe2a1" stroke-width="3.5" stroke-linecap="round"/>`,
     info:`<path d="M12 18 32 7l20 11v27L32 57 12 45Z" fill="${u('teal')}" stroke="#173847" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="22" r="3.6" fill="#f9fcdf"/><path d="M32 32v12" stroke="#f9fcdf" stroke-width="6" stroke-linecap="round"/>`,
+    marketplace:`<g stroke="#403744" stroke-width="3.2" stroke-linejoin="round"><path d="M13 22h38v31H13z" fill="#ba8453"/><path d="M19 24h26v16H19z" fill="#34535a"/><path d="M9 41h46v9H9z" fill="#efba77"/><path d="M12 12h40l8 14H4z" fill="#f9dda1"/><path d="M4 26h56v5q-5 9-13 3-7 7-15 0-8 7-15 0-8 6-13-3z" fill="#69bca8"/></g><path d="M23 14h8v11H19zm13 0h8l4 11H36z" fill="#59a78f"/><path d="M17 53v4m30-4v4" stroke="#403744" stroke-width="5" stroke-linecap="round"/>`,
+    addTroops:`<g transform="translate(0 -2)">${army}</g>
+      <circle cx="54" cy="49" r="8.5" fill="#087b83" stroke="#173847" stroke-width="2"/>
+      <path d="M54 45v8m-4-4h8" stroke="#fffaf0" stroke-width="2.8" stroke-linecap="round"/>`,
     oak:`<path d="M27 52V36h10v16l4 4H23Z" fill="#c98a4e" stroke="#26362a" stroke-width="3.5" stroke-linejoin="round"/>
       <path d="M16 42C6 42 3 29 11 23c0-9 10-13 16-10 7-10 22-7 25 4 11 3 12 18 2 23-5 3-11 3-16 0-7 5-15 5-22 2Z" fill="#78b842" stroke="#26362a" stroke-width="3.5" stroke-linejoin="round"/>
       <path d="M10 30c4 6 12 6 16 1 7 6 15 4 18-2 5 3 12 1 14-3-1 11-12 16-21 11-5 6-15 6-20 3-4 0-7-4-7-10Z" fill="#488952"/>
@@ -73,12 +84,25 @@ function icon(name,size=24){
       <path d="m17 20 25 17 9-12" fill="none" stroke="#425872" stroke-width="2.5"/>
       <path d="m24 10 6-2 14 11" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linecap="round"/>
     </g>`,
+    builder:`<g stroke="#25354e" stroke-width="3" stroke-linejoin="round">
+      <path d="M15 32C4 28 3 46 13 49l5-1m31-16c11-4 12 14 2 17l-5-1" fill="#ed955f"/>
+      <path d="M13 27h38v15c0 13-8 19-19 19s-19-6-19-19Z" fill="#ffc08a"/>
+      <path d="M13 36c3 3 3 7 4 11 4-1 7 3 15 3s11-4 15-3c1-4 1-8 4-11v8c0 11-7 17-19 17s-19-6-19-17Z" fill="#8a4e2e" stroke="none"/>
+      <path d="M12 28C12 15 19 7 26 6l6-3 6 3c8 1 14 9 14 22Z" fill="#ffbc22"/>
+      <path d="M27 6c-4 6-4 14-4 21m14-21c4 6 4 14 4 21" fill="none" stroke="#d88016" stroke-width="2.5"/>
+      <path d="M29 9c-2 4-2 9-2 13m-8-7c-2 3-3 5-3 8" fill="none" stroke="#ffec95" stroke-width="2.7" stroke-linecap="round"/>
+      <path d="M8 28c9-4 39-4 48 0 5 2 3 8-2 8-12-3-32-3-44 0-5 0-7-6-2-8Z" fill="#ffcd36"/>
+      <path d="M12 31c10-3 30-3 40 0" fill="none" stroke="#fff096" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M23 40v2m18-2v2" stroke="#332733" stroke-width="4" stroke-linecap="round"/>
+      <path d="M29 46q3-2 6 0m-8 5q5 4 10 0" fill="none" stroke="#693d31" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M29 53q3 1 6 0" stroke="#ffedca" stroke-width="2" stroke-linecap="round"/>
+    </g>`,
     close:`<path d="m18 18 28 28m0-28L18 46" fill="none" stroke="#162f50" stroke-width="11" stroke-linecap="round"/>`,
     reset:`<path d="M50 22A21 21 0 1 1 13 17l-7-4 21-5-4 21-5-6a14 14 0 1 0 26 4Z" fill="#ed9870" stroke="#6f432e" stroke-width="4" stroke-linejoin="round"/>`,
     edit:`<path d="M10 15h30v37H10Z" fill="${u('paper')}" ${stroke}/><path d="M17 24h14m-14 9h14m-14 9h7" stroke="#b5b49a" stroke-width="2.5" stroke-linecap="round"/><path d="m25 47 5-14 20-23c3-3 9 3 7 6L36 41Z" fill="${u('gold')}" ${stroke}/><path d="m25 47 11-6-6-8Z" fill="#f9e3ba" ${stroke}/><path d="m47 14 7 6M32 35l16-18" stroke="#9e732e" stroke-width="2.5"/><path d="m26 46 5-3-3-3Z" fill="#334a40"/>`,
     drawPath:`<path d="M11 53 7 42l19-8q5-2 5-8V9h13v17q0 15-12 20z" fill="#edbd79" ${stroke}/><path d="m13 45 16-7q9-4 9-13V13" fill="none" stroke="#ffe6a8" stroke-width="3" stroke-linecap="round"/><path d="M49 37v18m-9-9h18" fill="none" stroke="#25594a" stroke-width="9" stroke-linecap="round"/><path d="M49 37v18m-9-9h18" fill="none" stroke="#a9df58" stroke-width="5" stroke-linecap="round"/>`,
     erasePath:`<path d="M11 53 7 42l19-8q5-2 5-8V9h13v17q0 15-12 20z" fill="#edbd79" ${stroke}/><path d="m13 45 16-7q9-4 9-13V13" fill="none" stroke="#ffe6a8" stroke-width="3" stroke-linecap="round"/><path d="M41 46h17" fill="none" stroke="#773b33" stroke-width="9" stroke-linecap="round"/><path d="M41 46h17" fill="none" stroke="#ffab88" stroke-width="5" stroke-linecap="round"/>`,
-    army:`<path d="M14 35c0-16 6-24 18-24s18 8 18 24v16H14Z" fill="${u('steel')}" ${stroke}/><path d="M19 33h26v15c-2 7-8 11-13 11S21 55 19 48Z" fill="#eac69a" ${stroke}/><path d="M11 32c1-14 7-23 21-23s20 9 21 23l-21 4Z" fill="${u('teal')}" ${stroke}/><path d="M29 9h6v27h-6Z" fill="${u('gold')}" ${stroke}/><path d="M22 42h2m16 0h2" stroke="#334a40" stroke-width="3.5" stroke-linecap="round"/><path d="M29 50q3 2 6 0" stroke="#a97750" stroke-width="2.5" stroke-linecap="round"/><path d="M21 18q-5 4-5 9" stroke="#a5dac3" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    army,
     collect:`<path d="m10 28 22-10 22 10-22 11Z" fill="#e1b87a" ${stroke}/><path d="m10 28 22 11 22-11v23L32 60 10 50Z" fill="${u('wood')}" ${stroke}/><path d="M32 39v21m-16-27v17m32-17v17" stroke="#765034" stroke-width="2.3"/><path d="M26 5v15h-8l14 14 14-14h-8V5Z" fill="${u('gold')}" ${stroke}/><path d="M30 8v13" stroke="#fff0b2" stroke-width="2.4" stroke-linecap="round"/>`,
     map:`<path d="m5 15 17-8 19 7 17-7v43l-17 8-19-7-17 7Z" fill="#ffdf9f" stroke="#394147" stroke-width="3.6" stroke-linejoin="round"/>
       <path d="m7 17 15-7v38L7 54Zm35 0 14-7v38l-14 7Z" fill="#fff2bd"/>
@@ -96,8 +120,16 @@ function icon(name,size=24){
     tree:`<path d="M28 34h8v23H28Z" fill="${u('wood')}" ${stroke}/><path d="M17 34c-10 0-11-13-4-18 0-7 6-12 12-10 5-6 15-3 17 3 10-1 17 9 12 17 5 10-4 19-14 15-6 7-19 4-23-7Z" fill="${u('green')}" ${stroke}/><path d="m32 44-1-19m0 9-10-9m11 14 11-11" fill="none" stroke="#4b783e" stroke-width="2.6" stroke-linecap="round"/><path d="M17 17q1-6 8-6m8-1q5-2 8 3" stroke="#d1e99b" stroke-width="2.8" fill="none" stroke-linecap="round"/>`,
     lock:`<path d="M19 27V18a13 13 0 0 1 26 0v9h-7v-9a6 6 0 0 0-12 0v9Z" fill="${u('steel')}" ${stroke}/><rect x="12" y="24" width="40" height="33" rx="8" fill="${u('gold')}" ${stroke}/><path d="M16 31h31" stroke="#fff0ad" stroke-width="2.5" stroke-linecap="round"/><circle cx="32" cy="38" r="5" fill="#735d3c"/><path d="m30 41-1 8h6l-1-8" fill="#735d3c"/>`,
     clock:`<circle cx="32" cy="33" r="24" fill="${u('wood')}" ${stroke}/><circle cx="32" cy="32" r="19" fill="${u('paper')}" stroke="#846a43" stroke-width="2.3"/><path d="M32 18v15l9 6" fill="none" stroke="#3c6657" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="33" r="3" fill="#b88c43"/><path d="M18 10 11 6M46 10l7-4" stroke="#7d6e50" stroke-width="5" stroke-linecap="round"/>`,
+    raidSpeed:`<path d="M8 12 32 32 8 52Zm23 0 25 20-25 20Z" fill="#ecfff8" stroke="#194151" stroke-width="3.5" stroke-linejoin="round"/>`,
+    raidArtillery:`<path d="M16 45 39 14l13-5-1 14-24 33-11-2Z" fill="${u('steel')}" ${stroke}/><path d="m20 40 12 9m-8-14 12 9" stroke="#c38737" stroke-width="4"/><path d="m12 38-5 8m5 5-6 8" stroke="#e59d48" stroke-width="3.5" stroke-linecap="round"/>`,
+    raidFlare:`<path d="m14 44 25-28 12 9-25 30-12-3Z" fill="#df6e50" ${stroke}/><path d="m23 35 13 10m-10-14 13 10" stroke="#efe0b9" stroke-width="4"/><path d="m45 5-3 8m15-4-6 7m9 8-8 1" fill="none" stroke="#e5ad37" stroke-width="4" stroke-linecap="round"/>`,
+    raidMedkit:`<path d="M24 21v-6q8-5 16 0v6" stroke="#503c29" stroke-width="5"/><rect x="8" y="20" width="48" height="35" rx="7" fill="${u('paper')}" ${stroke}/><path d="M28 26h8v8h8v8h-8v8h-8v-8h-8v-8h8Z" fill="#d05a48"/>`,
+    raidShock:`<path d="M32 12c12 0 19 11 19 23S44 55 32 55 13 47 13 35s7-23 19-23Z" fill="${u('lagoon')}" stroke="#224655" stroke-width="3.1"/><path d="M24 11V6h16v5" stroke="#456b72" stroke-width="5"/><path d="m35 22-11 15h8l-2 10 11-16h-8l2-9Z" fill="#dcfff8"/>`,
+    raidBarrage:`<path d="m8 45 23-25 11-3-2 11-22 27Zm17-6L49 11l9-2-1 10-24 30Zm-1 15 21-24 10-2-2 10-21 23Z" fill="${u('steel')}" ${stroke}/><path d="m13 38 9 8m11-16 8 7m-9 10 9 8" stroke="#d49a4d" stroke-width="3.5"/>`,
+    raidSmoke:`<path d="M17 51a12 12 0 1 1-3-23 15 15 0 0 1 27-7 13 13 0 1 1 7 30Z" fill="${u('steel')}" stroke="#344e5c" stroke-width="3"/><path d="M17 36c4-6 9-6 15-3m5-9c4-2 9 0 10 4" stroke="#f5fbec" stroke-width="3" stroke-linecap="round"/>`,
+    raidCritters:`<path d="m13 34-7-6m11 17-8 5m42-16 7-6M47 45l8 5M25 16l-5-8m19 8 5-8" stroke="#4b4338" stroke-width="4" stroke-linecap="round"/><rect x="14" y="16" width="36" height="38" rx="12" fill="${u('gold')}" ${stroke}/><rect x="20" y="24" width="24" height="14" rx="4" fill="#2c505c"/><path d="M25 31h4m6 0h4" stroke="#a4fff6" stroke-width="3" stroke-linecap="round"/>`,
     shield:`<path d="M32 5 55 14v18c0 14-12 23-23 28C21 55 9 46 9 32V14Z" fill="${u('steel')}" ${stroke}/><path d="m32 11 17 7v14c0 10-8 18-17 22-9-4-17-12-17-22V18Z" fill="${u('teal')}" stroke="#48766b" stroke-width="2"/><path d="m32 17 4 10 11 1-9 7 3 11-9-6-9 6 3-11-9-7 11-1Z" fill="${u('gold')}" stroke="#4e6c55" stroke-width="1.8"/>`,
-    health:`<path d="M32 57C23 51 5 37 5 23 5 8 22 3 32 15 42 3 59 8 59 23 59 37 41 51 32 57Z" fill="#cb8069" ${stroke}/><path d="M12 21q1-10 12-9" fill="none" stroke="#f8b4a0" stroke-width="3" stroke-linecap="round"/><path d="M27 22h10v8h8v10h-8v8H27v-8h-8V30h8Z" fill="#fff1d1" stroke="#a76054" stroke-width="1.5"/>`,
+    health:`<path d="M32 57C29 55 5 39 5 23 5 13 12 7 21 8c5 0 9 3 11 7 2-4 6-7 11-7 9-1 16 5 16 15 0 16-24 32-27 34Z" fill="#e83b54" stroke="#791c38" stroke-width="3.5" stroke-linejoin="round"/><path d="M13 22c0-5 4-8 9-8" fill="none" stroke="#ffb1bb" stroke-width="4" stroke-linecap="round"/>`,
     home:`<path d="M11 29h42v28H11Z" fill="${u('paper')}" ${stroke}/><path d="M6 29 32 6l26 23-7 4-19-17-19 17Z" fill="${u('teal')}" ${stroke}/><path d="M25 37h14v20H25Z" fill="${u('wood')}" ${stroke}/><rect x="15" y="36" width="6" height="9" rx="1" fill="#edc76b" stroke="#9f8858" stroke-width="1.6"/><rect x="43" y="36" width="6" height="9" rx="1" fill="#edc76b" stroke="#9f8858" stroke-width="1.6"/><path d="m13 27 19-16 17 15" stroke="#8fc4b3" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,
     wall:`<path d="M6 18h14V9h12v9h12V9h14v46H6Z" fill="${u('steel')}" ${stroke}/><path d="M6 29h52M6 42h52M21 18v11m22-11v11M31 29v13M19 42v13m25-13v13" stroke="#759085" stroke-width="2.5"/><path d="M9 22h8m18 0h7m6-9h6" stroke="#ecf0d9" stroke-width="2.5" stroke-linecap="round"/>`,
     flag:`<path d="M13 10v47" stroke="#1f424d" stroke-width="9" stroke-linecap="round"/><path d="M13 10v44" stroke="#3caaad" stroke-width="4" stroke-linecap="round"/>

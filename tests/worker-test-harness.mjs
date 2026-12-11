@@ -1,0 +1,30 @@
+import { readFile, readdir } from 'node:fs/promises';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { createWorker } from '../multiplayer/worker.mjs';
+
+export async function localWorker(database) {
+  const origin = 'https://frontier.test', clientId = 'test.apps.googleusercontent.com';
+  const { privateKey, publicKey } = await generateKeyPair('RS256');
+  const key = await exportJWK(publicKey), kid = 'test-google-key';
+  const worker = createWorker(createLocalJWKSet({ keys: [{ ...key, kid, alg: 'RS256' }] }));
+  const cloud = new Miniflare(convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("local D1"); } }',
+    compatibilityDate: '2026-12-10',
+    d1Databases: { DB: database },
+  }));
+  const DB = await cloud.getD1Database('DB');
+  const migrations = new URL('../multiplayer/migrations/', import.meta.url);
+  for (const filename of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+    const sql = await readFile(new URL(filename, migrations), 'utf8');
+    await DB.batch(sql.split(';').map(statement => statement.trim()).filter(Boolean).map(statement => DB.prepare(statement)));
+  }
+  const env = { DB, GOOGLE_CLIENT_ID: clientId };
+  const fetch = (url, options, config = env) => worker.fetch(new Request(url, options), config);
+  const credential = (subject, nonce, audience = clientId, expires = '5m') =>
+    new SignJWT({ nonce }).setProtectedHeader({ alg: 'RS256', kid })
+      .setIssuer('https://accounts.google.com').setAudience(audience).setSubject(subject)
+      .setIssuedAt().setExpirationTime(expires).sign(privateKey);
+  return { origin, clientId, DB, env, fetch, credential, dispose: () => cloud.dispose() };
+}

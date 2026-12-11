@@ -3,11 +3,11 @@
   "sources": [
     {
       "file": "game-core.js",
-      "sha256": "a0db979580bf284f3dfbd61b80af5950394bb03952b5b205fb61bff2a8fffd6a"
+      "sha256": "9cb35d78995879a6cd28e7645eb1213db200b070b858cde57e730675fdc4df8f"
     },
     {
       "file": "building-models.js",
-      "sha256": "61aceade24c450e6bf3a0c1031f8d3ae328c6bf50d0e4acc60f08335d299425a"
+      "sha256": "915fc7818270869d8835ed2e49794917cb94af10f931732375df0f44e93ce7b9"
     },
     {
       "file": "nature-models.js",
@@ -23,11 +23,15 @@
     },
     {
       "file": "harbour-models.js",
-      "sha256": "2d6ebe86874d66ab872520a888595144af52cb965a06977d2ef17a1fad944756"
+      "sha256": "3785c6f9eea504db4a11248e354cabe6fac26c86d05476483fe2d88a7d406dda"
     },
     {
       "file": "tank-model.js",
       "sha256": "4dbc5809b4adeaf03b1df4c1283dc473103c1f5f375f1ab986f613657ca35660"
+    },
+    {
+      "file": "raider-models.js",
+      "sha256": "2df75ac45a32ee14975774884b07b3247e77d0272efe94ff9f87179fcb4cee46"
     },
     {
       "file": "construction-models.js",
@@ -35,71 +39,99 @@
     },
     {
       "file": "model-renderer.js",
-      "sha256": "780ba800962cf29b223b8c6029209d8de221f8b6030abecc70b78e9986db0f4e"
+      "sha256": "0acdbcb23e5b25d8f4484601f7c87e89e73dcaa81ed11c86ec63a16424046b74"
     },
     {
       "file": "environment.js",
-      "sha256": "c234c9910e2e0a4d9abcda98b7b7037459b710a500c16f0e8688bc949295f76e"
+      "sha256": "e76ad9530556fc58067718ae110e3d1c366922f32916c929eccf27700ce5e5af"
     },
     {
       "file": "water-details.js",
-      "sha256": "c1a2395d087977e3ad2da25df424c9a0a6a0431cfb20ebe7ad9876eb36f1a80d"
+      "sha256": "b26fd4df3dfc2651af8b20634c2bd703f8b31d17d601ffd7b57d55dfc1bc5338"
     },
     {
       "file": "wildlife.js",
-      "sha256": "8b8a51f87f87bc101445f37aeeb6aaa5b390166b282445d5a548b9668e2065a5"
+      "sha256": "7a114f8be5960dc108e04beaaffcbaccb485966ab0c74d706b71169de05bba3c"
     },
     {
       "file": "construction.js",
-      "sha256": "e64dd13c4e673cdf180c4be166aa06f653383c1ee102cf3c3b21926d8dfd8ee0"
+      "sha256": "e8046035812a7a6fb18d6ce2b57a6394a87fc7ef71a9581ab1a23c3f1c2ffce1"
     },
     {
       "file": "harbour.js",
-      "sha256": "c8969371b2a57dfe32539152a247919f441054b70e47d422117f824cad311224"
+      "sha256": "4a708680f5d9fc7bf4b20a7a55629caf2e71ea7b78972c3978140781bf87a46e"
+    },
+    {
+      "file": "villager-troop-parts.js",
+      "sha256": "60c1fbae1f6bf3d3dade88b04827863a05e69ebc30c0bfd31fa8a22e7c74ee4c"
     },
     {
       "file": "villager-models.js",
-      "sha256": "cbd0d356fe0aff89cb27d194e92fe65e143730328a6e674423b2f9991a436bc3"
+      "sha256": "ea9c62db7c33b15e9a293429b113a5548e6b30e7c6e3f20f7b5e48cb741caf71"
     },
     {
       "file": "villagers.js",
-      "sha256": "c80558a5f6f9697e0722dd30068f24d86f61e912acdd7a680c2c75f023d016db"
+      "sha256": "499a864d5f9d2aaaf19ac9c5b104ffac08f053614c7e0f8dbd270872a6c0e7b4"
     },
     {
       "file": "render-loop.js",
-      "sha256": "6fe37f23cb17a83d22f9f5bbd9afbd7d2590bc91cdef069f55399772da041e58"
+      "sha256": "3480e3d52b2eea28fbda55b8791f50e74ce40a544be3f6ea5cf08dccec5804e7"
     },
     {
       "file": "ui-icons.js",
-      "sha256": "d0142b8987e40a1b05de41fcd38667ed81a4436baa9d543d5e90381fbf38d70f"
+      "sha256": "bc2cec36f7de0d3226a0235b214374f132b135363146e35783b0a7d980c8a6a3"
     },
     {
       "file": "game-actions.js",
-      "sha256": "6ed2c31c06f67c92bc2722fcaa787838fce39975885c63853e63b76ed1a4cedb"
+      "sha256": "5009f014632f203dcfd29d4653c89e7f17fc89ebe0e1f270d32dd8da206860f3"
     },
     {
       "file": "daily-quests.js",
-      "sha256": "506c516bdc9986f3b402e9200f001d4057fd01a61ed1a955f1a6a0663e64136b"
+      "sha256": "dddb465fb7186e67d1a3b06f552f155c012f986e5545352379c8b1d5a6da61df"
     },
     {
       "file": "game-audio.js",
-      "sha256": "92d884ed4e0d4b90e4b865089f63e0b9263d030ab0ddab00d8dc719bd4f2cb2f"
+      "sha256": "2d806024f090ac68208c818d68d014b704ef05846a30f24c3b1983d3a4c10987"
     },
     {
       "file": "archipelago.js",
-      "sha256": "cf8e7538d718555f1d175361ede72ddad43741fd7f12e4d31446ae77560bf4e9"
+      "sha256": "184010894b4d1e25384e423fd96c71cb4fe651ed15b0f436c22469f68a6a9da1"
+    },
+    {
+      "file": "headquarters-progression.mjs",
+      "sha256": "8a098097720b867414bf93e57f5fc5e422ca569f7f435c59efed45aca78302a3"
+    },
+    {
+      "file": "player-progression.mjs",
+      "sha256": "62e4c5efa89d78b72010ca4807f8332ea783a04e6934991558214a980467f9fd"
+    },
+    {
+      "file": "raider-roster.mjs",
+      "sha256": "64f35d2d89b9597b70ccaf721680edde596896b2e0b9047c72cc44fb050eee0c"
+    },
+    {
+      "file": "mine-rules.mjs",
+      "sha256": "2565ce0d977ec1a1257e5662dcdb99efa2873027d695f2fbca94d486843780b1"
+    },
+    {
+      "file": "defense-stats.mjs",
+      "sha256": "77d8a4f12b4c00f32f62988f8afd009d96a03cc2d54190b90ff6a57444ed9213"
     }
   ],
-  "passed": 50,
+  "passed": 56,
   "failed": 0,
   "results": [
     {
       "name": "actual visual engine warms at full island size",
       "ok": true,
       "detail": {
-        "frames": 171,
-        "wallMs": 5011.8075
+        "frames": 173,
+        "wallMs": 4323.7696000000005
       }
+    },
+    {
+      "name": "both graphics settings render every 120 Hz frame and keep ocean effects aligned during a pan",
+      "ok": true
     },
     {
       "name": "tap selects the visible model without moving it or spending",
@@ -195,7 +227,7 @@
       "ok": true
     },
     {
-      "name": "every Headquarters upgrade changes its silhouette, including the first six upgrades",
+      "name": "every Headquarters upgrade visibly adds detail",
       "ok": true
     },
     {
@@ -243,6 +275,10 @@
       "ok": true
     },
     {
+      "name": "a sideways mobile viewport maps both world and framed canvas coordinates",
+      "ok": true
+    },
+    {
       "name": "actual drag creates a wall preview but never spends until confirmation",
       "ok": true,
       "detail": {
@@ -264,6 +300,10 @@
     },
     {
       "name": "fractional camera positions align neighbouring tiles to shared physical pixels",
+      "ok": true
+    },
+    {
+      "name": "the zoomed-out landscape repaints its scenery after the canvas is restored",
       "ok": true
     },
     {
@@ -319,7 +359,7 @@
       "ok": true
     },
     {
-      "name": "resident routes follow a moved sawmill and pause with island animation",
+      "name": "resident routes follow a moved sawmill and Low graphics hides NPCs",
       "ok": true
     },
     {
@@ -335,11 +375,23 @@
       "ok": true
     },
     {
-      "name": "tapping an acquired craft opens its squad picker and the pier stays clear",
+      "name": "tapping an occupied berth selects its craft and the pier stays clear",
       "ok": true
     },
     {
-      "name": "landing craft and buoys render through the harbour scene with gentle motion",
+      "name": "each eligible landing craft has a tappable upgrade sign on its dock",
+      "ok": true
+    },
+    {
+      "name": "both vessel refits keep their countdown and progress at the harbour after deselection",
+      "ok": true
+    },
+    {
+      "name": "the pier and both boats change models at Headquarters levels four and eight",
+      "ok": true
+    },
+    {
+      "name": "docked craft raise the ramp and switch to green only when their squad is full",
       "ok": true
     }
   ]

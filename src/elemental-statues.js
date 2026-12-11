@@ -5,7 +5,7 @@ const statueElements={
  air:{name:'Air',color:'#718093',effects:['raidLoot','powerStone']}
 };
 const statueEffects={
- wood:['Plank production',[10,18,32]],gold:['Gold production',[8,15,28]],stone:['Stone production',[10,18,32]],
+ wood:['Wood production',[10,18,32]],gold:['Gold production',[8,15,28]],stone:['Stone production',[10,18,32]],
  iron:['Iron production',[10,18,32]],wheat:['Wheat production',[10,18,32]],
  defenseHealth:['Defense health',[6,13,27]],defenseDamage:['Defense damage',[6,13,27]],
  troopHealth:['Troop health',[6,13,27]],troopDamage:['Troop damage',[6,13,27]],
@@ -71,7 +71,7 @@ function dailyPowerStones(board,quest){
  if(!completedStatueWorkshop('sculptor'))return null;
  const day=board.day,index=board.quests.indexOf(quest);
  const element=Object.keys(statueElements)[(day+index)%4];
- const tier=index===3&&state.level>=13&&day%7===0?2:index===3&&state.level>=8?1:0;
+ const tier=index===3&&headquartersProgress()>=13&&day%7===0?2:index===3&&headquartersProgress()>=8?1:0;
  return {element,tier,amount:tier?1:4};
 }
 function raidPowerStones(site){

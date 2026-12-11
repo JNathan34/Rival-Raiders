@@ -70,13 +70,13 @@ function drawBeachAnimal(actor){
   c.beginPath();c.ellipse(x,y,s*(type==='crab'?6:15),s*(type==='crab'?2.8:4.9),.16,0,wildlifeTurn);c.fill();
   drawWildlifeBody(c,actor);
 }
-function drawSwimmerWake(ctx,actor,now){
+function drawSwimmerWake(ctx,actor,now,opacity=1){
   const {heading,x,y,s}=actor,cos=Math.cos(heading),sin=Math.sin(heading);
   const angle=Math.atan2((cos+sin)*TH,(cos-sin)*TW);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
   for(let i=0;i<2;i++){
     const phase=(now*.00075+i*.54)%1,spread=s*(3+phase*8),tail=s*(9+phase*15);
-    ctx.globalAlpha=Math.sin(phase*Math.PI)*.40;ctx.lineWidth=1.05;ctx.strokeStyle='#d1f9ea';
+    ctx.globalAlpha=Math.sin(phase*Math.PI)*.40*opacity;ctx.lineWidth=1.05;ctx.strokeStyle='#d1f9ea';
     ctx.beginPath();ctx.moveTo(-tail+5,-spread);ctx.quadraticCurveTo(-tail,0,-tail+4,spread);ctx.stroke();
   }
   ctx.restore();

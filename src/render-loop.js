@@ -1,8 +1,11 @@
 let renderRequest=0,lastRenderTime=0,lastWorldKey='',sceneList=[];
 let markedId=null,markedAt=0;
-// Compact tiles keep GPU uploads and memory bounded while the camera moves.
-const screenLandscape=$('landscape'),sc=screenLandscape.getContext('2d');
-const waterCanvas=$('water'),waterContext=waterCanvas.getContext('2d');
+// Composite the static scenery on a software surface so wide views don't depend
+// on the GPU keeping every transparent scenery tile resident at once.
+const screenLandscape=$('landscape'),sc=screenLandscape.getContext('2d',{willReadFrequently:true});
+const waterCanvas=$('water'),waterContext=waterCanvas.getContext('2d',{alpha:false});
+const WATER_FRAME_INTERVAL=1000/60;
+let waterViewKey='',lastWaterTime=-Infinity;
 let screenLandscapeKey='',visibleSceneKey='',visibleSceneCache=[];
 const rotorTypes=new Set(['windmill','lumber']);
 const scanningDefenses=new Set(['cannon','mortar','machinegun','flamethrower','rocketlauncher','emplauncher']),scanningSprites=new Map();
@@ -10,14 +13,20 @@ function usesScanningModel(type){return type==='radar'||scanningDefenses.has(typ
 const rotorSources=new Map(),rotorFrames=new Map(),sceneBuckets=new Map(),bucketSignatures=new Map();
 const BUCKET_W=256,BUCKET_H=192;
 const sceneryTiles=new Map(),SCENERY_CACHE_LIMIT=64*1024*1024,TILE_GUTTER=2;
+const canSnapshotTiles=typeof OffscreenCanvas!=='undefined'&&typeof OffscreenCanvas.prototype.transferToImageBitmap==='function';
 let sceneryTileBytes=0,sceneryTileClock=0,sceneryTileBuilds=0;
+screenLandscape.addEventListener('contextrestored',()=>{
+  screenLandscapeKey='';
+  resumeRendering();
+});
 function size(){
   const oldWidth=width,oldFit=fit,nextWidth=canvas.clientWidth,nextHeight=canvas.clientHeight;
   if(!nextWidth||!nextHeight)return;
-  width=nextWidth;height=nextHeight;dpr=Math.min(2,devicePixelRatio||1,Math.sqrt(5500000/(width*height)));
+  width=nextWidth;height=nextHeight;
+  dpr=Math.min(qualityMode==='low'?1:qualityMode==='balanced'?1.5:2,devicePixelRatio||1,Math.sqrt(5500000/(width*height)));
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
   screenLandscape.width=canvas.width;screenLandscape.height=canvas.height;screenLandscapeKey='';
-  waterCanvas.width=canvas.width;waterCanvas.height=canvas.height;
+  waterCanvas.width=canvas.width;waterCanvas.height=canvas.height;waterViewKey='';
   fit=Math.max(.26,Math.min(width/1200,height/760));
   scale=oldWidth?Math.max(fit*.20,Math.min(fit*4,scale*(fit/oldFit))):fit*(width<600&&height>width?1.65:1.05);
   visibleSceneKey='';dirty=true;
@@ -80,7 +89,7 @@ function drawScene(list,ctx=c){
 }
 function scenerySample(){
   const pixels=scale*dpr;
-  let sample=qualityMode==='balanced'?(pixels>1.15?2:1):pixels>3.25?4:pixels>2.2?3:pixels>1.1?2:1;
+  let sample=qualityMode==='low'?1:qualityMode==='balanced'?(pixels>1.15?2:1):pixels>3.25?4:pixels>2.2?3:pixels>1.1?2:1;
   const v=worldViewBounds(1);let visibleTiles=0;
   for(let by=Math.floor(v.top/BUCKET_H);by<=Math.floor(v.bottom/BUCKET_H);by++)for(let bx=Math.floor(v.left/BUCKET_W);bx<=Math.floor(v.right/BUCKET_W);bx++)if(sceneBuckets.has(bx+','+by))visibleTiles++;
   // A very large desktop must not continually evict tiles it still displays.
@@ -91,32 +100,49 @@ function scenerySample(){
 function sceneryTile(bx,by,sample){
   const objects=sceneBuckets.get(bx+','+by);if(!objects?.length)return null;
   const bucket=bx+','+by,id=bucket+':'+sample,signature=bucketSignatures.get(bucket);
-  let tile=sceneryTiles.get(id);
+  const tile=sceneryTiles.get(id);
   if(tile&&tile.signature===signature){tile.used=++sceneryTileClock;return tile;}
-  // Don't resize a canvas already queued as a texture on another canvas.
-  const cv=document.createElement('canvas');
-  cv.width=(BUCKET_W+TILE_GUTTER*2)*sample;cv.height=(BUCKET_H+TILE_GUTTER*2)*sample;
-  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.scale(sample,sample);ctx.translate(-bx*BUCKET_W+TILE_GUTTER,-by*BUCKET_H+TILE_GUTTER);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  if(tile)releaseSceneryTile(id,tile);
+  const w=(BUCKET_W+TILE_GUTTER*2)*sample,h=(BUCKET_H+TILE_GUTTER*2)*sample,bytes=w*h*4;
+  trimSceneryTiles(SCENERY_CACHE_LIMIT-bytes);
+  let surface=canSnapshotTiles?new OffscreenCanvas(w,h):null;
+  let ctx=surface?.getContext('2d',{willReadFrequently:true});
+  if(!ctx){
+    surface=document.createElement('canvas');surface.width=w;surface.height=h;
+    ctx=surface.getContext('2d',{willReadFrequently:true});
+  }
+  if(!ctx)return;
+  ctx.scale(sample,sample);ctx.translate(-bx*BUCKET_W+TILE_GUTTER,-by*BUCKET_H+TILE_GUTTER);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   drawScene(objects,ctx);
-  if(tile)sceneryTileBytes-=tile.bytes;
-  tile={cv,sample,signature,used:++sceneryTileClock,bytes:cv.width*cv.height*4};sceneryTileBytes+=tile.bytes;sceneryTiles.set(id,tile);sceneryTileBuilds++;
-  return tile;
+  if(ctx.isContextLost?.())return;
+  // Keep a finished image so the overview never samples a live tile surface.
+  const image=surface.transferToImageBitmap?.()||surface;
+  const entry={image,sample,signature,used:++sceneryTileClock,bytes};
+  sceneryTileBytes+=bytes;sceneryTiles.set(id,entry);sceneryTileBuilds++;
+  return entry;
 }
-function trimSceneryTiles(){
-  if(sceneryTileBytes<=SCENERY_CACHE_LIMIT)return;
+function releaseSceneryTile(key,tile){
+  sceneryTiles.delete(key);
+  sceneryTileBytes-=tile.bytes;
+  tile.image.close?.();
+}
+function trimSceneryTiles(limit){
+  if(sceneryTileBytes<=limit)return;
   // Keep the compact overview tier whenever possible.
   const oldest=[...sceneryTiles.entries()].sort((a,b)=>(a[1].sample===1)-(b[1].sample===1)||a[1].used-b[1].used);
-  for(const [key,tile]of oldest){if(sceneryTileBytes<=SCENERY_CACHE_LIMIT)break;sceneryTiles.delete(key);sceneryTileBytes-=tile.bytes;}
+  for(const [key,tile]of oldest){if(sceneryTileBytes<=limit)break;releaseSceneryTile(key,tile);}
 }
 function paintSceneryTiles(ctx){
   const v=worldViewBounds(1),sample=scenerySample();
+  let ready=true;
   for(let by=Math.floor(v.top/BUCKET_H);by<=Math.floor(v.bottom/BUCKET_H);by++)for(let bx=Math.floor(v.left/BUCKET_W);bx<=Math.floor(v.right/BUCKET_W);bx++){
     const tile=sceneryTile(bx,by,sample);
+    if(tile===undefined)ready=false;
     if(!tile)continue;
     const detail=tile.sample;
-    paintTile(ctx,tile.cv,TILE_GUTTER*detail,TILE_GUTTER*detail,BUCKET_W*detail,BUCKET_H*detail,bx*BUCKET_W,by*BUCKET_H,BUCKET_W,BUCKET_H);
+    paintTile(ctx,tile.image,TILE_GUTTER*detail,TILE_GUTTER*detail,BUCKET_W*detail,BUCKET_H*detail,bx*BUCKET_W,by*BUCKET_H,BUCKET_W,BUCKET_H);
   }
-  trimSceneryTiles();
+  return ready;
 }
 function paintTile(ctx,tile,sx,sy,sw,sh,x,y,w,h){
   // Adjacent images share the same physical pixel boundary at fractional pan and zoom.
@@ -137,7 +163,7 @@ function paintTerrainView(ctx){
 function paintStaticLandscape(live,list,mark=null){
   const gridVisible=!!(editSession||selection);
   const key=lastWorldKey+'|'+[width,height,dpr,scale,camera.x,camera.y,live,gridVisible,editSession?.pathTool,selection,pending||hover,placement?.path,live?'':mark?.id].join(',');
-  if(key===screenLandscapeKey)return;
+  if(key===screenLandscapeKey||sc.isContextLost?.())return;
   sc.setTransform(1,0,0,1,0,0);sc.clearRect(0,0,screenLandscape.width,screenLandscape.height);
   sc.imageSmoothingEnabled=true;sc.imageSmoothingQuality='high';
   paintTerrainView(sc);
@@ -149,16 +175,14 @@ function paintStaticLandscape(live,list,mark=null){
   if(live)drawSceneGround(list,sc);
   else if(mark)drawSelectionGround(sc,mark);
   sc.restore();
-  if(!live)paintSceneryTiles(sc);
-  screenLandscapeKey=key;
+  screenLandscapeKey=live||paintSceneryTiles(sc)?key:'';
 }
 const foliageWind={
   palm:[.010,.50],tree:[.011,.57],pine:[.008,.46],shrub:[.028,.63],
   grass:[.069,.84],duneGrass:[.050,.73],flowers:[.041,.68],farm:[.027,.73]
 };
 function liveSceneryEnabled(){
-  // Camera input and the motion setting must not switch artwork or detail tiers.
-  return scale>=(qualityMode==='balanced'?.58:.33)&&scale>=fit*.71;
+  return qualityMode!=='low'&&scale>=(qualityMode==='balanced'?.58:.33)&&scale>=fit*.71;
 }
 function foliageBend(type,x,y,now){
   const wind=foliageWind[type];
@@ -181,7 +205,7 @@ function drawLiveScenery(now,list,actors,freeBuilders){
     const inUse=!!o.building;
     if(ambientMotion&&Object.hasOwn(foliageWind,o.type)&&!o.building)drawFoliage(o,now);
     else drawObjectModel(o,c,inUse?now:null);
-    if(inUse&&o.type==='tower')drawWatchtowerGuard(now,o);
+    if(inUse&&o.type==='tower'&&qualityMode!=='low')drawWatchtowerGuard(now,o);
     if(inUse&&rotorTypes.has(o.type))drawRotor(now,o);
     if(o.building&&freeBuilders!==null)drawUpgradeSign(o.building,freeBuilders);
   }
@@ -218,7 +242,10 @@ function drawRotor(now,o){
 function drawAnimatedParts(now,list){
   for(let index=0;index<list.length;index++){
     const o=list[index];if(!o.building||hasBuildingActor(o))continue;
-    if(o.type==='tower'){repaintForeground(list,index+1,...drawWatchtowerGuard(now,o));continue;}
+    if(o.type==='tower'){
+      if(qualityMode!=='low')repaintForeground(list,index+1,...drawWatchtowerGuard(now,o));
+      continue;
+    }
     if(!rotorTypes.has(o.type))continue;
     repaintForeground(list,index+1,...drawRotor(now,o));
   }
@@ -282,7 +309,11 @@ function drawUpgradeSign(b,freeBuilders){
   if(!status)return;
   const size=types[b.type].size;
   const [x,y]=iso(b.x+size*.92,b.y+size*.80);
-  const factor=Math.max(.68,Math.min(1.55,1/Math.sqrt(scale)));
+  return paintUpgradeSign(x,y,status);
+}
+const upgradeSignScale=()=>Math.max(.68,Math.min(1.55,1/Math.sqrt(scale)));
+function paintUpgradeSign(x,y,status){
+  const factor=upgradeSignScale();
   const ready=status==='ready';
   c.save();
   c.translate(x,y);
@@ -342,38 +373,58 @@ const watchGuardContext=watchGuardLayer.getContext('2d');
 watchGuardContext.scale(watchGuardSample,watchGuardSample);
 watchGuardContext.translate(-watchGuardLeft,-watchGuardTop);
 function drawWatchtowerGuard(now,o){
-  const pose=watchtowerPose(now,o.x,o.y);
-  const [a,b]=iso(o.x,o.y),[px,py]=projectModel([pose.x,pose.y,watchtowerDeckHeight(o.l)]);
-  const left=a+px+watchGuardLeft,top=b+py+watchGuardTop;
-  const g=watchGuardContext,mask=objectModelSprite(o,'watch-cover',watchGuardSample);
+  const [x,y]=iso(o.x,o.y),pose=watchtowerPose(now,o.x,o.y);
+  return compositeWatchtowerGuard(c,pose,o.l,objectModelSprite(o,'watch-cover',watchGuardSample),x,y,o.l>=16?1:0);
+}
+function compositeWatchtowerGuard(ctx,pose,level,mask,x,y,variant){
+  const [px,py]=projectModel([pose.x,pose.y,watchtowerDeckHeight(level)]);
+  const left=x+px+watchGuardLeft,top=y+py+watchGuardTop,g=watchGuardContext;
   g.clearRect(watchGuardLeft,watchGuardTop,watchGuardWidth,watchGuardHeight);
-  paintWatchtowerGuard(g,pose,o.l>=16?1:0);
+  paintWatchtowerGuard(g,pose,variant);
   g.globalCompositeOperation='destination-out';
   g.drawImage(mask.cv,mask.x-px,mask.y-py,mask.w,mask.h);
   g.globalCompositeOperation='source-over';
-  c.drawImage(watchGuardLayer,left,top,watchGuardWidth,watchGuardHeight);
+  ctx.drawImage(watchGuardLayer,left,top,watchGuardWidth,watchGuardHeight);
   return [left,top,left+watchGuardWidth,top+watchGuardHeight];
 }
 function paintWatchtowerGuard(ctx,pose,variant){
+  if(pose.armed){
+    const walking=pose.activity==='walk'?pose.frame:-1;
+    const shot=pose.recoil?6+Math.floor((1-pose.recoil)*4):-1;
+    paintVillager(ctx,landingTroopFrame('nyx',pose.heading,walking,shot),0,0,.79);
+    return;
+  }
   const sprite=villagerSprite('guard',variant,pose.heading,pose.activity,pose.frame);
   paintVillager(ctx,sprite,0,0,.87);
 }
-function draw(now){
-  renderRequest=0;
-  if(document.hidden||!worldReady||typeof ArchipelagoView!=='undefined'&&ArchipelagoView.opened())return;
-  if(qualityMode==='balanced'&&now-lastRenderTime<32){renderRequest=requestAnimationFrame(draw);return;}
-  lastRenderTime=now;
-  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
-  c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+function paintWaterLayer(now){
+  const harbour=ambientMotion?'':state.landingCraft.map(craft=>craft.berth+':'+!!craft.buildEndsAt).join(',');
+  const viewKey=[camera.x,camera.y,scale,qualityMode,ambientMotion,harbourTier(),harbour].join('|');
+  // Refresh immediately during camera movement. At rest the background waves
+  // can share a frame while the village and its controls follow the display.
+  if(viewKey===waterViewKey&&(!ambientMotion||now-lastWaterTime<WATER_FRAME_INTERVAL-.5))return;
+  waterViewKey=viewKey;lastWaterTime=now;
   waterContext.setTransform(dpr,0,0,dpr,0,0);drawWater(now);
   waterContext.save();waterContext.translate(width/2,height/2);waterContext.scale(scale,scale);waterContext.translate(camera.x,camera.y);
   drawWaterDetails(waterContext,ambientMotion?now:0);drawIsletWater(waterContext,now);
-  drawSwimmingWildlife(waterContext,now);drawHarbourWater(waterContext,now);waterContext.restore();
+  if(qualityMode!=='low')drawSwimmingWildlife(waterContext,now);
+  drawHarbourWater(waterContext,now);waterContext.restore();
+}
+function draw(now){
+  renderRequest=0;
+  if(!villageRunning||villagePaused||document.hidden||!worldReady||
+      typeof ArchipelagoView!=='undefined'&&ArchipelagoView.opened()||
+      typeof BattleView!=='undefined'&&BattleView.opened())return;
+  lastRenderTime=now;
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
+  c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+  paintWaterLayer(now);
   const all=sceneObjects(),list=visibleSceneObjects(all),live=liveSceneryEnabled(),wallNow=Date.now();
   const mark=selectedFootprint(),markId=mark?.id||null;
   if(markId!==markedId){markedId=markId;markedAt=now;}
   const freeBuilders=editSession||selection?null:builderInfo().free;
-  const actors=[...beachActors(now),...villageActors(now),...clearingActors(now),...harbourActors(now,wallNow),...constructionDustActors(now)],building=movingBuildingActor(now,wallNow);
+  const beach=qualityMode==='low'?[]:beachActors(now);
+  const actors=[...beach,...villageActors(now),...clearingActors(now),...harbourActors(now,wallNow),...constructionDustActors(now)],building=movingBuildingActor(now,wallNow);
   for(const o of list){
     if(o.building?.buildEndsAt)actors.push(...constructionActors(o,now,wallNow));
     else if(hasBuildingActor(o))actors.push(scanningActor(o,now,live?freeBuilders:null));
@@ -391,25 +442,25 @@ function draw(now){
     }
     drawLiveScenery(now,list,actors,freeBuilders);
   }else{drawAnimatedParts(now,list);drawCachedActors(list,actors);drawCachedUpgradeSigns(list,freeBuilders);}
-  drawHarbourMarkers(wallNow);
+  drawHarbourMarkers(wallNow,freeBuilders);
   if(typeof drawInteractionOverlay==='function')drawInteractionOverlay(now,list,wallNow);
   drawAtmosphere(now);drawSeaFog(now);c.restore();
   if(typeof drawResourceEffects==='function'&&UI.resourceTarget)drawResourceEffects(now);
   UI.positionSpot?.();dirty=false;
   renderRequest=requestAnimationFrame(draw);
 }
-function resumeRendering(){if(!document.hidden&&worldReady&&!renderRequest)renderRequest=requestAnimationFrame(draw);}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(renderRequest);renderRequest=0;save();}else resumeRendering();});
+function resumeRendering(){if(villageRunning&&!villagePaused&&!document.hidden&&worldReady&&!renderRequest)renderRequest=requestAnimationFrame(draw);}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(renderRequest);renderRequest=0;}else resumeRendering();});
 function warmWorld(){
   const landscapeModels=['tree','pine','rock','grass','flowers','shrub','palm','duneGrass','offshoreIslet'];
   const wildlifeTypes=new Set([...shoreWildlife,...swimmingWildlife].map(animal=>animal.type));
-  const jobs=[...new Set([...Object.keys(types).filter(activeBuildingType).map(type=>type+':1'),...worldBuildings().filter(b=>!b.stored).map(b=>b.type+':'+b.l)]),...landscapeModels.flatMap(k=>[1,2,3].map(v=>k+':'+v)),...[...wildlifeTypes].map(k=>k+':1'),...Object.keys(harbourModels).map(k=>k+':1'),'seaRuin:1'];
+  const jobs=[...new Set([...Object.keys(types).filter(activeBuildingType).map(type=>type+':1'),...worldBuildings().filter(b=>!b.stored).map(b=>b.type+':'+b.l)]),...landscapeModels.flatMap(k=>[1,2,3].map(v=>k+':'+v)),...[...wildlifeTypes].map(k=>k+':1'),...Object.entries(harbourModels).map(([type,variants])=>type+':'+Math.min(harbourTier(),variants.length)),'seaRuin:1'];
   let done=0,tiles=null,tileIndex=0;
   const bar=$('loadProgress'),percent=$('loadingPercent');
   const progress=value=>{
     const amount=Math.round(value);
     if(bar)bar.value=amount;
-    if(percent&&percent.textContent!==amount+'%')percent.textContent=amount+'%';
+    if(percent){percent.hidden=false;if(percent.textContent!==amount+'%')percent.textContent=amount+'%';}
   };
   function step(){
     const job=jobs[done];
@@ -422,9 +473,8 @@ function warmWorld(){
       requestAnimationFrame(step);return;
     }
     if(tileIndex<tiles.length){sceneryTile(...tiles[tileIndex++]);progress(48+tileIndex/tiles.length*51);requestAnimationFrame(step);return;}
-    trimSceneryTiles();progress(100);worldReady=true;
-    const loading=$('loading');if(loading)loading.hidden=true;
-    resumeRendering();
+    progress(100);worldReady=true;
+    finishVillageLoading();
   }
   requestAnimationFrame(step);
 }
