@@ -21,9 +21,9 @@
 - **Explore the archipelago.** Upgrade the Radar, spend gold to reveal new waters and scout the islands you discover. Complete daily quests and open the daily chest for more resources.
 - **Play with friends.** Sign in with Google to open your village across devices. Add friends by username, visit their saved islands, and inspect their defenses.
 
-## The archipelago
+## The map
 
-<img src="docs/media/archipelago.webp" width="1200" alt="The archipelago chart showing discovered islands, Radar fog and the Copperwake scouting panel">
+<img src="docs/media/archipelago.webp" width="1200" alt="The map showing discovered islands and areas hidden by Radar fog">
 
 *Use the Radar to discover islands, then inspect nearby villages and outposts.*
 
@@ -39,7 +39,7 @@
 
 Open the online game and use your browser’s **Install app** or **Add to Home Screen** option. On phones, Rival Raiders plays in landscape and turns the game view sideways when the device stays locked in portrait. Phone menus use larger tap targets and scroll where needed.
 
-<img src="docs/media/phone-quests.webp" width="844" alt="Daily Quests in the landscape mobile interface">
+<img src="docs/media/phone-quests.webp" width="844" alt="Daily Quests showing four active objectives in the landscape mobile interface">
 
 <details>
 <summary>More screenshots</summary>
