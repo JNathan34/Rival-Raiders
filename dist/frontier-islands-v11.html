@@ -28635,6 +28635,72 @@ const ShowroomViewer=(()=>{
   return {groups,models,catalog,mount};
 })();
 
+const GamePush = (() => {
+ const path='/api/push';
+ const supported=()=>window.isSecureContext && 'serviceWorker' in navigator &&
+   'PushManager' in window && 'Notification' in window;
+ async function request(method,data){
+  const result=await fetch(path,{method,cache:'no-store',credentials:'same-origin',
+   ...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{}),signal:AbortSignal.timeout(10000)});
+  if(!result.ok)throw new Error(result.status===401?'Sign in to turn on alerts.':'Phone alerts are unavailable right now.');
+  return result.json();
+ }
+ function announce(panel, msg){panel.querySelector('[role=status]').textContent=msg;}
+ async function mount(panel){
+  if(!panel)return;
+  const fields=[...panel.querySelectorAll('[data-push-pref]')],change=panel.querySelector('[data-push-save]'),
+    disable=panel.querySelector('[data-push-disable]');
+  if(!supported()){announce(panel,'Phone alerts require a supported secure browser such as Chrome on Android.');return;}
+  let registration,config,sub;
+  try{
+   config=await request('GET');
+   if(!config.available){announce(panel,'Phone alerts are not available yet.');return;}
+   await navigator.serviceWorker.register('/rr-push-sw.js',{scope:'/'});
+   registration=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Browser alerts did not initialise.')),8000))]);
+   sub=await registration.pushManager.getSubscription();
+   let saved=sub?await request('PUT',{endpoint:sub.endpoint}):null;
+   if(saved?.prefs)for(const field of fields)field.checked=Boolean(saved.prefs&Number(field.dataset.pushPref));
+   announce(panel,saved?.prefs?'Alerts are on for this browser.':'Alerts are off for this browser.');
+   disable.disabled=!saved?.prefs;
+  }catch(error){announce(panel,error.message||'Phone alerts could not load.');return;}
+  change.disabled=false;
+  change.onclick=async()=>{
+   const prefs=fields.reduce((sum,field)=>sum+(field.checked?Number(field.dataset.pushPref):0),0);
+   if(!prefs){announce(panel,'Select at least one alert type, or choose Turn off.');return;}
+   change.disabled=disable.disabled=true;
+   let created=false;
+   try{
+    if((Notification.permission==='default'?await Notification.requestPermission():Notification.permission)!=='granted')
+      throw new Error('Allow notifications in this browser’s site settings first.');
+    if(!sub){
+     const publicKey=Uint8Array.from(atob(config.publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+     sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
+     created=true;
+    }
+    await request('POST',{subscription:sub.toJSON(),prefs});
+    announce(panel,'Alerts are on for this browser.');disable.disabled=false;
+   }catch(error){
+    if(created){try{await sub.unsubscribe();}catch{}sub=null;}
+    announce(panel,error.message||'Phone alerts could not be enabled.');
+    try{disable.disabled=!(sub&&(await request('PUT',{endpoint:sub.endpoint})).prefs);}catch{}
+   }finally{change.disabled=false;}
+  };
+  disable.onclick=async()=>{
+   change.disabled=disable.disabled=true;
+   try{
+    if(sub){
+     await request('DELETE',{endpoint:sub.endpoint});
+     try{await sub.unsubscribe();}catch{}
+     sub=null;
+    }
+    announce(panel,'Alerts are off for this browser.');
+   }catch(error){announce(panel,error.message||'Could not turn off alerts.');disable.disabled=false;}
+   finally{change.disabled=false;}
+  };
+ }
+ return {mount};
+})();
+
 /* Original Rival Raiders interface. All game mutations flow through A. */
 const UI=(()=>{
   const el=id=>document.getElementById(id);
@@ -30056,9 +30122,17 @@ const UI=(()=>{
       '<section class="settings-section settings-developer-section" aria-labelledby="settingsDeveloper"><h3 id="settingsDeveloper">Developer</h3><div class="settings-developer-actions">'+
       button('<span>Building showroom<small>Preview every level</small></span>','showroom',{icon:'map',iconSize:30,className:'settings-tile showroom-entry'})+
       button('<span>Read the changelog<small>See what’s new</small></span>','changelog',{icon:'journal',iconSize:30,className:'settings-tile settings-changelog-entry'})+
-      '</div></section>',[],'settings','utility');
+      '</div><div class="setting-card" id="phoneAlertSettings"><h4>Phone alerts</h4>'+
+      '<p>Alerts for saved Survival games on this browser.</p>'+
+      '<label><input type="checkbox" data-push-pref="1" checked> Builds and upgrades</label> '+
+      '<label><input type="checkbox" data-push-pref="2" checked> Research</label> '+
+      '<label><input type="checkbox" data-push-pref="4" checked> Base attacked</label>'+
+      '<div><button type="button" data-push-save disabled>Turn on / save</button> '+
+      '<button type="button" data-push-disable disabled>Turn off</button></div>'+
+      '<p role="status">Checking phone alert support…</p></div></section>',[],'settings','utility');
     activePanel='settings';el('dialogPanel').classList.add('settings-panel');
     updateCloudRecovery();
+    void GamePush.mount(el('phoneAlertSettings'));
     const body=el('panelbody'),tabButtons=body.querySelectorAll('[data-settings-tab]');
     for(const tab of tabButtons)tab.onclick=()=>{
       settingsTab=tab.dataset.settingsTab;
@@ -32827,7 +32901,7 @@ const ClanUI=(()=>{
 })();
 
 const GameUpdates=(()=>{
-  const currentVersion='10afd6996d502a6df3417e3bad7fbef904deb30cc70be13b8a39df09d7291995';
+  const currentVersion='e1a381db0bb5f010600c0b0e683f43af108b10fe178518df91ed8229ea5df30b';
   const announcement='A game update is available.';
   const notice=$('gameUpdateNotice'),status=$('gameUpdateStatus');
   const reloadButton=$('gameUpdateReload'),laterButton=$('gameUpdateLater');
