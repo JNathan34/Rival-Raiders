@@ -134,7 +134,14 @@ function drawConstructionProgressBadge(x,y,label,progress,badgeScale=1/Math.sqrt
     if(icon.naturalWidth&&icon.naturalHeight){
       const ratio=17/Math.max(icon.naturalWidth,icon.naturalHeight);
       const w=icon.naturalWidth*ratio,h=icon.naturalHeight*ratio;
-      c.drawImage(icon,start+9-w/2,-5.5-h/2,w,h);
+      const imageX=start+9-w/2,imageY=-5.5-h/2;
+      c.save();
+      c.beginPath();
+      if(c.roundRect)c.roundRect(imageX,imageY,w,h,3.5);
+      else c.rect(imageX,imageY,w,h);
+      c.clip();
+      c.drawImage(icon,imageX,imageY,w,h);
+      c.restore();
     }
   }
   c.fillStyle='#162e50';c.textAlign='center';c.fillText(label,inset/2,-5);

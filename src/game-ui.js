@@ -1767,17 +1767,18 @@ const UI=(()=>{
       return;
     }
     marketplaceSignature=signature;
-    const material=(key,amount,label,name=resourceLabels[key])=>'<div class="market-material"><span>'+label+'</span>'+icon(key,48)+
-      '<strong>'+number(amount)+'</strong><small>'+esc(name)+'</small></div>';
+    const material=(key,amount,label,name=resourceLabels[key],insufficient=false)=>'<div class="market-material"><span>'+label+'</span>'+icon(key,48)+
+      '<strong'+(insufficient?' class="market-cost-insufficient"':'')+'>'+number(amount)+'</strong><small>'+esc(name)+'</small></div>';
     const trades=offers.map(({slot,key,price,payment,reward,amount,remaining,limit},index)=>{
-      const reason=reasons[index];
+      const reason=reasons[index],insufficient=reason==='Not enough '+payment;
       const description='Trade '+number(price)+' '+resourceLabels[payment].toLowerCase()+' for '+number(amount)+' '+resourceLabels[reward].toLowerCase();
-      return {slot,html:'<li class="market-offer'+(remaining?'':' market-offer-sold-out')+'">'+
-        '<div class="market-exchange">'+material(payment,price,'You give')+icon('arrow',24)+
+      const accessibleReason=insufficient?'Not enough '+resourceLabels[payment].toLowerCase():'';
+      return {slot,html:'<li class="market-offer'+(remaining?'':' market-offer-sold-out')+(insufficient?' market-offer-insufficient':'')+'">'+
+        '<div class="market-exchange">'+material(payment,price,'You give',resourceLabels[payment],insufficient)+icon('arrow',24)+
         material(reward,amount,'You get')+'</div>'+
         '<div class="market-offer-actions"><span class="market-offer-count">'+remaining+' of '+limit+' left</span>'+
-        button(remaining?'Trade':'Sold out','tradeAtMarket',{arg:slot,value:key,className:'primary market-trade',disabled:!!reason,aria:description})+
-        (reason&&remaining?'<span class="market-offer-note">'+esc(reason)+'</span>':'')+'</div></li>'};
+        button(remaining?'Trade':'Sold out','tradeAtMarket',{arg:slot,value:key,className:'primary market-trade',disabled:!!reason,title:accessibleReason,aria:accessibleReason?description+'. '+accessibleReason:description})+
+        (reason&&remaining&&!insufficient?'<span class="market-offer-note">'+esc(reason)+'</span>':'')+'</div></li>'};
     });
     if(stock){
       const {key,bought,reason,slot}=stock,item=marketItems[key];

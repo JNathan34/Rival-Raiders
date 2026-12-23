@@ -1235,7 +1235,7 @@ img.mine-artwork { scale: .70; }
   display: inline-block; margin-top: 4px; padding: 1px 7px 2px; border-radius: 6px;
   background: #d3ebe0; color: #25555c; font-size: 13px; font-weight: 900; line-height: 1.15;
 }
-.spot-research-icon { width:17px; height:17px; object-fit:contain; vertical-align:middle; }
+.spot-research-icon { width:17px; height:17px; object-fit:contain; vertical-align:middle; border-radius:22%; }
 .spot-label.spot-barracks { padding:5px 9px 6px; }
 .spot-label.spot-barracks strong { font-size:18px; }
 .spot-label.spot-barracks small {
@@ -1938,6 +1938,8 @@ img.mine-artwork { scale: .70; }
 .market-material { display: grid; justify-items: center; gap: .13rem; text-align: center; }
 .market-material span, .market-material small { font-size: .79rem; color: #365763; font-weight: 800; }
 .market-material strong { font-size: clamp(1.04rem, 2.7cqw, 1.48rem); line-height: 1.12; font-variant-numeric: tabular-nums; }
+.market-material .market-cost-insufficient { color:#a52b33; }
+.market-offer-insufficient .market-trade:disabled { filter:grayscale(1); }
 .market-offer-actions {
   display: grid; grid-template-rows: auto auto minmax(1.1rem, auto); justify-items: stretch;
   align-items: center; gap: .32rem; padding-top: .48rem; text-align: center;

@@ -722,17 +722,17 @@
   }
 }
 @media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
-  #overlay:has(> .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel)) {
+  #overlay:has(> .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel)) {
     align-items:flex-start;
     padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
   }
-  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel) {
+  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel) {
     max-height:100%; translate:var(--utility-shift,0px) 0;
   }
 }
 @media (max-height:360px) and (min-width:540px) and (orientation:landscape),
        (max-width:360px) and (min-height:540px) and (orientation:portrait) {
-  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel) { width:min(100%,565px); }
+  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel) { width:min(100%,565px); }
   .building-upgrade-panel .building-stage { padding:4px; }
   .building-upgrade-panel .building-stage > img { height:clamp(65px,23cqh,98px); }
 }
