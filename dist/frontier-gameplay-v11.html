@@ -1347,11 +1347,11 @@ img.mine-artwork { scale: .70; }
 }
 .quest-notice {
   position: absolute; z-index: 61; left: 50%; transform: translateX(-50%);
-  top: max(clamp(104px, calc(7.6 * var(--game-vw)), 146px), calc(var(--safe-edge-top) + 84px));
+  top: max(clamp(96px, calc(7.6 * var(--game-vw) - 8px), 138px), calc(var(--safe-edge-top) + 76px));
   display: flex; align-items: center; gap: 12px; width: max-content;
   max-width: min(360px, calc(100cqw - 24px)); padding: 9px 16px 9px 10px;
   border: 2px solid var(--frame); border-radius: 16px; background: var(--cream-surface);
-  box-shadow: var(--control-shadow); color: var(--ink); pointer-events: none;
+  box-shadow: var(--control-shadow); color: var(--ink); pointer-events: auto; touch-action: none;
 }
 .quest-notice-art {
   position: relative; display: grid; place-items: center; flex: 0 0 43px; height: 43px;
@@ -1367,7 +1367,7 @@ img.mine-artwork { scale: .70; }
 .quest-notice-copy strong { font-size: 18px; font-weight: 950; line-height: 1.1; }
 .quest-notice-copy > span { color: #3e596d; font-size: 13px; font-weight: 750; line-height: 1.3; }
 @container village-ui (max-width: 670px) {
-  .quest-notice { top: max(167px, calc(var(--safe-edge-top) + 154px)); }
+  .quest-notice { top: max(159px, calc(var(--safe-edge-top) + 146px)); }
 }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #spotSelection { display: contents; }
@@ -30717,6 +30717,31 @@ const UI=(()=>{
     updateQuestCountdown(resetAt);
   }
   let noticeVillage=null,noticeDay=null,noticedQuests=new Set(),questNoticeTimeout=0;
+  function dismissQuestNotice(){
+    clearTimeout(questNoticeTimeout);
+    const notice=el('questNotice');
+    setSurfaceVisible(notice,false,[[notice,motion.questNotice]]);
+    el('questNoticeStatus').textContent='';
+  }
+  function bindQuestNoticeSwipe(){
+    const notice=el('questNotice');
+    let start=null;
+    notice.addEventListener('pointerdown',event=>{
+      if(event.pointerType!=='touch'||!event.isPrimary||notice.hidden)return;
+      start={id:event.pointerId,point:gameViewport.point(event.clientX,event.clientY)};
+      notice.setPointerCapture?.(event.pointerId);
+    });
+    notice.addEventListener('pointerup',event=>{
+      if(start?.id!==event.pointerId)return;
+      const [x,y]=gameViewport.point(event.clientX,event.clientY);
+      const up=start.point[1]-y,across=Math.abs(start.point[0]-x);
+      start=null;
+      if(up>=30&&up>across*1.25&&!notice.hidden)dismissQuestNotice();
+    });
+    const reset=event=>{if(start?.id===event.pointerId)start=null;};
+    notice.addEventListener('pointercancel',reset);
+    notice.addEventListener('lostpointercapture',reset);
+  }
   function updateQuestNotice(board){
     const notice=el('questNotice');
     if(noticeVillage!==state||noticeDay!==board.day){
@@ -30737,10 +30762,7 @@ const UI=(()=>{
     el('questNoticeStatus').textContent=title+'. '+detail;
     setSurfaceVisible(notice,true,[[notice,motion.questNotice]]);
     clearTimeout(questNoticeTimeout);
-    questNoticeTimeout=setTimeout(()=>{
-      setSurfaceVisible(notice,false,[[notice,motion.questNotice]]);
-      el('questNoticeStatus').textContent='';
-    },4000);
+    questNoticeTimeout=setTimeout(dismissQuestNotice,4000);
   }
   function nextBuilderMessage(total){
     const level=total*5+1;
@@ -31209,6 +31231,7 @@ const UI=(()=>{
     update();
   }
   function init(){
+    bindQuestNoticeSwipe();
     if(initialized)return;initialized=true;
     applyUiSize();
     followVisualViewport();
@@ -31374,15 +31397,11 @@ const ActivityLog=(()=>{
   function row(entry,index){
     const [title,art,tone]=eventStyle(entry);
     const at=new Date(entry.at);
-    const reconstruction=Boolean(islandLossSnapshot(entry));
     const replay=Boolean(entry.replay||entry.remote&&entry.replayAvailable);
     const subject=UI.escape(entry.subject+(entry.remote&&entry.detail.username?' · @'+entry.detail.username:''));
     const gems=entry.gems?'<span class="activity-gems">'+icon('gems',16)+'<span>'+entry.gems+
       '<span class="visually-hidden"> crystals</span></span></span>':'';
-    const watch=reconstruction?'<div class="activity-buttons"><button type="button" class="ui-button activity-replay" data-activity-replay="'+index+
-      '" aria-label="Watch AI takeover reconstruction at '+subject+'"><span aria-hidden="true" class="activity-play"></span>Replay</button>'+
-      '<small class="activity-reconstruction-label">Reconstruction</small></div>':
-      replay?'<div class="activity-buttons"><button type="button" class="ui-button activity-replay" data-activity-replay="'+index+
+    const watch=replay?'<div class="activity-buttons"><button type="button" class="ui-button activity-replay" data-activity-replay="'+index+
       '" aria-label="Watch replay against '+subject+'"><span aria-hidden="true" class="activity-play"></span>Replay</button>'+
       '<button type="button" class="ui-button" data-activity-share="'+index+'" aria-label="Share replay against '+subject+'">Share</button></div>':
       entry.kind==='battle'?'<span class="activity-no-replay">Replay unavailable</span>':'';
@@ -31455,18 +31474,16 @@ const ActivityLog=(()=>{
   }
   async function watch(view,node){
     const entry=view.visible[Number(node.dataset.activityReplay)];
-    if(!entry||view.fetching)return;
+    if(!entry||view.fetching||!(entry.replay||entry.remote&&entry.replayAvailable))return;
     try{
-      const reconstruction=Boolean(islandLossSnapshot(entry));
-      let replay=reconstruction?reconstructIslandLoss(entry):entry.replay;
-      if(reconstruction&&!replay){view.status.textContent='This AI takeover could not be reconstructed.';return;}
+      let replay=entry.replay;
       if(!replay){
         view.fetching=true;node.disabled=true;view.status.textContent='Loading replay…';
         replay=activityReplay(await CloudVillage.api('raids/'+encodeURIComponent(entry.id)+'/replay'));
       }
       if(!isOpen(view))return;
       view.status.textContent='';
-      if(!replay||!BattleView.replay(replay.site,replay.mission,replay.orders,{back:()=>open(),defending:reconstruction||entry.direction==='defense',reconstruction}))
+      if(!replay||!BattleView.replay(replay.site,replay.mission,replay.orders,{back:()=>open(),defending:entry.direction==='defense'}))
         view.status.textContent='This replay is unavailable.';
     }catch{
       if(isOpen(view))view.status.textContent='Could not load the replay. Try again.';
@@ -32764,7 +32781,7 @@ const ClanUI=(()=>{
 })();
 
 const GameUpdates=(()=>{
-  const currentVersion='3442dd7c3b903753e06c1c262e8be534ffcec4ab41b89366962f190ac63d8896';
+  const currentVersion='330bee13e17290f3f493e1605ace7ff1c130405a547ce98fbd1479232050260b';
   const announcement='A game update is available.';
   const notice=$('gameUpdateNotice'),status=$('gameUpdateStatus');
   const reloadButton=$('gameUpdateReload'),laterButton=$('gameUpdateLater');

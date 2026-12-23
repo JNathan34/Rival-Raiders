@@ -2145,6 +2145,31 @@ const UI=(()=>{
     updateQuestCountdown(resetAt);
   }
   let noticeVillage=null,noticeDay=null,noticedQuests=new Set(),questNoticeTimeout=0;
+  function dismissQuestNotice(){
+    clearTimeout(questNoticeTimeout);
+    const notice=el('questNotice');
+    setSurfaceVisible(notice,false,[[notice,motion.questNotice]]);
+    el('questNoticeStatus').textContent='';
+  }
+  function bindQuestNoticeSwipe(){
+    const notice=el('questNotice');
+    let start=null;
+    notice.addEventListener('pointerdown',event=>{
+      if(event.pointerType!=='touch'||!event.isPrimary||notice.hidden)return;
+      start={id:event.pointerId,point:gameViewport.point(event.clientX,event.clientY)};
+      notice.setPointerCapture?.(event.pointerId);
+    });
+    notice.addEventListener('pointerup',event=>{
+      if(start?.id!==event.pointerId)return;
+      const [x,y]=gameViewport.point(event.clientX,event.clientY);
+      const up=start.point[1]-y,across=Math.abs(start.point[0]-x);
+      start=null;
+      if(up>=30&&up>across*1.25&&!notice.hidden)dismissQuestNotice();
+    });
+    const reset=event=>{if(start?.id===event.pointerId)start=null;};
+    notice.addEventListener('pointercancel',reset);
+    notice.addEventListener('lostpointercapture',reset);
+  }
   function updateQuestNotice(board){
     const notice=el('questNotice');
     if(noticeVillage!==state||noticeDay!==board.day){
@@ -2165,10 +2190,7 @@ const UI=(()=>{
     el('questNoticeStatus').textContent=title+'. '+detail;
     setSurfaceVisible(notice,true,[[notice,motion.questNotice]]);
     clearTimeout(questNoticeTimeout);
-    questNoticeTimeout=setTimeout(()=>{
-      setSurfaceVisible(notice,false,[[notice,motion.questNotice]]);
-      el('questNoticeStatus').textContent='';
-    },4000);
+    questNoticeTimeout=setTimeout(dismissQuestNotice,4000);
   }
   function nextBuilderMessage(total){
     const level=total*5+1;
@@ -2637,6 +2659,7 @@ const UI=(()=>{
     update();
   }
   function init(){
+    bindQuestNoticeSwipe();
     if(initialized)return;initialized=true;
     applyUiSize();
     followVisualViewport();

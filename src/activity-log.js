@@ -98,15 +98,11 @@ const ActivityLog=(()=>{
   function row(entry,index){
     const [title,art,tone]=eventStyle(entry);
     const at=new Date(entry.at);
-    const reconstruction=Boolean(islandLossSnapshot(entry));
     const replay=Boolean(entry.replay||entry.remote&&entry.replayAvailable);
     const subject=UI.escape(entry.subject+(entry.remote&&entry.detail.username?' · @'+entry.detail.username:''));
     const gems=entry.gems?'<span class="activity-gems">'+icon('gems',16)+'<span>'+entry.gems+
       '<span class="visually-hidden"> crystals</span></span></span>':'';
-    const watch=reconstruction?'<div class="activity-buttons"><button type="button" class="ui-button activity-replay" data-activity-replay="'+index+
-      '" aria-label="Watch AI takeover reconstruction at '+subject+'"><span aria-hidden="true" class="activity-play"></span>Replay</button>'+
-      '<small class="activity-reconstruction-label">Reconstruction</small></div>':
-      replay?'<div class="activity-buttons"><button type="button" class="ui-button activity-replay" data-activity-replay="'+index+
+    const watch=replay?'<div class="activity-buttons"><button type="button" class="ui-button activity-replay" data-activity-replay="'+index+
       '" aria-label="Watch replay against '+subject+'"><span aria-hidden="true" class="activity-play"></span>Replay</button>'+
       '<button type="button" class="ui-button" data-activity-share="'+index+'" aria-label="Share replay against '+subject+'">Share</button></div>':
       entry.kind==='battle'?'<span class="activity-no-replay">Replay unavailable</span>':'';
@@ -179,18 +175,16 @@ const ActivityLog=(()=>{
   }
   async function watch(view,node){
     const entry=view.visible[Number(node.dataset.activityReplay)];
-    if(!entry||view.fetching)return;
+    if(!entry||view.fetching||!(entry.replay||entry.remote&&entry.replayAvailable))return;
     try{
-      const reconstruction=Boolean(islandLossSnapshot(entry));
-      let replay=reconstruction?reconstructIslandLoss(entry):entry.replay;
-      if(reconstruction&&!replay){view.status.textContent='This AI takeover could not be reconstructed.';return;}
+      let replay=entry.replay;
       if(!replay){
         view.fetching=true;node.disabled=true;view.status.textContent='Loading replay…';
         replay=activityReplay(await CloudVillage.api('raids/'+encodeURIComponent(entry.id)+'/replay'));
       }
       if(!isOpen(view))return;
       view.status.textContent='';
-      if(!replay||!BattleView.replay(replay.site,replay.mission,replay.orders,{back:()=>open(),defending:reconstruction||entry.direction==='defense',reconstruction}))
+      if(!replay||!BattleView.replay(replay.site,replay.mission,replay.orders,{back:()=>open(),defending:entry.direction==='defense'}))
         view.status.textContent='This replay is unavailable.';
     }catch{
       if(isOpen(view))view.status.textContent='Could not load the replay. Try again.';
