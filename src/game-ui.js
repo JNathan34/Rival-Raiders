@@ -712,7 +712,7 @@ const UI=(()=>{
       '<div><p class="dialog-copy">'+esc(info.berth?'Berth '+info.berth.id+' · '+landingCraftCatalog.description:info.reason)+'</p>'+
       workChoices(info,'Build','buildCraft','instantCraft',info.berth?.id,null,'build')+'</div></div>',[],'harbour');
     activePanel='craftOrder';
-    el('dialogPanel').classList.add('building-panel');
+    el('dialogPanel').classList.add('building-panel','craft-order-panel');
   }
   function refreshSelection(){
     if(spot)renderSpot();

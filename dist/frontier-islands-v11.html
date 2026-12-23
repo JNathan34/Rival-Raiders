@@ -1900,6 +1900,17 @@ body:has(.overlay:not([hidden], [inert]))::before { opacity: 1; transition-durat
 .craft-construction { display: grid; justify-items: center; gap: .55rem; }
 .craft-construction > img { width: min(100%, 270px); height: 161px; object-fit: contain; }
 .craft-construction .job-card { width: min(100%, 430px); }
+/* Keep the landing craft order actions visible on short game stages. */
+.craft-order-panel .craft-construction > div { width: 100%; min-width: 0; }
+.craft-order-panel .craft-construction > img { height: clamp(64px, 30cqh, 161px); }
+.craft-order-panel .panelbody { overflow-y: auto; }
+@container game-viewport (orientation: landscape) and (min-width: 570px) and (max-height: 560px) {
+  .craft-order-panel .craft-construction {
+    grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr);
+    align-items: center;
+  }
+  .craft-order-panel .craft-construction > img { height: clamp(64px, 27cqh, 132px); }
+}
 .vessel-info-panel .building-description { margin-top: 14px; }
 .vessel-squad { margin: 0; padding-inline: 8px; font-weight: 800; color: #466171; }
 .vessel-ability-menu { margin: 0 0 2px; border-top: 1px solid var(--line); }
@@ -21170,7 +21181,7 @@ const UI=(()=>{
       '<div><p class="dialog-copy">'+esc(info.berth?'Berth '+info.berth.id+' · '+landingCraftCatalog.description:info.reason)+'</p>'+
       workChoices(info,'Build','buildCraft','instantCraft',info.berth?.id,null,'build')+'</div></div>',[],'harbour');
     activePanel='craftOrder';
-    el('dialogPanel').classList.add('building-panel');
+    el('dialogPanel').classList.add('building-panel','craft-order-panel');
   }
   function refreshSelection(){
     if(spot)renderSpot();
