@@ -8,12 +8,13 @@ const test = await localWorker('frontier-google-test');
 const { origin, clientId, DB, env, credential } = test;
 
 try {
-  async function request(path, { body, key, cookie, playSession, status = 200, from = origin, config = env, method = body === undefined ? 'GET' : 'POST' } = {}) {
+  async function request(path, { body, key, cookie, playSession, activity, status = 200, from = origin, config = env, method = body === undefined ? 'GET' : 'POST' } = {}) {
     const headers = { Origin: from };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (key) headers.Authorization = 'Bearer ' + key;
     if (cookie) headers.Cookie = cookie;
     if (playSession) headers['X-Play-Session'] = playSession;
+    if (activity) headers['X-Play-Activity'] = '1';
     const response = await test.fetch(origin + '/api/' + path, {
       method,
       headers,
@@ -21,7 +22,7 @@ try {
     }, config);
     const data = await response.json();
     assert.equal(response.status, status, path + ' ' + (data.error ?? ''));
-    return { ...data, cookie: response.headers.get('Set-Cookie') };
+    return { ...data, cookie: response.headers.get('Set-Cookie'), protection: response.headers.get('X-Raid-Protection-Ms') };
   }
   const challenge = async (auth={}) =>
     request('auth/google/challenge', { ...auth, body: { link: !!auth.key } });
@@ -54,6 +55,8 @@ try {
   await request('auth/google', { status: 401, body: { nonce, village: sample, credential: await credential('first-google-account', nonce, 'wrong-client') } });
   await request('auth/google', { status: 401, body: { nonce, village: sample, credential: await credential('first-google-account', 'wrong-nonce') } });
   await request('auth/google', { status: 401, body: { nonce, village: sample, credential: await credential('first-google-account', nonce, clientId, '-1m') } });
+  // The existing device went idle. A normal sign-in can acquire its lease.
+  await DB.prepare('UPDATE google_sessions SET play_seen_at = 0 WHERE play_session IS NOT NULL').run();
   const google = await finish('first-google-account', nonce);
   assert.deepEqual(google.player, existing.player);
   assert.equal(google.key, undefined);
@@ -66,13 +69,20 @@ try {
     cookie, playSession: google.playSession, method: 'PUT', body: { revision: 1, village: sample }, status: 403,
   })).code, 'PROFILE_REQUIRED');
   await request('friends', { cookie, body: { code: 'ABCDEFGH' }, from: 'https://unrelated.example', status: 403 });
-  const profileInput = { username: 'HarbourGuard', avatarPreset: 'wave' };
+  const profileInput = { username: 'HarbourGuard', avatarPreset: 'raider' };
   await request('profile', { cookie, method: 'PUT', body: profileInput, from: 'https://unrelated.example', status: 403 });
   const saved = await request('profile', { cookie, method: 'PUT', body: profileInput });
   assert.deepEqual((await request('island', { cookie })).village, sample);
-  assert.equal(saved.profile.avatarPreset, 'wave');
+  assert.equal(saved.profile.avatarPreset, 'raider');
   const reconnected = await finish('first-google-account', (await challenge()).nonce);
   const currentCookie = sessionCookie(reconnected);
+  assert.equal(reconnected.playSession, null);
+  assert.equal((await request('island', { cookie: currentCookie, status: 409 })).code, 'PLAY_SESSION_MOVED');
+  assert.equal((await request('island', { cookie })).playSession, google.playSession);
+  await DB.prepare('UPDATE google_sessions SET play_seen_at = 0 WHERE play_session IS NOT NULL').run();
+  const staleLeaseBoot = await request('island', { cookie: currentCookie });
+  assert.notEqual(staleLeaseBoot.playSession, google.playSession);
+  assert.equal((await request('island', { cookie: currentCookie })).playSession, staleLeaseBoot.playSession);
   assert.deepEqual((await request('profile', { cookie: currentCookie })).profile, saved.profile);
   assert.equal((await request('island', { cookie, status: 409 })).code, 'PLAY_SESSION_MOVED');
   assert.equal((await request('save', {
@@ -87,6 +97,12 @@ try {
   assert.equal((await request('save', {
     cookie, playSession: google.playSession, method: 'PUT', body: {revision: upgraded.player.revision, village:sample}, status: 409,
   })).code, 'PLAY_SESSION_MOVED');
+  // Passive polls cannot revive an idle lease; new, explicit activity can.
+  await DB.prepare('UPDATE google_sessions SET play_seen_at = 0 WHERE play_session = ?').bind(claimed.playSession).run();
+  assert.equal((await request('island/revision',{cookie,playSession:claimed.playSession})).protection,'0');
+  assert.equal((await request('island',{cookie,playSession:claimed.playSession})).protection,'0');
+  const explicit=await request('island/revision',{cookie,playSession:claimed.playSession,activity:true});
+  assert(Number(explicit.protection)>110_000);
   const save = { revision: claimed.player.revision, village: {...sample, res:{...sample.res, wood:sample.res.wood+10}} };
   await request('save', { cookie, playSession: claimed.playSession, method: 'PUT', body: save });
   const reclaimed = await request('play/claim', { cookie: currentCookie, method: 'POST' });

@@ -4,7 +4,54 @@ const CloudVillage=(()=>{
   let link=null,phase='offline',baseline='',timer=0,suppressed=false,flight=null,lastError='';
   let retryAt=0,retryDelay=2000,verified=false,legacyKey=null,generation=0;
   let sending=null,loading=null,signInFlight=null,switching=false,reopen=false,loadCycle=0,playSession=null;
-  let redeeming=false;
+  let redeeming=false,creativeClanUnlockAt=null;
+  let raidProtectionUntil=null,lastPlayInput=-Infinity,idlePromptPending=false,presenceReply=0,presenceRequest=0;
+  const idleWarningMs=30_000,activityWindowMs=8_000;
+  function hideIdlePrompt(){
+    const dialog=$('idlePrompt');
+    if(dialog?.open)dialog.close();
+  }
+  function updateIdlePrompt(){
+    if(!verified||!link||!villageRunning||villageLoading||document.hidden||phase==='paused'||raidProtectionUntil===null)return;
+    const dialog=$('idlePrompt');
+    const remaining=raidProtectionUntil-performance.now();
+    if(!dialog.open&&(remaining>idleWarningMs||activePlayInput()))return;
+    if(!dialog.open){
+      $('idlePromptError').hidden=true;
+      dialog.showModal();
+    }
+    const text=remaining>0
+      ?'Raid protection ends in '+Math.ceil(remaining/1000)+'s if you stay idle.'
+      :'Raid protection has ended. Your base can be attacked while you’re away.';
+    if($('idlePromptMessage').textContent!==text)$('idlePromptMessage').textContent=text;
+  }
+  const activePlayInput=()=>performance.now()-lastPlayInput<activityWindowMs||BattleView.playingLive?.();
+  function recordPlayInput(event){
+    if(!event.isTrusted||event.repeat||document.hidden||!link||!villageRunning||villageLoading||
+      phase==='paused'||$('idlePrompt').open)return;
+    if(event.type==='keydown'&&['Meta','Control','Alt','Shift','Tab','Escape'].includes(event.key))return;
+    lastPlayInput=performance.now();
+  }
+  async function continuePlaying(event){
+    if(!event.isTrusted||idlePromptPending)return;
+    const button=$('idleContinue'),errorLabel=$('idlePromptError'),issued=generation;
+    idlePromptPending=button.disabled=true;
+    errorLabel.hidden=true;
+    try{
+      const session=await api('island/revision','GET',undefined,null,false,true);
+      if(issued!==generation)return;
+      lastPlayInput=performance.now();
+      hideIdlePrompt();
+      if(link&&(session.island!==link.island||session.player.revision!==link.player.revision))reload();
+    }catch(error){
+      if(issued===generation){
+        errorLabel.textContent=error.message;errorLabel.hidden=false;
+      }
+    }finally{
+      idlePromptPending=button.disabled=false;
+      if($('idlePrompt').open)button.focus({preventScroll:true});
+    }
+  }
   function refreshStatus(){UI.updateCloudRecovery();}
   function removeBrowserSaves(){
     try{
@@ -20,6 +67,10 @@ const CloudVillage=(()=>{
   }
   function snapshot(){
     const village=deepCopy(state);
+    village.pathMaterialsVersion=1;
+    village.landscapeVersion=1;
+    village.wallStorageVersion=1;
+    village.buildingStorageVersion=1;
     if(!village.paths)village.paths=[...savedVillagePaths()];
     return village;
   }
@@ -28,11 +79,13 @@ const CloudVillage=(()=>{
     progress.buildings=progress.buildings.map(({lastProducedAt,...b})=>b);
     return JSON.stringify(progress);
   }
-  async function api(path,method='GET',body,credential=null,keepalive=false){
-    const issued=generation;
+  async function api(path,method='GET',body,credential=null,keepalive=false,confirmPlay=false){
+    const issued=generation,requestId=++presenceRequest,startedAt=performance.now();
     const headers={};
     if(credential)headers.Authorization='Bearer '+credential;
     if(playSession)headers['X-Play-Session']=playSession;
+    if(path==='island/revision'&&!document.hidden&&(confirmPlay||(!$('idlePrompt').open&&activePlayInput())))
+      headers['X-Play-Activity']='1';
     if(body)headers['Content-Type']='application/json';
     const encoded=body?JSON.stringify(body):undefined;
     let response;
@@ -50,6 +103,13 @@ const CloudVillage=(()=>{
         }
       }
       throw Object.assign(new Error(data.error||'Multiplayer request failed.'),{status:response.status,code:data.code});
+    }
+    if(issued===generation&&requestId>presenceReply){
+      const remaining=response.headers.get('X-Raid-Protection-Ms');
+      if(remaining!=null&&Number.isFinite(Number(remaining))){
+        presenceReply=requestId;
+        raidProtectionUntil=startedAt+Math.max(0,Number(remaining));
+      }
     }
     return data;
   }
@@ -94,29 +154,48 @@ const CloudVillage=(()=>{
     const previousCraft=session.village.landingCraft;
     const deckChanged=Array.isArray(previousCraft)&&loaded.landingCraft.some(craft=>{
       const previous=previousCraft.find(item=>item?.berth===craft.berth);
-      return previous?.l!==craft.l||previous?.squad?.count>(craft.squad?.count||0);
+      return previous?.l!==craft.l||previous?.squad?.type!==craft.squad?.type||
+        previous?.squad?.count!==craft.squad?.count;
     });
     const gunboatChanged=['l','upgradeTo','buildEndsAt','jobDuration']
       .some(key=>session.village.gunboat?.[key]!==loaded.gunboat[key]);
     const troopBalanceChanged=session.village.troopBalance!==loaded.troopBalance;
     const productionChanged=session.village.productionRevision!==loaded.productionRevision;
     const headquartersProgressionChanged=session.village.buildingProgressionRevision===3;
+    const experienceChanged=loaded.playerXp!==session.village.playerXp;
+    const creativeStorageChanged=creative&&resourceKeys.some(key=>loaded.res[key]!==session.village.res[key]);
     const shipJobs=[...loaded.landingCraft,loaded.gunboat];
     const pendingCreativeWork=creative&&(loaded.buildings.some(job=>job.buildEndsAt)||shipJobs.some(job=>job.buildEndsAt));
     const completedCraftWork=shipJobs.some(craft=>craft.buildEndsAt&&craft.buildEndsAt<=Date.now());
-    const hasCamps=Object.keys(loaded.archipelago.camps).length>0;
-    const originalProgress=headquartersProgressionChanged||troopBalanceChanged||productionChanged||deckChanged||gunboatChanged||pendingCreativeWork||completedCraftWork||hasCamps?signature({
+    const savedBuildings=new Map(session.village.buildings.map(b=>[b?.id,b]));
+    const retiredBuildingsRemoved=session.village.buildings.some(b=>types[b.type]?.retired);
+    const defensePlacementChanged=loaded.buildings.some(b=>isBarracksDefense(b.type)&&b.l!==savedBuildings.get(b.id)?.l);
+    const defenseChanged=defensePlacementChanged||
+      JSON.stringify(loaded.defenseLevels)!==JSON.stringify(session.village.defenseLevels)||
+      loaded.defenseResearch?.endsAt<=Date.now()||creative&&!!loaded.defenseResearch||
+      loaded.buildings.some(b=>isBarracksDefense(b.type)&&!!b.upgradeTo&&
+        (b.buildEndsAt<=Date.now()||b.upgradeTo<=(loaded.defenseLevels?.[b.type]??1)));
+    // An outpost-only map can also start its daily timer or lose an island during loading.
+    const checkTribute=Object.keys(loaded.archipelago.camps).length>0||
+      Object.keys(loaded.archipelago.outposts).length>0||!session.village.archipelago?.villages;
+    const originalProgress=headquartersProgressionChanged||troopBalanceChanged||productionChanged||deckChanged||gunboatChanged||experienceChanged||creativeStorageChanged||pendingCreativeWork||completedCraftWork||defenseChanged||retiredBuildingsRemoved||checkTribute?signature({
       ...loaded,landingCraft:deckChanged?previousCraft:loaded.landingCraft,
       buildingProgressionRevision:headquartersProgressionChanged?session.village.buildingProgressionRevision:loaded.buildingProgressionRevision,
       troopBalance:session.village.troopBalance,
       productionRevision:session.village.productionRevision,
       gunboat:gunboatChanged?session.village.gunboat:loaded.gunboat,
-      archipelago:hasCamps?{...loaded.archipelago,camps:session.village.archipelago?.camps}:loaded.archipelago
+      playerXp:session.village.playerXp,
+      res:creativeStorageChanged?session.village.res:loaded.res,
+      buildings:defensePlacementChanged||retiredBuildingsRemoved?session.village.buildings:loaded.buildings,
+      defenseLevels:defenseChanged?session.village.defenseLevels:loaded.defenseLevels,
+      defenseResearch:defenseChanged?session.village.defenseResearch:loaded.defenseResearch,
+      archipelago:checkTribute?{...loaded.archipelago,camps:session.village.archipelago?.camps,villages:session.village.archipelago?.villages}:loaded.archipelago
     }):null;
     const changedIsland=link&&link.island!==session.island;
     suppressed=true;
     try{
       sandboxResources=creative;
+      creativeClanUnlockAt=creative&&Number.isFinite(session.clanUnlockAt)?session.clanUnlockAt:null;
       if(changedIsland){
         UI.closeModal();ArchipelagoView.close();
         resourceFlights.length=0;clearingEffects.length=0;
@@ -126,12 +205,14 @@ const CloudVillage=(()=>{
       advanceSimulation();ui(false);if(resetView||changedIsland)centerCamera();
     }finally{suppressed=false;}
     link={island:session.island,player:session.player,dirty:false};
+    if('lastDefense' in session||changedIsland||resetView)ActivityLog.updateDefenseNotice(session);
     playSession=session.playSession??playSession;
     phase='online';lastError='';retryAt=0;retryDelay=2000;
     baseline=originalProgress??signature(snapshot());refreshStatus();
     if(originalProgress!==null)notify();
   }
   function lock(message){
+    hideIdlePrompt();raidProtectionUntil=null;lastPlayInput=-Infinity;
     verified=false;generation++;loadCycle++;phase='offline';
     clearTimeout(timer);timer=0;link=null;sending=null;flight=null;lastError='';retryAt=0;playSession=null;
     setVillagePaused(false);
@@ -142,6 +223,7 @@ const CloudVillage=(()=>{
   }
   function pause(){
     if(phase==='paused')return;
+    hideIdlePrompt();raidProtectionUntil=null;lastPlayInput=-Infinity;
     verified=true;generation++;loadCycle++;phase='paused';
     clearTimeout(timer);timer=0;sending=null;flight=null;
     $('devicePauseError').hidden=true;
@@ -164,7 +246,7 @@ const CloudVillage=(()=>{
     const unsaved=link?.dirty&&(!link.pending||link.pending.id!==session.village?.cloudWrite);
     if(selection||editSession)cancelPlacement(false);
     editSession=null;
-    UI.closeModal();UI.closeCatalog?.();ArchipelagoView.close();
+    UI.closeModal();UI.closeCatalog?.();BattleView.close();ArchipelagoView.close();
     await resumeSession(session);
     if(villageRunning&&phase==='online'){
       finishVillageLoading();
@@ -191,24 +273,24 @@ const CloudVillage=(()=>{
     startVillage();
     schedule();
   }
-  function schedule(){
+  function schedule(deferMs=0){
     if(!verified||phase!=='online'||flight||!link?.dirty||switching)return;
     clearTimeout(timer);
-    const delay=Math.max(0,retryAt-Date.now());
+    const delay=Math.max(deferMs,retryAt-Date.now());
     timer=setTimeout(()=>{
       timer=0;
       flush().catch(()=>{});
     },delay);
   }
-  function notify(immediate=true){
+  function notify(immediate=true,deferMs=0){
     // Timer-driven production and jobs are projected from their saved times on
     // every device. Only player actions create a new cloud revision.
     if(!immediate||suppressed||!verified||!link||!baseline||phase==='conflict'||phase==='paused')return;
     const village=snapshot(),current=signature(village);
     if(current===baseline&&!link.dirty)return;
     link.change=crypto.randomUUID();link.dirty=true;refreshStatus();
-    if(!flight&&retryAt<=Date.now())void flush().catch(()=>{});
-    else schedule();
+    if(!deferMs&&!flight&&retryAt<=Date.now())void flush().catch(()=>{});
+    else schedule(deferMs);
   }
   async function check(){
     if(phase==='setup'){
@@ -225,6 +307,7 @@ const CloudVillage=(()=>{
     const session=await api('island/revision');
     const staleCheck=()=>loading||switching||(redeeming&&phase!=='offline')||link!==currentLink||link.player.revision!==revision||flight||phase==='conflict'||phase==='paused';
     if(staleCheck())return;
+    ActivityLog.updateDefenseNotice(session);
     if(session.island!==link.island||session.player.revision!==link.player.revision){
       const remote=await api('island');
       if(staleCheck())return;
@@ -234,7 +317,6 @@ const CloudVillage=(()=>{
       if(link.dirty){conflict();return;}
       if(editSession||selection)return;
       acceptSession(remote,false);
-      if(typeof toast==='function')toast('Cloud village updated');
     }else{
       if(phase==='offline'){
         phase='online';schedule();
@@ -325,6 +407,7 @@ const CloudVillage=(()=>{
         seed.landingCraft=[];
         seed.paths=[];
         seed.profile.name='Creative Island';
+        seed.archipelago=normalizeArchipelago(seed.archipelago,seed.buildings,Date.now(),BUILDING_PROGRESSION_REVISION,true);
         body.seed=seed;
       }
       const session=await api('island','PUT',body);
@@ -351,28 +434,68 @@ const CloudVillage=(()=>{
     await api('auth/sign-out','POST',{},null);
     lock('Signed out. Sign in with Google to play.');
   }
-  async function redeemRewardCode(code,requestId,origin){
-    if(!verified||!link)throw new Error('Sign in to redeem a code.');
-    if(link.island!=='survival')throw new Error('Switch to Survival to redeem codes.');
+  async function runPlayerRaid(target,step,body){
+    if(!verified||link?.island!=='survival'||redeeming||switching||loading||editSession||selection)
+      throw new Error('Wait for your Survival island to finish loading.');
+    const issued=generation;
+    redeeming=true;
+    try{
+      await flush();
+      if(!verified||issued!==generation)throw new Error('Your play session changed.');
+      const send=()=>api('chart/opponent/'+encodeURIComponent(target)+'/'+step,'POST',
+        {...body,revision:link.player.revision});
+      // A response may disappear after the debit or settlement committed.
+      // Reuse the receipt. Never issue another paid launch to recover it.
+      let data;
+      try{data=await send();}
+      catch(error){
+        if(error.status&&error.status<500||!verified||issued!==generation)throw error;
+        await new Promise(resolve=>setTimeout(resolve,500));
+        if(!verified||issued!==generation)throw error;
+        data=await send();
+      }
+      if(!verified||issued!==generation)throw new Error('Your play session changed.');
+      acceptSession({...data,island:'survival'},false);
+      return data;
+    }finally{redeeming=false;}
+  }
+  async function claimVillageReward(path,body,origin,signInMessage,islandMessage,present=null){
+    if(!verified||!link)throw new Error(signInMessage);
+    if(link.island!=='survival')throw new Error(islandMessage);
     if(editSession||selection)throw new Error('Save or cancel your layout first.');
     if(redeeming||switching||loading)throw new Error('Wait for your island to finish loading.');
     const issued=generation;
     redeeming=true;
     try{
+      if(path==='reward-codes/redeem'&&advanceSimulation())save(false);
       await flush();
       if(!verified||issued!==generation)throw new Error('Your play session changed. Try again here.');
-      const session=await api('reward-codes/redeem','POST',{code,requestId,revision:link.player.revision});
+      const session=await api(path,'POST',{...body,revision:link.player.revision});
       if(!verified||issued!==generation)throw new Error('Your play session changed. Check your cloud save.');
-      if(!session.replayed)queueRewardFlights(session.reward,origin);
+      let display=null;
+      try{display=present?.(session.reward);}catch(error){console.warn('Gift display failed',error);}
+      const endsAt=session.replayed||session.reward.boost||session.reward.item?0:
+        queueRewardFlights(session.reward,display?.origin??origin,display?.delay??0);
       acceptSession(session,false);
       GameAudio.play('reward');
-      return session.reward;
+      return {reward:session.reward,endsAt};
     }catch(error){
       if(issued===generation&&error.status===409&&!error.code)conflict();
       throw error;
     }finally{
       redeeming=false;
     }
+  }
+  async function redeemRewardCode(code,requestId,origin){
+    const {reward}=await claimVillageReward('reward-codes/redeem',{code,requestId},origin,'Sign in to redeem a code.','Switch to Survival to redeem codes.');
+    return reward;
+  }
+  async function claimOwnerGift(requestId){
+    const {reward}=await claimVillageReward('owner-gift',{requestId},null,'Sign in to claim your gift.','Switch to Survival to claim your gift.');
+    return reward;
+  }
+  function claimFriendGift(id,requestId,expectedReward,origin,present){
+    return claimVillageReward('friends/gifts/'+id+'/open',{requestId,expectedReward},origin,'Sign in to claim gifts.','Switch to Survival to claim gifts.',present);
   }
   async function checkSignIn(){
     if(!hostEligible){lock();return;}
@@ -404,6 +527,7 @@ const CloudVillage=(()=>{
         if(!current())return;
         const session=await api('island');
         if(!current())return;
+        ActivityLog.updateDefenseNotice(session);
         if(phase==='conflict'||session.island!==link.island||session.player.revision!==link.player.revision){
           const unsaved=link.dirty;
           // A draft or open panel may refer to the old island's layout.
@@ -458,10 +582,17 @@ const CloudVillage=(()=>{
     const refresh=()=>{
       if(!document.hidden&&(!villageLoading||phase==='setup'))check().catch(error=>{lastError=error.message;});
     };
+    const idle=$('idlePrompt');
+    idle.addEventListener('cancel',event=>event.preventDefault());
+    idle.addEventListener('keydown',event=>event.stopPropagation());
+    $('idleContinue').onclick=event=>void continuePlaying(event);
+    for(const event of ['pointerdown','keydown','wheel','click'])document.addEventListener(event,recordPlayInput,{capture:true,passive:true});
+    setInterval(updateIdlePrompt,1000);
     setInterval(refresh,4000);
+    setInterval(()=>void FriendNetworkUI.refreshNotifications(),8000);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){reopen=true;loadCycle++;leave();}
-      else if(reopen){reopen=false;if(phase==='setup')refresh();else reload();}
+      else if(reopen){reopen=false;updateIdlePrompt();if(phase==='setup')refresh();else if(!$('idlePrompt').open)reload();}
     });
     window.addEventListener('online',()=>{
       if(phase==='paused')return;
@@ -474,9 +605,10 @@ const CloudVillage=(()=>{
     window.addEventListener('pageshow',event=>{if(event.persisted)reload();});
   }
   return {
-    hostEligible,boot,notify,check,flush,signInWithGoogle,recover,disconnect,api,checkSignIn,switchIsland,redeemRewardCode,
+    hostEligible,boot,notify,check,flush,signInWithGoogle,recover,disconnect,api,checkSignIn,switchIsland,runPlayerRaid,redeemRewardCode,claimOwnerGift,claimFriendGift,
     get verified(){return verified;},get refreshing(){return !!loading||switching;},get redeeming(){return redeeming;},get legacyKey(){return legacyKey;},
-    get link(){return link;},get phase(){return phase;},get lastError(){return lastError;}
+    get link(){return link;},get phase(){return phase;},get lastError(){return lastError;},
+    get creativeClansUnlocked(){return creativeClanUnlockAt!==null&&creativeClanUnlockAt<=Date.now();}
   };
 })();
 globalThis.CloudVillage=CloudVillage;

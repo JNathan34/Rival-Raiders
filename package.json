@@ -5,13 +5,16 @@
   "description": "Self-contained isometric village builder with original vector UI, layout editing and paid forest expansion",
   "scripts": {
     "build": "node scripts/python.cjs build.py",
-    "test:multiplayer": "node tests/multiplayer_regressions.mjs",
+    "test:multiplayer": "node tests/multiplayer_regressions.mjs && node --test tests/player_raids.mjs tests/owner_blueprint_gift.mjs tests/reward_boost_codes.mjs",
+    "test:battles": "node --test tests/island_battles.mjs tests/player_raids.mjs",
+    "test:battles:browser": "node --test tests/island_battles_browser.cjs",
     "test:google": "node tests/google_signin_regressions.mjs",
-    "test": "node tests/logic_regressions.cjs && node tests/pointer_regressions.cjs && node tests/ui_regressions.cjs && node scripts/python.cjs tests/package_validation.py"
+    "test": "node --test tests/raid_mechanics.mjs tests/raid_controls.cjs tests/island_battles.mjs tests/raid_reward_boosts.test.mjs tests/resource_boosts.cjs tests/rank_footer_regression.cjs tests/cargo_marker.cjs && node tests/logic_regressions.cjs && node tests/pointer_regressions.cjs && node tests/ui_regressions.cjs && node scripts/python.cjs tests/package_validation.py"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.100",
     "miniflare": "5.20261207.1",
+    "playwright-core": "1.66.0",
     "wrangler": "^4.172.1"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-// Original score and effects, synthesized locally so the game plays offline.
+// Synthesize the score and gameplay effects locally, with recorded sounds for interface interactions.
 const GameAudio=(()=>{
  const storageKey='frontier-audio-settings';
  const volumes={music:34,effects:64};
@@ -7,6 +7,9 @@ const GameAudio=(()=>{
   const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');
   for(const key of Object.keys(volumes))volumes[key]=normalize(saved?.[key],volumes[key]);
  }catch{}
+
+ const clips=typeof gameAudioClips==='undefined'?{}:gameAudioClips;
+ const clipVolumes={click:.30,place:.60},decodedClips=new Map();
 
  // Bass, chord and melody in eighth-note steps. A zero is a rest.
  const score=[
@@ -92,7 +95,7 @@ const GameAudio=(()=>{
   const now=ctx.currentTime,visible=!document.hidden&&villageRunning&&!villagePaused;
   musicLevel.gain.setTargetAtTime(visible?volumes.music/100*.72:0,now,.04);
   effectLevel.gain.setTargetAtTime(visible?volumes.effects/100*.86:0,now,.025);
-  const playMusic=visible&&volumes.music>0&&ctx.state==='running';
+  const active=visible&&ctx.state==='running',playMusic=active&&volumes.music>0;
   if(playMusic&&!musicTimer){
    nextNote=Math.max(nextNote,now+.035);
    scheduleMusic();
@@ -115,6 +118,10 @@ const GameAudio=(()=>{
   noiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
   const data=noiseBuffer.getChannelData(0);
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  for(const [cue,encoded] of Object.entries(clips)){
+   const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
+   decodedClips.set(cue,ctx.decodeAudioData(bytes.buffer).catch(()=>null));
+  }
   ctx.onstatechange=syncMix;
  }
  function resume(){
@@ -156,10 +163,7 @@ const GameAudio=(()=>{
   },
   gems:time=>chime(time,[83,88,92,95],.15),
   click(time){
-   hit(time,880,.052,.14,490,'triangle');texture(time,2250,.035,.09,2);
-  },
-  tap(time){
-   hit(time,530,.095,.15,350,'triangle');texture(time,1050,.052,.09,1.8);
+   tone(effectLevel,time,660,.058,.14,'triangle',360,.002);
   },
   place(time){
    hit(time,175,.15,.23,76,'triangle');texture(time+.013,720,.13,.15);hit(time+.091,330,.16,.095,445);
@@ -177,12 +181,26 @@ const GameAudio=(()=>{
    texture(time,1470,.095,.23,1.5);hit(time,678,.13,.12,610);
   }
  };
+ const audible=()=>ctx&&volumes.effects&&villageRunning&&!villagePaused&&!document.hidden;
  function play(cue,delay=0){
-  if(!ctx||!volumes.effects||!villageRunning||villagePaused||document.hidden||!Object.hasOwn(cues,cue))return;
+  if(!audible()||!Object.hasOwn(cues,cue))return;
   const time=ctx.currentTime+.012+delay;
   if(Math.abs(time-(lastCue.get(cue)??-1))<.038)return;
   lastCue.set(cue,time);
-  cues[cue](time);
+  const clip=decodedClips.get(cue);
+  if(!clip){cues[cue](time);return;}
+  // Even the first tap uses the chosen clip once its embedded audio is decoded.
+  void clip.then(buffer=>{
+   if(!audible()||ctx.currentTime-time>.25)return;
+   const start=Math.max(time,ctx.currentTime+.004);
+   if(!buffer){cues[cue](start);return;}
+   const source=ctx.createBufferSource(),gain=ctx.createGain();
+   gain.gain.setValueAtTime(clipVolumes[cue],start);
+   source.buffer=buffer;
+   source.connect(gain);gain.connect(effectLevel);
+   source.onended=()=>{source.disconnect();gain.disconnect();};
+   source.start(start);
+  });
  }
  function collect(resources,delay=0){
   let index=0;

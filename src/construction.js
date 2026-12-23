@@ -1,16 +1,15 @@
-const constructionStages=[
-  {name:'Site prep',cut:.15},{name:'Framing',cut:.47},{name:'Assembly',cut:.81},{name:'Finishing',cut:1}
-];
+const constructionStageCuts=[.15,.47,.81,1];
 const worksiteSprites=new Map(),constructionDust=[];
 const clampUnit=value=>Math.max(0,Math.min(1,value));
 const smoothStep=t=>t*t*(3-2*t);
+const constructionStep=progress=>progress<.19?0:progress<.48?1:progress<.83?2:3;
 
 function constructionPhase(job,defaultDuration,now){
   const duration=job.jobDuration||defaultDuration;
   const remaining=Math.max(0,job.buildEndsAt-now);
   const progress=clampUnit(1-remaining/Math.max(1,duration));
-  const step=progress<.19?0:progress<.48?1:progress<.83?2:3;
-  return {step,progress,remaining,name:constructionStages[step].name};
+  const step=constructionStep(progress);
+  return {step,progress,remaining,name:job.upgradeTo?'Upgrading':'Building'};
 }
 function buildingPhase(b,now){
   const seconds=b.upgradeTo?upgradeQuote(b.type,b.l).seconds:types[b.type].buildSeconds;
@@ -74,7 +73,8 @@ function constructionSprite(o,step){
   return worksiteSprite(key,()=>{
     const base=mesh(o.type,step===0&&target!==o.l?o.l:target,options);
     const height=modelHeight(base);
-    const cut=constructionStages[step].cut+(target!==o.l&&step!==0?(1-constructionStages[step].cut)*.26:0);
+    const stageCut=constructionStageCuts[step];
+    const cut=stageCut+(target!==o.l&&step!==0?(1-stageCut)*.26:0);
     const faces=step===3||step===0&&target!==o.l?[...base]:partialStructure(base,Math.max(.065,height*cut));
     const near=size-.045,far=.062;
     if(step===0){
@@ -95,12 +95,11 @@ function constructionSprite(o,step){
     return {type:o.type,faces,scaffoldLift};
   });
 }
-function landingConstructionSprite(step,tier){
-  return worksiteSprite('landing:'+tier+':'+step,()=>{
-    const [length,beam,height]=landingCraftModelScales[tier-1];
-    const hull=mesh('landingCraft',tier,{ramp:true,lights:'red'});
-    const deck=step===3?[...hull]:partialStructure(hull,[-.02,.34,.75,2][step]*height);
-    deck.push(...siteProp('siteSupplies',.48*length,.19*beam,(step<2?.20:.41)*height,.66*length,.73*height,false,.65));
+function landingConstructionSprite(step){
+  return worksiteSprite('landing:'+step,()=>{
+    const hull=mesh('landingCraft',1,{ramp:true,lights:'red'});
+    const deck=step===3?[...hull]:partialStructure(hull,[-.02,.34,.75][step]);
+    deck.push(...siteProp('siteSupplies',.365,.16,step<2?.18:.365,.50,.65,false,.65));
     return {type:'landingCraft',faces:deck};
   });
 }
@@ -120,16 +119,28 @@ function constructionBadgeWidth(label){
   c.restore();
   return width;
 }
-function drawConstructionProgressBadge(x,y,label,progress,badgeScale=1/Math.sqrt(scale)){
-  const width=constructionBadgeWidth(label);
+function drawConstructionProgressBadge(x,y,label,progress,badgeScale=1/Math.sqrt(scale),icon){
+  const inset=icon?23:0,trackWidth=constructionBadgeWidth(label)-10;
+  const width=trackWidth+10+inset,start=5-width/2;
   c.save();c.translate(x,y);c.scale(badgeScale,badgeScale);
   c.font=constructionBadgeFont;
-  c.lineWidth=1.3;
-  roundBox(c,-width/2,-17,width,23,6,'#234944','#d2af6c');
-  c.fillStyle='#ffefd5';c.textAlign='center';c.fillText(label,0,-5);
-  roundBox(c,5-width/2,0,width-10,3,1.5,'#172f2a');
-  const fill=(width-10)*progress;
-  if(fill>0)roundBox(c,5-width/2,0,fill,3,1.5,'#f9c568');
+  c.lineWidth=1.5;
+  const paper=c.createLinearGradient(0,-17,0,6);
+  paper.addColorStop(0,'#fffefa');paper.addColorStop(1,'#f4e6cd');
+  roundBox(c,-width/2,-15,width,23,7,'#17334d');
+  roundBox(c,-width/2,-17,width,23,7,paper,'#263d54');
+  if(icon){
+    roundBox(c,start,-14.5,18,18,4,'#d0e6d9');
+    if(icon.naturalWidth&&icon.naturalHeight){
+      const ratio=17/Math.max(icon.naturalWidth,icon.naturalHeight);
+      const w=icon.naturalWidth*ratio,h=icon.naturalHeight*ratio;
+      c.drawImage(icon,start+9-w/2,-5.5-h/2,w,h);
+    }
+  }
+  c.fillStyle='#162e50';c.textAlign='center';c.fillText(label,inset/2,-5);
+  roundBox(c,start+inset,0,trackWidth,3,1.5,'#c4c6bb');
+  const fill=trackWidth*progress;
+  if(fill>0)roundBox(c,start+inset,0,fill,3,1.5,'#129d9c');
   c.restore();
 }
 function drawConstructionProgress(o,now){
@@ -222,7 +233,7 @@ function constructionActors(o,now,wallNow){
   const step=buildingPhase(o.building,wallNow).step,b=o._bounds,size=types[o.type].size;
   const actors=[{z:o.z,sceneIndex:o._sceneIndex,bounds:[b.left,b.top,b.right,b.bottom],
     paint(){drawConstructionSite(o,step);}}];
-  if(qualityMode==='low')return actors;
+  if(qualityMode==='low'||o.building.wallBuildGroup&&o.building.wallBuildGroup!==o.building.id)return actors;
   const phase=rand(o.x,o.y,623)*4200;
   const lift=constructionSprite(o,step).scaffoldLift;
   for(let i=0;i<(size>1?2:1);i++){

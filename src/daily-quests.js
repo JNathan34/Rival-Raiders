@@ -6,10 +6,18 @@ const questBuildingTypes = Object.keys(types).filter(activeBuildingType);
 const questResources = { gold: 'gold', wood: 'wood', stone: 'stone', wheat: 'wheat', iron: 'iron' };
 // Translate saved steps while keeping their targets, credited progress and claim state.
 const retiredQuestSteps = new Map([
+  ['new-armycamp', { former: 'build.armycamp', metric: 'build.defense', title: 'Raise a Defense' }],
+  ['improve-armycamp', { former: 'upgrade.armycamp', metric: 'upgrade.defense', title: 'Upgrade a Defense' }],
+  ['recruit-camp', { former: 'build.armycamp', metric: 'build.defense' }],
+  ['expanded-garrison', { former: 'build.armycamp', metric: 'build.defense' }],
+  ['garrison-improvements', { former: 'upgrade.armycamp', metric: 'upgrade.defense' }],
   ['new-forge', { former: 'build.forge', metric: 'build.army', title: 'Build for the Village Guard' }],
   ['improve-forge', { former: 'upgrade.forge', metric: 'upgrade.army', title: 'Refit a Support Building' }],
   ['new-statue', { former: 'build.statue', metric: 'build.lantern', title: 'Light a Village Path' }],
   ['improve-statue', { former: 'upgrade.statue', metric: 'build.flowerbed', title: 'Plant a Flower Border' }],
+  ['new-builderhut', { former: 'build.builderhut', metric: 'build.economy', title: 'Build for the Economy' }],
+  ['improve-builderhut', { former: 'upgrade.builderhut', metric: 'upgrade.economy', title: 'Upgrade the Economy' }],
+  ['builder-district', { former: 'build.builderhut', metric: 'build.economy' }],
   ['guardian-path', { former: 'build.statue', metric: 'build.flowerbed' }],
   ['new-ironworks', { former: 'build.forge', metric: 'build.ironstorage' }],
   ['ironworks-refit', { former: 'upgrade.forge', metric: 'upgrade.ironstorage' }],
@@ -36,7 +44,7 @@ function pendingQuestRewards(){
   for (const id of state.pendingMilestones) {
     for (const [key, amount] of Object.entries(legacyQuestRewards.get(id))) total[key] = (total[key] || 0) + amount;
   }
-  return total;
+  return earnedResources(total);
 }
 
 for (const [key, name] of Object.entries(questResources)) {
@@ -162,7 +170,7 @@ for (const [id, title, ...requirements] of [
   ['bunker-reserves', 'Below Ground', ['build.bunker', 1], ['build.stonestorage', 1]],
   ['new-ironworks', 'Open an Ore Depot', ['build.ironmine', 1], ['build.ironstorage', 1]],
   ['ironworks-refit', 'Refit the Ore Depot', ['upgrade.ironmine', 1], ['upgrade.ironstorage', 1]],
-  ['builder-district', 'A Builders’ District', ['build.builderhut', 1], ['build.market', 1]],
+  ['builder-district', 'A Market District', ['build.economy', 1], ['build.market', 1]],
   ['upgrade-timber-yard', 'Modernise the Timber Yard', ['upgrade.lumber', 1], ['upgrade.woodstorage', 1]],
   ['upgrade-mason-yard', 'Modernise the Mason’s Yard', ['upgrade.quarry', 1], ['upgrade.stonestorage', 1]],
   ['upgrade-vault-route', 'Upgrade the Gold Route', ['upgrade.mine', 1], ['upgrade.goldstorage', 1]],
@@ -183,13 +191,13 @@ for (const [id, title, ...requirements] of [
   ['clear-watch', 'A View from the Treeline', ['clear.outskirts', 1], ['build.tower', 1]],
   ['clear-walls', 'Space for a Wall', ['clear.young', 2], ['build.wall', 4]],
   ['recruit-barracks', 'Raise a New Company', ['build.barracks', 1], ['train.guards', 2]],
-  ['recruit-camp', 'Open the Training Camp', ['build.armycamp', 1], ['train.guards', 2]],
+  ['recruit-camp', 'Staff the Defenses', ['build.defense', 1], ['train.guards', 2]],
   ['expanded-training', 'Expand Guard Training', ['upgrade.barracks', 1], ['train.guards', 3]],
   ['guard-rations', 'Rations for the Watch', ['produce.farm', 2_000], ['train.guards', 2]],
   ['guard-pay', 'Pay the Watch', ['trade.gold', 2_000], ['train.guards', 2]],
   ['guard-tower', 'Staff the Lookout', ['build.tower', 1], ['train.guards', 2]],
-  ['expanded-garrison', 'Expand the Garrison', ['build.barracks', 1], ['build.armycamp', 1]],
-  ['garrison-improvements', 'Refit the Garrison', ['upgrade.barracks', 1], ['upgrade.armycamp', 1]],
+  ['expanded-garrison', 'Expand the Garrison', ['build.barracks', 1], ['build.defense', 1]],
+  ['garrison-improvements', 'Refit the Garrison', ['upgrade.barracks', 1], ['upgrade.defense', 1]],
   ['hall-and-homes', 'A Growing Settlement', ['upgrade.hq', 1], ['build.cottage', 1]],
   ['hall-and-stores', 'A Greater Reserve', ['upgrade.hq', 1], ['upgrade.goldstorage', 1]],
   ['hall-and-watch', 'The Hall’s Lookout', ['upgrade.hq', 1], ['upgrade.tower', 1]]
@@ -264,7 +272,7 @@ function dailyQuestAvailability(level, now = Date.now()) {
   for (const b of state.buildings) {
     const type = types[b.type];
     counts.set(b.type, (counts.get(b.type) || 0) + 1);
-    if (type.yield) {
+    if (type.yield && producerUnlocked(b.type)) {
       const output = productionRate(b.type, b.l) * minutes / 60;
       add(`produce.${b.type}`, output);
       add(`gather.${type.yield}`, output);
@@ -372,9 +380,9 @@ function dailyQuestReady(quest) {
 }
 
 function dailyQuestReward(quest, level) {
-  const materials = { gather: ['wood', 100], building: ['gold', 190], island: ['stone', 85], project: ['gold', 240] };
+  const materials = { gather: ['wood', 100], building: ['gold', 190], island: [resourceUnlocked('stone')?'stone':'wood', 85], project: ['gold', 240] };
   const [key, base] = materials[dailyQuestDefinition(quest.id).group];
   const scale = 1 + Math.min(18, (level - 1) / 5);
   const gems = 1 + Math.min(7, Math.floor((level - 1) / 12)) + quest.steps.length - 1;
-  return { [key]: Math.round(base * scale / 10) * 10, gems };
+  return earnedResources({ [key]: Math.round(base * scale / 10) * 10, gems });
 }

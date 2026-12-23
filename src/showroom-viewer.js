@@ -6,19 +6,25 @@ const ShowroomViewer=(()=>{
     .filter(([type,info])=>activeBuildingType(type)||info.statueElement)
     .map(([type,info])=>[type,{name:info.name,group:info.category,levels:levels(buildingLevelCap(type))}]));
   Object.assign(models,{
-    harbourBoat:{name:'Gunboat',group:'harbour',levels:['Levels 1–4','Levels 5–8','Levels 9–'+gunboatMaxLevel]},
-    landingCraft:{name:'Landing Craft',group:'harbour',levels:dockLevels},
+    outpost:{name:'Outpost',group:'defense',levels:['Level 1','Levels 2–5','Levels 6–8','Level 9+']},
+    harbourBoat:{name:'Gunboat',group:'harbour',levels:gunboatModelMilestones.map((start,index)=>{
+      const end=(gunboatModelMilestones[index+1]??gunboatMaxLevel+1)-1;
+      return start===end?'Level '+start:'Levels '+start+'–'+end;
+    })},
+    landingCraft:{name:'Landing Craft',group:'harbour',levels:levels(landingCraftMaxLevel)},
     harbourPier:{name:'Dock',group:'harbour',levels:dockLevels},
     harbourApproach:{name:'Harbour Approach',group:'harbour',levels:dockLevels},
     harbourBuoy:{name:'Mooring Buoy',group:'harbour',levels:['Harbour']},
     raidSupplies:{name:'Raid Supplies',group:'army',levels:['Small crate','Supply crate','Large crate']}
   });
-  const featured=['hq','harbourBoat','landingCraft'];
+  const featured=['hq','outpost','harbourBoat','landingCraft'];
   const catalog=[...featured,...Object.keys(models).filter(type=>!featured.includes(type))];
 
   function modelGeometry(type,level,ramp){
-    let faces=mesh(type,level,{ramp});
-    if(types[type]&&buildingPreviewMode(type,level)==='preview')faces=faces.concat(buildingPlateFaces(types[type].size));
+    const outpost=type==='outpost';
+    if(outpost){type='hq';level=outpostStages[level-1];}
+    let faces=mesh(type,level,{ramp,outpost,mask:type==='wall'?0:undefined});
+    if(types[type]&&buildingPreviewMode(type,level)==='preview')faces=faces.concat(previewFoundation(type,level,outpost));
     if(type==='quarry'&&level===1)faces=faces.concat(quarryWorkerPreview());
     const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
     for(const face of faces)for(const point of face.p){
@@ -135,7 +141,7 @@ const ShowroomViewer=(()=>{
       const width=Math.max(1,stage.clientWidth),height=Math.max(1,stage.clientHeight);
       const pixels=Math.min(2,devicePixelRatio||1),w=Math.round(width*pixels),h=Math.round(height*pixels);
       if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
-      renderer.draw(cameraAxes(yaw,pitch),width,height,Math.min(width,height)*.90*zoom,x,y);
+      renderer.draw(cameraAxes(yaw,pitch),width,height,Math.min(width,height)*(type==='wall'?.53:.90)*zoom,x,y);
     }
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(draw);};
     function orbit(dx,dy){

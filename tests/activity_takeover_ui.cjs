@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const path=require('node:path');
+const {loadGame}=require('./local_game_harness.cjs');
+const html=path.join(__dirname,'../dist/frontier-gameplay-v11.html');
+test('a recorded camp loss opens a labelled simulation from the Activity Log without changing the save',()=>{
+ const g=loadGame(html,{width:900,height:500,dpr:1});
+ g.warm(320);
+ const run=g.run;
+ run(`UI.closeModal();
+  globalThis.__site=chartSites.get('copperwake');
+  const now=Date.now();
+  const lost={tier:8,owned:false,lastRaidAt:now};
+  state.archipelago.camps[__site.id]=lost;
+  recordActivity({kind:'camp',outcome:'lost',siteId:__site.id,subject:__site.name,at:now,
+    reconstruction:snapshotIslandLoss(__site,lost,'camp')},false);
+  ActivityLog.open();`);
+ const before=run('JSON.stringify(state)');
+ const button=g.document.querySelector('[data-activity-replay]');
+ assert(button);
+ assert.match(button.getAttribute('aria-label'),/AI takeover reconstruction/i);
+ assert(!g.document.querySelector('[data-activity-share]'));
+ g.document.querySelector('[data-activity-filter="battle"]').click();
+ assert(g.document.querySelector('[data-activity-replay]'));
+ g.document.querySelector('[data-activity-replay]').click();
+ assert.equal(g.ids.get('battleObjective').textContent,'Reconstruction (simulated)');
+ assert(!g.ids.get('battleReplayBar').hidden);
+ const slider=g.ids.get('battleReplaySeek');
+ slider.value=slider.max;slider.oninput();
+ assert.match(g.ids.get('battleResult').textContent,/Island recaptured/);
+ assert.equal(run('JSON.stringify(state)'),before,'watching a reconstruction must not advance or mutate your island');
+});

@@ -1,0 +1,28 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {loadGame}=require('./local_game_harness.cjs');
+const html=path.join(__dirname,'../dist/frontier-gameplay-v11.html');
+const start=1800000000000;
+const board='frontier-strategy-v11';
+test('active HUD effects use saved expiry, count down, reload correctly and disappear',()=>{
+  const game=loadGame(html,{now:start,dpr:1});game.warm(320);
+  const widget=game.ids.get('boostEffects');
+  assert(widget.hidden);
+  const label=(key,g=game)=>g.document.querySelector('[data-boost-effect="'+key+'"] time')?.textContent;
+  game.run('state.rewardBoosts={resources:Date.now()+1800000,troopDamage:Date.now()+3600000,troopHealth:Date.now()+59000};UI.updateHUD()');
+  assert.equal(label('resources'),'30:00');
+  assert.equal(label('troopDamage'),'1:00:00');
+  assert.equal(label('troopHealth'),'0:59');
+  game.tick(2000);
+  assert.equal(label('resources'),'29:58');
+  assert.equal(label('troopDamage'),'59:58');
+  assert.equal(label('troopHealth'),'0:57');
+  const saved=game.run('JSON.stringify(state)');
+  const reload=loadGame(html,{now:game.now()+60000,dpr:1,saved:{[board]:saved}});
+  reload.warm(320); reload.tick(1000);
+  assert.equal(label('troopHealth',reload),undefined);
+  assert.match(label('resources',reload),/^28:5[0-8]$/);
+  reload.run('GameBoosts.paint(Date.now()+3600000)');
+  assert(reload.ids.get('boostEffects').hidden);
+});

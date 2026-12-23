@@ -3,11 +3,11 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { createWorker } from '../multiplayer/worker.mjs';
 
-export async function localWorker(database) {
+export async function localWorker(database, { createWorker: factory = createWorker } = {}) {
   const origin = 'https://frontier.test', clientId = 'test.apps.googleusercontent.com';
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const key = await exportJWK(publicKey), kid = 'test-google-key';
-  const worker = createWorker(createLocalJWKSet({ keys: [{ ...key, kid, alg: 'RS256' }] }));
+  const worker = factory(createLocalJWKSet({ keys: [{ ...key, kid, alg: 'RS256' }] }));
   const cloud = new Miniflare(convertV4MiniflareOptions({
     modules: true,
     script: 'export default { fetch() { return new Response("local D1"); } }',

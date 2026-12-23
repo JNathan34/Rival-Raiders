@@ -1,0 +1,344 @@
+[
+  {
+    "file": "ambience/forest_ambience_01.mp3",
+    "duration_seconds": 43.486,
+    "source_file": "0_Forest_Ambience.mp3",
+    "author": "TinyWorlds",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/forest-ambience",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback; blended the loop seam"
+  },
+  {
+    "file": "ambience/ocean_waves_01.mp3",
+    "duration_seconds": 27.321,
+    "source_file": "0_Waves.wav",
+    "author": "Chance de la Soul",
+    "license": "CC BY 4.0",
+    "source": "https://opengameart.org/content/waves",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback; blended the loop seam"
+  },
+  {
+    "file": "ambience/cloth_02.mp3",
+    "duration_seconds": 0.415,
+    "source_file": "cloth2.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "ambience/cloth_04.mp3",
+    "duration_seconds": 0.384,
+    "source_file": "cloth4.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "buildings/completion_bell.mp3",
+    "duration_seconds": 2.285,
+    "source_file": "bell.wav",
+    "author": "laleksic",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/various-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "buildings/metal_impact.mp3",
+    "duration_seconds": 0.684,
+    "source_file": "clang_metal.wav",
+    "author": "laleksic",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/various-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "buildings/wood_creak_01.mp3",
+    "duration_seconds": 0.661,
+    "source_file": "creak1.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "buildings/wood_creak_03.mp3",
+    "duration_seconds": 0.338,
+    "source_file": "creak3.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "combat/cannon_fire_01.mp3",
+    "duration_seconds": 2.5,
+    "source_file": "0_cannon_fire_0.ogg",
+    "author": "Thimras",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/cannon-fire",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback; shortened with a fade"
+  },
+  {
+    "file": "combat/explosion_01.mp3",
+    "duration_seconds": 0.984,
+    "source_file": "0_explosion.wav",
+    "author": "TinyWorlds",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/explosion-0",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "combat/gunshot_variation_02.mp3",
+    "duration_seconds": 1.834,
+    "source_file": "gunshot_10.wav",
+    "author": "dklon",
+    "license": "CC BY 3.0",
+    "source": "https://opengameart.org/content/gunshots-0",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "combat/gunshot_variation_08.mp3",
+    "duration_seconds": 1.456,
+    "source_file": "gunshot_16.wav",
+    "author": "dklon",
+    "license": "CC BY 3.0",
+    "source": "https://opengameart.org/content/gunshots-0",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "combat/gunshot_variation_15.mp3",
+    "duration_seconds": 1.469,
+    "source_file": "gunshot_22.wav",
+    "author": "dklon",
+    "license": "CC BY 3.0",
+    "source": "https://opengameart.org/content/gunshots-0",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "combat/gunshot_variation_24.mp3",
+    "duration_seconds": 2.028,
+    "source_file": "gunshot_9.wav",
+    "author": "dklon",
+    "license": "CC BY 3.0",
+    "source": "https://opengameart.org/content/gunshots-0",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/button_click_01.mp3",
+    "duration_seconds": 0.1,
+    "source_file": "click_001.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/button_click_02.mp3",
+    "duration_seconds": 0.012,
+    "source_file": "click_002.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/button_click_05.mp3",
+    "duration_seconds": 0.01,
+    "source_file": "click_005.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/complete.mp3",
+    "duration_seconds": 3.429,
+    "source_file": "complete.ogg",
+    "author": "StumpyStrust",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/ui-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/confirm_03.mp3",
+    "duration_seconds": 0.322,
+    "source_file": "confirmation_003.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/confirm_04.mp3",
+    "duration_seconds": 0.49,
+    "source_file": "confirmation_004.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/place_01.mp3",
+    "duration_seconds": 0.135,
+    "source_file": "drop_001.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/place_02.mp3",
+    "duration_seconds": 0.191,
+    "source_file": "drop_002.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/place_03.mp3",
+    "duration_seconds": 0.191,
+    "source_file": "drop_003.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/selection_01.mp3",
+    "duration_seconds": 0.043,
+    "source_file": "select_001.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/selection_03.mp3",
+    "duration_seconds": 0.383,
+    "source_file": "select_003.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "interface/selection_04.mp3",
+    "duration_seconds": 0.383,
+    "source_file": "select_004.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/interface-sounds",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "music/home_base_calm.mp3",
+    "duration_seconds": 70.034,
+    "source_file": "0_song_2.mp3",
+    "author": "Morsi",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/calm-music",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "music/world_map_adventure.mp3",
+    "duration_seconds": 123.646,
+    "source_file": "0_Adventure Music!_1.mp3",
+    "author": "Muncheybobo",
+    "license": "CC BY 3.0",
+    "source": "https://opengameart.org/content/adventure-music",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "music/battle_adventure_loop.mp3",
+    "duration_seconds": 51.252,
+    "source_file": "0_epic loop.mp3",
+    "author": "CodeManu",
+    "license": "CC BY 3.0",
+    "source": "https://opengameart.org/content/orchestral-adventure",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "music/victory_fanfare.mp3",
+    "duration_seconds": 6.856,
+    "source_file": "2_fanfare1.wav",
+    "author": "ARoachIFoundOnMyPillow",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/victory-fanfare",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "music/defeat.mp3",
+    "duration_seconds": 6.0,
+    "source_file": "0_defeat_2.mp3",
+    "author": "tcarisland",
+    "license": "CC BY 4.0",
+    "source": "https://opengameart.org/content/defeat",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback; shortened with a fade"
+  },
+  {
+    "file": "resources/coin_collect_01.mp3",
+    "duration_seconds": 0.846,
+    "source_file": "handleCoins.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "resources/coin_collect_02.mp3",
+    "duration_seconds": 0.338,
+    "source_file": "handleCoins2.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "resources/metal_clink_01.mp3",
+    "duration_seconds": 1.46,
+    "source_file": "metalPot1.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "resources/metal_clink_02.mp3",
+    "duration_seconds": 0.938,
+    "source_file": "metalPot2.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "resources/metal_clink_03.mp3",
+    "duration_seconds": 0.907,
+    "source_file": "metalPot3.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "resources/stone_grind.mp3",
+    "duration_seconds": 1.4,
+    "source_file": "grind_stone.wav",
+    "author": "laleksic",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/various-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  },
+  {
+    "file": "resources/wood_chop.mp3",
+    "duration_seconds": 0.24,
+    "source_file": "chop.ogg",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/50-rpg-sound-effects",
+    "changes": "Converted to Ogg Vorbis; filename changed; resampled to 44.1 kHz; encoded to MP3 for browser playback"
+  }
+]

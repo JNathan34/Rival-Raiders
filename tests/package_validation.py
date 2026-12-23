@@ -1,4 +1,4 @@
-"""Validate the self-contained direct-entry game at each download path."""
+"""Validate both direct-entry pages and the optional recordings they can stream."""
 import hashlib
 import json
 import re
@@ -34,6 +34,14 @@ def digest(data):
 game_bytes, full_bytes = GAME.read_bytes(), FULL.read_bytes()
 game, full = game_bytes.decode('utf-8'), full_bytes.decode('utf-8')
 assert full_bytes == game_bytes, 'Download paths contain different game builds'
+version = json.loads((ROOT / 'dist/game-version.json').read_text(encoding='utf-8'))['version']
+assert re.fullmatch(r'[a-f0-9]{64}', version)
+stamp = f"const currentVersion='{version}';"
+assert game.count(stamp) == 1
+assert digest(game.replace(stamp, "const currentVersion='__RIVAL_RAIDERS_BUILD__';").encode('utf-8')) == version
+assert 'id="gameUpdateNotice" aria-label="Game update" hidden' in game
+head = game.split('</head>', 1)[0]
+assert (ROOT / 'src/fullscreen.js').read_text(encoding='utf-8') in head, 'Fullscreen must be ready before loading is painted'
 assert '<iframe' not in full and 'id="play"' not in full and 'id="menu"' not in full
 assert '<body data-account-locked>' in full and 'id="requiredSignIn"' in full and 'class="interface-layer" inert' in full
 assert 'id="world"' in full and 'id="buildButton"' in full
@@ -43,14 +51,14 @@ embedded_font = b64encode((ROOT / 'src/fonts/nunito-latin.woff2').read_bytes()).
 assert f'url(data:font/woff2;base64,{embedded_font})' in game, 'The interface font must be available offline'
 assert '<title>Rival Raiders · Oakhaven</title>' in game
 portraits = sorted((ROOT / 'src/brand/portraits').glob('*.webp'))
-assert len(portraits) == 16
+assert {path.stem for path in portraits} == {'rook', 'knox', 'nyx', 'sage', 'valka', 'flint', 'skipper', 'riff', 'ink', 'clamp'}
 for name, mime in [('harbour.webp', 'webp'), ('wordmark.webp', 'webp'), ('first-light.webp', 'webp'), ('icon-64.png', 'png'),
                    *((f'portraits/{path.name}', 'webp') for path in portraits)]:
     artwork = b64encode((ROOT / 'src/brand' / name).read_bytes()).decode('ascii')
     assert f'data:image/{mime};base64,{artwork}' in game, f'{name} must be available offline'
 manifest = json.loads((ROOT / 'dist/manifest.webmanifest').read_text(encoding='utf-8'))
 assert manifest['name'] == 'Rival Raiders' and manifest['start_url'] == '/'
-assert manifest['display'] == 'standalone' and manifest['orientation'] == 'landscape'
+assert manifest['display'] == 'fullscreen' and manifest['orientation'] == 'landscape'
 for icon in manifest['icons']:
     assert (ROOT / 'dist' / icon['src'].lstrip('/')).is_file()
 for key in ('gold', 'wood', 'stone', 'wheat', 'iron', 'gems'):
@@ -59,6 +67,24 @@ for key in ('gold', 'wood', 'stone', 'wheat', 'iron', 'gems'):
     assert f'<image id="material-icon-{key}" width="64" height="64" href="{uri}"/>' in game
     assert game.count(uri) == 1, f'The {key} artwork should be embedded once'
 
+audio_src = ROOT / 'src/audio'
+audio_dist = ROOT / 'dist/audio'
+audio_manifest = json.loads((audio_src/'manifest.json').read_text(encoding='utf-8'))
+assert json.loads((audio_dist/'manifest.json').read_text(encoding='utf-8')) == audio_manifest
+about = (ROOT/'dist/about.html').read_text(encoding='utf-8')
+asset_map = json.loads(re.search(r'const gameAudioAssets=(\{[^;]+\});',game)[1])
+embedded_clips = json.loads(re.search(r'const gameAudioClips=(\{[^;]+\});',game)[1])
+assert embedded_clips == {cue: b64encode((audio_src/'interface'/filename).read_bytes()).decode('ascii')
+                          for cue, filename in {'click': 'button_click_01.mp3', 'place': 'place_01.mp3'}.items()}
+assert len(asset_map) == len(audio_manifest)
+for entry in audio_manifest:
+    source = audio_src / entry['file']
+    content = source.read_bytes()
+    route = asset_map[source.stem]
+    assert route == f'/audio/{source.stem}-{digest(content)[:12]}.mp3'
+    assert (ROOT/'dist'/route.lstrip('/')).read_bytes() == content
+    assert entry['author'] in about and entry['source'] in about and entry['license'] in about
+
 troop_art = ROOT / 'src/troop-art'
 for variant, count in [('icons', 8), ('previews', 7), ('sheets', 7), ('actions', 7)]:
     images = list((troop_art / variant).glob('*.webp'))
@@ -66,6 +92,18 @@ for variant, count in [('icons', 8), ('previews', 7), ('sheets', 7), ('actions',
     for path in images:
         asset = b64encode(path.read_bytes()).decode('ascii')
         assert game.count(f'data:image/webp;base64,{asset}') == 1, f'{path.name} must be embedded once'
+
+mine_art = json.loads(re.search(r'^const mineArtwork = (\{.*\});$', game, re.MULTILINE)[1])
+assert set(mine_art) == {'landmine', 'antitankmine', 'empmine'}
+for key, uri in mine_art.items():
+    asset = b64encode((ROOT / f'src/mine-art/{key}.webp').read_bytes()).decode('ascii')
+    assert uri == f'data:image/webp;base64,{asset}' and game.count(uri) == 1
+
+wall_art = json.loads(re.search(r'^const wallArtwork = (\[.*\]);$', game, re.MULTILINE)[1])
+wall_files = sorted((ROOT / 'src/wall-art').glob('*.webp'))
+assert [int(path.stem.split('-')[0]) for path in wall_files] == list(range(1, 9))
+assert wall_art == [f'data:image/webp;base64,{b64encode(path.read_bytes()).decode("ascii")}' for path in wall_files]
+assert all(game.count(uri) == 1 for uri in wall_art)
 
 pages = {}
 for name, text in [('gameplay', game), ('full_game', full)]:

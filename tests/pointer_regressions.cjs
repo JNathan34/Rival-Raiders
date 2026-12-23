@@ -4,13 +4,14 @@
  * touch/browser test; assertions exercise the shipped gesture algorithms. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const {loadGame}=require('./local_game_harness.cjs');const root=path.resolve(__dirname,'..'),src=path.join(root,'src');
-const files=['game-core.js','building-models.js','nature-models.js','coastal-models.js','wildlife-models.js','harbour-models.js','tank-model.js','raider-models.js','construction-models.js','model-renderer.js','environment.js','water-details.js','wildlife.js','construction.js','harbour.js','villager-troop-parts.js','villager-models.js','villagers.js','render-loop.js','ui-icons.js','game-actions.js','daily-quests.js','game-audio.js','archipelago.js','headquarters-progression.mjs','player-progression.mjs','raider-roster.mjs','mine-rules.mjs','defense-stats.mjs'];
+const files=['game-core.js','building-models.js','nature-models.js','coastal-models.js','wildlife-models.js','harbour-models.js','tank-model.js','raider-models.js','construction-models.js','model-renderer.js','environment.js','water-details.js','wildlife.js','construction.js','harbour.js','villager-troop-parts.js','villager-models.js','villagers.js','render-loop.js','ui-icons.js','game-actions.js','daily-quests.js','game-audio.js','activity-log-rules.js','archipelago.js','headquarters-progression.mjs','player-progression.mjs','raider-roster.mjs','mine-rules.mjs','defense-stats.mjs','island-terrain.mjs'];
 const sourceTexts=Object.fromEntries(files.map(name=>[name,fs.readFileSync(path.join(src,name),'utf8')]));const read=name=>sourceTexts[name];
-const adapter=`const __ui={last:null,modal:null,toasts:[]};const UI={init(){},updateHUD(){},updatePlacement(){},updateEditToolbar(){},closeCatalog(){},hideSelection(){__ui.last=null},selectBuilding(b){this.showBuilding(b)},selectObstacle(n){this.showObstacle(n)},showBuilding(b){__ui.last={kind:'building',id:b?.id}},showObstacle(n){__ui.last={kind:'obstacle',id:n?.id}},showArmy(){},selectLandingCraft(id){__ui.last={kind:'craft',id}},refreshSelection(){},toast(s){__ui.toasts.push(s)},closeModal(){__ui.modal=null},modal(title,html,buttons){__ui.modal={title,html,buttons}},isModalOpen(){return !!__ui.modal},isCatalogOpen(){return false}};`;
-const engine=files.slice(1,files.indexOf('ui-icons.js')).map(read).join('\n'),script=read('game-core.js').replace('/*__HEADQUARTERS_PROGRESSION__*/',read('headquarters-progression.mjs').replace(/^export /gm,'')).replace('/*__MINE_RULES__*/',read('mine-rules.mjs').replace(/^export /gm,'')).replace('/*__DEFENSE_STATS__*/',read('defense-stats.mjs').replace(/^export /gm,'')).replace('/*__PLAYER_PROGRESSION__*/',read('player-progression.mjs').replace(/^export /gm,'')).replace('/*__RAIDER_ROSTER__*/',read('raider-roster.mjs').replace(/^export /gm,'')).replace('/*__ELEMENTAL_STATUES__*/',fs.readFileSync(path.join(src,'elemental-statues.js'),'utf8')).replace('/*__AUDIO_ENGINE__*/',read('game-audio.js')).replace('/*__DAILY_QUESTS__*/',read('daily-quests.js')).replace('/*__ARCHIPELAGO__*/',read('archipelago.js')).replace('/*__VISUAL_ENGINE__*/',engine).replace('/*__UI_ENGINE__*/',read('ui-icons.js')+'\n'+adapter).replace('/*__ACTIONS__*/',read('game-actions.js'));
+const adapter=`const __ui={last:null,modal:null,toasts:[]};const UI={blueprintPicking(){return false},endBlueprintPicker(){return false},init(){},costMarkup(){return ""},updateHUD(){},barracksUpgradeReady(){return false;},barracksUpgradeLabel(){return '';},updatePlacement(){},updateEditToolbar(){},closeCatalog(){},hideSelection(){__ui.last=null},selectBuilding(b){this.showBuilding(b)},selectObstacle(n){this.showObstacle(n)},showBuilding(b){__ui.last={kind:'building',id:b?.id}},showObstacle(n){__ui.last={kind:'obstacle',id:n?.id}},showArmy(){},selectLandingCraft(id){__ui.last={kind:'craft',id}},refreshSelection(){},toast(s){__ui.toasts.push(s)},closeModal(){__ui.modal=null},modal(title,html,buttons){__ui.modal={title,html,buttons}},isModalOpen(){return !!__ui.modal},isCatalogOpen(){return false}};`;
+const engine=files.slice(1,files.indexOf('ui-icons.js')).map(read).join('\n'),script=read('game-core.js').replace('/*__ISLAND_TERRAIN__*/',read('island-terrain.mjs').replace(/^export /gm,'')).replace('/*__HEADQUARTERS_PROGRESSION__*/',read('headquarters-progression.mjs').replace(/^export /gm,'')).replace('/*__MINE_RULES__*/',read('mine-rules.mjs').replace(/^export /gm,'')).replace('/*__DEFENSE_STATS__*/',read('defense-stats.mjs').replace(/^export /gm,'')).replace('/*__PLAYER_PROGRESSION__*/',read('player-progression.mjs').replace(/^export /gm,'')).replace('/*__RAIDER_ROSTER__*/',read('raider-roster.mjs').replace(/^export /gm,'')).replace('/*__ELEMENTAL_STATUES__*/',fs.readFileSync(path.join(src,'elemental-statues.js'),'utf8')).replace('/*__AUDIO_ENGINE__*/',read('game-audio.js')).replace('/*__DAILY_QUESTS__*/',read('daily-quests.js')).replace('/*__ARCHIPELAGO__*/',read('activity-log-rules.js')+'\n'+read('archipelago.js')).replace('/*__VISUAL_ENGINE__*/',engine).replace('/*__UI_ENGINE__*/',read('ui-icons.js')+'\n'+adapter).replace('/*__ACTIONS__*/',read('game-actions.js'));
 const packagedGame=fs.readFileSync(path.join(root,'dist/frontier-gameplay-v11.html'),'utf8');
 const materialIconSheet=packagedGame.match(/<svg id="material-icon-sheet"[^>]*>[\s\S]*?<\/svg>/)?.[0]||'';
-const html='<body>'+materialIconSheet+'<canvas id="water"></canvas><canvas id="landscape"></canvas><canvas id="world"></canvas><div id="loading"><i id="loadProgress"></i></div><script>'+script+'</script></body>';
+const fullscreen=fs.readFileSync(path.join(src,'fullscreen.js'),'utf8');
+const html='<head><script>'+fullscreen+'</script></head><body>'+materialIconSheet+'<canvas id="water"></canvas><canvas id="landscape"></canvas><canvas id="world"></canvas><div id="loading"><i id="loadProgress"></i></div><output id="gameFps"></output><script>'+script+'</script></body>';
 const saved={'frontier-strategy-v11':JSON.stringify(require('./fixtures/v11-starter-village.json'))};
 const game=loadGame(path.join(src,'game-core.js'),{width:1280,height:800,dpr:1,now:1800000000000,html,saved}),{run,pointer}=game;
 const json=s=>JSON.parse(run('JSON.stringify('+s+')')),results=[];
@@ -21,6 +22,10 @@ function tilePoint(x,y){return Array.from(run(`(()=>{const[a,b]=iso(${x+.5},${y+
 function blankPoint(){const p=json("(()=>{for(let sy=180;sy<700;sy+=40)for(let sx=160;sx<1100;sx+=40)if(!hitObject(sx,sy)&&!hitResourceBubble(sx,sy))return [sx,sy];return [60,200]})()");return p}
 function freeTile(type='tower',ignore='null'){const p=json(`(()=>{for(let y=25;y<39;y++)for(let x=25;x<39;x++)if(canPlace('${type}',x,y,${ignore})&&(!${ignore}||x!==${ignore}.x||y!==${ignore}.y))return[x,y];return null})()`);assert(p);return p}
 function tap(p,id=1){pointer('pointerdown',...p,id);pointer('pointerup',...p,id)}
+function dragMovePreview(dest){
+  const start=tilePoint(...json('pending')),end=tilePoint(...dest);
+  pointer('pointerdown',...start);pointer('pointermove',...end);pointer('pointerup',...end);
+}
 function clean(){assert.equal(run('pointers.size'),0);assert.equal(run('gesture'),null);assert.equal(run('dragging'),null);assert.equal(run('pinch'),null);assert(!game.ids.get('world').classList.contains('drag'))}
 
 test('actual visual engine warms at full island size',()=>{const warm=game.warm(320);assert(run('worldReady'));assert(game.ids.get('loading').hidden);assert(game.pendingFrames()>0);run('__baseline=deepCopy(state)');fs.writeFileSync(path.join(root,'tests/v11-input-world.png'),game.composite().toBuffer('image/png'));return warm});
@@ -53,10 +58,77 @@ test('both graphics settings render every 120 Hz frame and keep ocean effects al
     }
     return results;
   })()`);
-  assert.deepEqual(counts,[[12,6,1],[12,6,1]]);
+  assert.deepEqual(counts,[[12,3,1],[12,3,1]]);
+});
+
+test('only overlapping foreground models fade while placing, even on cached graphics',()=>{
+  reset();
+  const result=json(`(()=>{
+    const previous=qualityMode,drawObject=drawObjectModel;
+    const seen={};
+    try{
+      qualityMode='low';markWorld();
+      const hq=state.buildings.find(b=>b.type==='hq');
+      selection='cottage';placement={type:'cottage',rotation:0,path:[]};
+      const list=visibleSceneObjects();
+      let target=null;
+      for(let x=hq.x-3;x<=hq.x;x++)for(let y=hq.y-3;y<=hq.y;y++){
+        pending=[x,y];
+        if(placementOccluders(list,Date.now()).has(hq.id))target=[x,y];
+      }
+      if(!target)return {missing:true};
+      pending=target;
+      const before=JSON.stringify(state),legal=canPlace(selection,...pending);
+      drawObjectModel=(o,...args)=>{if(o.building?.id===hq.id)seen.blocked=o.alpha;return drawObject(o,...args);};
+      paintVillageFrame(8000,null);
+      const unaffected=Array.from(placementOccluders(list,Date.now())).every(id=>list.find(o=>o.building?.id===id).z>pending[0]+pending[1]+2);
+      pending=[2,2];const far=placementOccluders(list,Date.now()).size;
+      paintVillageFrame(8017,null);
+      const cachedKey=screenLandscapeKey;
+      cancelPlacement(false);paintVillageFrame(8034,null);
+      return {faded:seen.blocked,unaffected,far,cached:!!cachedKey,unchanged:JSON.stringify(state)===before,
+        invalidStill:legal===false,cleared:placementOccluders(list,Date.now()).size};
+    }finally{drawObjectModel=drawObject;qualityMode=previous;cancelPlacement(false);markWorld();}
+  })()`);
+  assert.deepEqual(result,{faded:.32,unaffected:true,far:0,cached:true,unchanged:true,invalidStill:true,cleared:0});
 });
 
 test('tap selects the visible model without moving it or spending',()=>{reset();const id='b9',before=json('state'),p=point(id);tap(p);assert.equal(run('activeB.id'),id);assert.equal(run('__ui.last.kind'),'building');assert.deepEqual(json('state'),before);clean();return {building:id,screen:p}});
+
+test('only the selected building pulses lighter and darker without rebuilding Low scenery',()=>{
+  reset();tap(point('b9'));
+  const report=json(`(()=>{
+    const model=drawObjectModel,style=paintBuildingPulse,oldQuality=qualityMode,oldMotion=ambientMotion,reduced=reducedMotion.matches;
+    let phase=null,trace=null;
+    const result={};
+    try{
+      drawObjectModel=(o,...args)=>{
+        if(phase!==null&&o.building)trace.push([o.building.id,phase]);
+        return model(o,...args);
+      };
+      paintBuildingPulse=(brightness,paint)=>{phase=brightness;try{style(brightness,paint);}finally{phase=null;}};
+      function frame(now){trace=[];paintVillageFrame(now,selectedFootprint());return trace;}
+      for(const preset of ['high','low']){
+        qualityMode=preset;ambientMotion=preset!=='low';markedId=null;markWorld();
+        frame(10000);const start=sceneryTileBuilds;
+        const up=frame(10362.5),down=frame(11087.5),end=sceneryTileBuilds;
+        result[preset]={up,down,sceneryRebuilt:end!==start};
+      }
+      reducedMotion.matches=true;result.reduced=frame(12500);
+      reducedMotion.matches=false;activeB=null;result.deselected=frame(12516);
+      return result;
+    }finally{drawObjectModel=model;paintBuildingPulse=style;qualityMode=oldQuality;ambientMotion=oldMotion;
+      reducedMotion.matches=reduced;markWorld();}
+  })()`);
+  for(const mode of ['high','low']){
+    const {up,down}=report[mode];
+    assert.equal(up.length,1);assert.equal(down.length,1);
+    assert.equal(up[0][0],'b9');assert.equal(down[0][0],'b9');
+    assert(up[0][1]>1.10&&down[0][1]<.90);
+  }
+  assert.equal(report.low.sceneryRebuilt,false);
+  assert.deepEqual(report.reduced,[]);assert.deepEqual(report.deselected,[]);
+});
 
 test('tapping a producer collects its resource and a second tap selects even after production refills',()=>{
   reset();run("getBuilding('b1').storedYield=60");
@@ -77,6 +149,7 @@ test('tapping a producer collects its resource and a second tap selects even aft
 
 test('every producer draws its resource bubble at ten percent of its current capacity',()=>{
   reset();
+  run("state.level=getBuilding('b3').l=10");
   const bubbles=json(`(()=>{
     const original=drawResourceBubble,results=[];
     try{
@@ -84,12 +157,17 @@ test('every producer draws its resource bubble at ten percent of its current cap
         if(!info.yield)continue;
         for(const l of [1,buildingLevelCap(type)]){
           const building={...getBuilding('b6'),type,l},limit=Math.ceil(producerCapacity(type,l)/10),drawn=[];
-          drawResourceBubble=(_x,_y,resource)=>drawn.push(resource);
+          const originalBalance=state.res[info.yield];
+          state.res[info.yield]=resourceCaps()[info.yield]-1;
+          drawResourceBubble=(_x,_y,resource,full)=>drawn.push([resource,full]);
           building.storedYield=limit-1;
           drawInteractionOverlay(performance.now(),[{building}]);
           const before=drawn.splice(0);
           building.storedYield=limit;
           drawInteractionOverlay(performance.now(),[{building}]);
+          state.res[info.yield]++;
+          drawInteractionOverlay(performance.now(),[{building}]);
+          state.res[info.yield]=originalBalance;
           results.push({type,l,limit,before,drawn,expected:info.yield});
         }
       }
@@ -98,7 +176,7 @@ test('every producer draws its resource bubble at ten percent of its current cap
   })()`);
   for(const {before,drawn,expected} of bubbles){
     assert.deepEqual(before,[]);
-    assert.deepEqual(drawn,[expected]);
+    assert.deepEqual(drawn,[[expected,false],[expected,true]]);
   }
   for(let i=0;i<bubbles.length;i+=2)assert(bubbles[i+1].limit>bubbles[i].limit);
 });
@@ -137,7 +215,18 @@ test('hidden bubbles do not collect and full storage opens the producer menu imm
 
 test('holding a roof selects Move but releasing keeps the original footprint',()=>{reset();const id='b3',b=json(`getBuilding('${id}')`),p=point(id),before=json('state');pointer('pointerdown',...p);game.tick(360);assert.equal(run('moving.id'),id);assert(run('gesture.held'));pointer('pointerup',...p);assert.deepEqual(json('pending'),[b.x,b.y]);const after=json('state');delete before.lastTick;delete after.lastTick;assert.deepEqual(after,before);run('A.cancelPlacement()');clean()});
 
-test('Move action followed by a tap places the building immediately',()=>{reset();const id='b9',before=json('state'),p=freeTile('tower',`getBuilding('${id}')`);run(`A.move('${id}')`);tap(tilePoint(...p));assert.equal(run('selection'),null);assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),p);assert.deepEqual(json('state.res'),before.res);clean()});
+test('tapping a moving building keeps the preview and tapping elsewhere cancels without saving',()=>{
+  reset();const id='b9',before=json('state'),p=freeTile('tower');
+  run(`A.move('${id}')`);
+  const start=json('pending');
+  tap(tilePoint(...start));
+  assert.deepEqual(json('pending'),start);
+  tap(tilePoint(...p));
+  assert.equal(run('selection'),null);
+  assert.equal(run('activeB'),null);
+  assert.deepEqual(json('state'),before);
+  clean();
+});
 
 test('a selected building previews during drag and commits on release',()=>{
   reset();const id='b9',start=json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),stock=json('state.res'),p=point(id),to=freeTile('tower',`getBuilding('${id}')`);
@@ -146,10 +235,85 @@ test('a selected building previews during drag and commits on release',()=>{
   assert.deepEqual(json('pending'),to);assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),start);
   pointer('pointerup',...end);assert.equal(run('selection'),null);
   assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),to);
+  assert(!json('__ui.toasts').includes('Building moved'));
   assert.deepEqual(json('state.res'),stock);clean();
 });
 
-test('layout drag commits only to draft and supports undo',()=>{reset();run('A.enterEdit()');const id='b9',b=json(`getBuilding('${id}')`),p=point(id),dest=freeTile('tower',`getBuilding('${id}')`),delta=run(`(()=>{const a=iso(${b.x},${b.y}),b=iso(${dest[0]},${dest[1]});return [(b[0]-a[0])*scale,(b[1]-a[1])*scale]})()`),before=json('state');pointer('pointerdown',...p);pointer('pointermove',p[0]+delta[0],p[1]+delta[1]);pointer('pointerup',p[0]+delta[0],p[1]+delta[1]);assert.equal(run('selection'),null);assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),dest);assert.deepEqual(json('state'),before);run('A.undo()');assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),[b.x,b.y]);clean();return {draftDestination:dest}});
+test('an invalid release keeps its red preview and can be dragged again to a valid tile',()=>{
+  reset();run('A.enterEdit()');
+  const id='b9',p=point(id),start=json(`[getBuilding('${id}').x,getBuilding('${id}').y]`);
+  const blocked=json("[getBuilding('b3').x,getBuilding('b3').y]");
+  const dest=freeTile('tower'),before=json('state');
+  const [sx,sy]=tilePoint(...start),[bx,by]=tilePoint(...blocked),[dx,dy]=tilePoint(...dest);
+  const blockedPoint=[p[0]+bx-sx,p[1]+by-sy];
+  const destPoint=[p[0]+dx-sx,p[1]+dy-sy];
+  pointer('pointerdown',...p);
+  pointer('pointermove',...blockedPoint);
+  assert(!run('placementInfo().valid'));
+  pointer('pointerup',...blockedPoint);
+  assert.equal(run('moving.id'),id);
+  assert.deepEqual(json('pending'),blocked);
+  assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),start);
+  assert.equal(run('editSession.undo.length'),0);
+  assert.equal(run('editInfo().canApply'),false);
+  clean();
+
+  pointer('pointerdown',...blockedPoint,1);
+  pointer('pointerdown',blockedPoint[0]+80,blockedPoint[1],2);
+  pointer('pointerup',...blockedPoint,1);
+  pointer('pointerup',blockedPoint[0]+80,blockedPoint[1],2);
+  assert.deepEqual(json('pending'),blocked);
+  clean();
+
+  pointer('pointerdown',...blockedPoint);
+  pointer('pointermove',...destPoint);
+  assert.deepEqual(json('pending'),dest);
+  assert(run('placementInfo().valid'));
+  pointer('pointerup',...destPoint);
+  assert.equal(run('selection'),null);
+  assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),dest);
+  assert.deepEqual(json(`[getBuilding('${id}',true).x,getBuilding('${id}',true).y]`),dest);
+  assert.deepEqual(json('state.res'),before.res);
+  assert.equal(run('editSession.undo.length'),1);
+  clean();
+});
+
+test('layout drag autosaves and supports undo',()=>{reset();run('A.enterEdit()');const id='b9',b=json(`getBuilding('${id}')`),p=point(id),dest=freeTile('tower',`getBuilding('${id}')`),delta=run(`(()=>{const a=iso(${b.x},${b.y}),b=iso(${dest[0]},${dest[1]});return [(b[0]-a[0])*scale,(b[1]-a[1])*scale]})()`),before=json('state');pointer('pointerdown',...p);pointer('pointermove',p[0]+delta[0],p[1]+delta[1]);pointer('pointerup',p[0]+delta[0],p[1]+delta[1]);assert.equal(run('selection'),null);assert.deepEqual(json(`[getBuilding('${id}').x,getBuilding('${id}').y]`),dest);assert.deepEqual(json(`[getBuilding('${id}',true).x,getBuilding('${id}',true).y]`),dest);assert.deepEqual(json('state.res'),before.res);run('A.undo()');assert.deepEqual(json(`[getBuilding('${id}',true).x,getBuilding('${id}',true).y]`),[b.x,b.y]);clean();return {draftDestination:dest}});
+
+test('a Quick Store drag stores finished walls, supports undo and restores without cost',()=>{
+  reset();
+  const cells=json(`(()=>{
+    for(let y=27;y<39;y++)for(let x=26;x<36;x++){
+      const cells=[[x,y],[x+1,y],[x+2,y]];
+      if(cells.every(([a,b])=>canPlace('wall',a,b)))return cells;
+    }
+  })()`);
+  run(`for(const [x,y] of ${JSON.stringify(cells)})state.buildings.push({id:'b'+state.nextId++,type:'wall',x,y,l:1,r:0,storedYield:0});markWorld();A.enterEdit();A.editPaths('quickStore')`);
+  const start=tilePoint(...cells[0]),end=tilePoint(...cells.at(-1));
+  const wallCount=()=>run("state.buildings.filter(b=>b.type==='wall'&&!b.stored).length"),before=wallCount();
+  pointer('pointerdown',...start);pointer('pointermove',...end);pointer('pointercancel',...end);
+  assert.equal(wallCount(),before);
+  assert.equal(run("state.buildings.filter(b=>b.type==='wall'&&b.stored).length"),0);
+  pointer('pointerdown',...start);pointer('pointermove',...end);pointer('pointerup',...end);
+  assert.equal(wallCount(),before-3);
+  assert.equal(run("state.buildings.filter(b=>b.type==='wall'&&b.stored).length"),3);
+  assert.equal(run('editInfo().unplaced'),0);
+  assert.equal(run('editSession.dirty'),false);
+  assert.equal(run('editSession.undo.length'),1);
+  run('A.undo()');
+  assert.equal(wallCount(),before);
+  assert.equal(run("state.buildings.filter(b=>b.type==='wall'&&b.stored).length"),0);
+  run('A.redo()');
+  assert.equal(wallCount(),before-3);
+  const stashed=json("state.buildings.find(b=>b.type==='wall'&&b.stored)");
+  const wallet=json('state.res');
+  assert(run("validateVillage(deepCopy(state)).buildings.some(b=>b.id==='"+stashed.id+"'&&b.stored)"));
+  run(`A.restore('${stashed.id}');pending=[${stashed.x},${stashed.y}];A.confirm()`);
+  assert.equal(wallCount(),before-2);
+  assert.deepEqual(json('state.res'),wallet);
+  assert.equal(run(`getBuilding('${stashed.id}',true).l`),stashed.l);
+  clean();reset();
+});
 
 test('a fast path drag previews and fills a continuous run of grid tiles',()=>{
   reset();run("A.enterEdit();A.editPaths('draw')");
@@ -201,6 +365,68 @@ test('soft path outlines keep joins continuous, round corners and preserve gaps'
   assert.deepEqual(result,{joins:true,corner:true,separate:true,opening:true});
 });
 
+test('nearby paths join the actual doorstep and follow changes to the village layout',()=>{
+  reset();
+  try{
+    const checks=json(`(()=>{
+      const hall=getBuilding('b3');
+      const radar={id:'b100',type:'radar',x:25,y:41,l:1};
+      const tower={id:'b101',type:'tower',x:28,y:44,l:12};
+      const quarry={id:'b102',type:'quarry',x:26,y:46,l:1};
+      const tent={id:'b104',type:'cottage',x:19,y:40,l:1};
+      const barracks={id:'b105',type:'barracks',x:28,y:40,l:1};
+      const camp={id:'b106',type:'armycamp',x:30,y:43,l:1};
+      state.buildings=[hall,radar,tower,quarry,tent,barracks,camp];
+      state.cleared=nodes.map(node=>node.id);
+      state.paths=['23,47','26,43','28,45','27,48','21,43','22,43','28,42','30,45'];
+      syncLookups();markWorld();
+      const ctx=document.createElement('canvas').getContext('2d');
+      const contains=(x,y)=>ctx.isPointInPath(pathSurface,...iso(x,y));
+      const render=()=>paintVillagePaths(ctx,currentWorldKey());
+      const access=b=>buildingPathAccess(b,villagePaths());
+      const front=access(hall),scanner=access(radar);
+      const sample=point=>contains(point.doorX,point.doorY+.07);
+      const paths=JSON.stringify(state.paths);
+      render();
+      const initial=sample(front)&&sample(scanner)&&contains(23.5,47.5);
+      const exceptions=access(tower)===null&&access(quarry)===null;
+      const entranceOnly=buildingPathAccess(radar,new Set(['26,40','24,42','26,44']))===null;
+      const doorsByModel=!!buildingDoorstep('cottage',2)&&!!buildingDoorstep('cottage',3)&&
+        !buildingDoorstep('market',1)&&!!buildingDoorstep('market',2);
+      const canvasEntries=sample(access(barracks))&&sample(access(camp));
+      const disconnected=!access(tent);
+      startPlacement(tent.type,tent);
+      const placed=place(21,41);
+      render();
+      const tentJoined=disconnected&&placed&&sample(access(tent))&&JSON.stringify(state.paths)===paths;
+      barracks.l=buildingLevelCap('barracks');
+      markWorld();
+      render();
+      const upgradedPath=sample(access(barracks))&&!buildingPlotKind('barracks',barracks.l);
+      hall.l=buildingLevelCap('hq');
+      markWorld();
+      const plate=sceneObjects().find(o=>o.building===hall),plateAccess=plate.doorAccess;
+      const [px,py]=iso(plateAccess.doorX,plateAccess.doorY+.07);
+      ctx.save();ctx.translate(128-px,64-py);drawBuildingGround(plate,ctx);ctx.restore();
+      const platePath=Array.from(ctx.getImageData(128,64,1,1).data).join(',')==='239,208,147,255';
+      hall.l=1;
+      hall.y=48;markWorld();render();
+      const moved=!sample(front)&&sample(scanner)&&JSON.stringify(state.paths)===paths;
+      hall.y=44;markWorld();
+      const blocker={id:'b103',type:'wall',x:23,y:47,l:1};
+      state.buildings.push(blocker);markWorld();render();
+      const blocked=!access(hall)&&!sample(front);
+      state.buildings.pop();markWorld();
+      A.enterEdit();setLayoutTool('erase');commitPath(new Set(['23,47']));render();
+      const erased=!sample(front)&&sample(scanner)&&!state.paths.includes('23,47')&&state.paths.length===JSON.parse(paths).length-1;
+      A.undo();render();
+      return {initial,exceptions,entranceOnly,doorsByModel,canvasEntries,tentJoined,upgradedPath,platePath,moved,blocked,erased,undo:sample(front)};
+    })()`);
+    assert.deepEqual(checks,{initial:true,exceptions:true,entranceOnly:true,doorsByModel:true,
+      canvasEntries:true,tentJoined:true,upgradedPath:true,platePath:true,moved:true,blocked:true,erased:true,undo:true});
+  }finally{reset();}
+});
+
 test('dragging empty terrain pans without opening an inspector',()=>{reset();const p=blankPoint(),before=run('camera.x');pointer('pointerdown',...p);pointer('pointermove',p[0]+80,p[1]+40);pointer('pointerup',p[0]+80,p[1]+40);assert(run('camera.x')!==before);assert.equal(run('__ui.last'),null);assert.equal(run('selection'),null);clean()});
 
 test('holding and panning keeps detailed scenery and animated wheat',()=>{
@@ -245,7 +471,7 @@ test('the wheat layer is separate in cached farms and moving previews',()=>{
   assert.deepEqual(modes,['base','crops','base','crops']);
 });
 
-test('holding a farm to move it keeps its detail and paints placement guides below scenery',()=>{
+test('holding a farm to move it paints the grid below scenery and the footprint below the farm',()=>{
   reset();
   const p=point('b8');
   pointer('pointerdown',...p);
@@ -255,13 +481,13 @@ test('holding a farm to move it keeps its detail and paints placement guides bel
     const passes=json(`(()=>{
       const result=[],grid=drawPlacementGrid,footprint=drawPlacementFootprint,model=drawObjectModel;
       drawPlacementGrid=ctx=>{result.push(['grid',ctx===sc]);grid(ctx);};
-      drawPlacementFootprint=ctx=>{result.push(['footprint',ctx===sc]);footprint(ctx);};
+      drawPlacementFootprint=(ctx,cells,valid)=>{result.push(['footprint',ctx===c,valid]);footprint(ctx,cells,valid);};
       drawObjectModel=(o,...args)=>{if(o.building?.id===moving.id)result.push(['farm',o.alpha,args[1]!==null]);return model(o,...args);};
       try{screenLandscapeKey='';cancelAnimationFrame(renderRequest);draw(9200);}
       finally{drawPlacementGrid=grid;drawPlacementFootprint=footprint;drawObjectModel=model;}
       return result;
     })()`);
-    assert.deepEqual(passes,[['grid',true],['footprint',true],['farm',1,true]]);
+    assert.deepEqual(passes,[['grid',true],['footprint',true,true],['farm',1,true]]);
     assert(run('liveSceneryEnabled()'));
   }finally{pointer('pointercancel',...p);reset();}
   clean();
@@ -288,7 +514,7 @@ test('all Headquarters levels fit the three-tile footprint and the compact Sawmi
     assert(level.fits&&level.spins&&level.clipped,`Sawmill level ${i+1}: ${JSON.stringify(level)}`);
 });
 
-test('building footprints sit at grade, with thin plates under industrial models and earth under the quarry',()=>{
+test('only upgraded defenses and late headquarters have fitted foundations',()=>{
   const ground=json(`(()=>{
     const cv=document.createElement('canvas');cv.width=160;cv.height=100;
     const ctx=cv.getContext('2d'),x=29,y=29,[a,b]=iso(x,y);
@@ -303,7 +529,15 @@ test('building footprints sit at grade, with thin plates under industrial models
     const industrial=buildingModelLevels.cottage.findIndex(level=>level>20)+1;
     const [, ,floor]=buildingMesh('cottage',1).flatMap(f=>f.p).reduce((lowest,p)=>p[2]<lowest[2]?p:lowest,[0,0,1]);
     return {
-      earth:alpha('cottage',1),beforePlate:alpha('cottage',industrial-1),afterPlate:alpha('cottage',industrial),
+      materials:[1,6,7,9,13].map(l=>foundationMaterial('tower',l)),
+      hq:[foundationMaterial('hq',22),foundationMaterial('hq',23),foundationMaterial('hq',25,true)],
+      fits:Object.keys(defenseFootings).every(type=>{
+        const size=types[type].size;
+        return !previewFoundation(type,1).length&&previewFoundation(type,buildingLevelCap(type)).length>0&&
+          previewFoundation(type,buildingLevelCap(type)).every(f=>f.p.every(([x,y])=>
+            x>size*.08&&x<size*.92&&y>size*.08&&y<size*.92));
+      }),
+      wood:alpha('cottage',1),beforePlate:alpha('cottage',industrial-1),afterPlate:alpha('cottage',industrial),
       quarry:alpha('quarry',buildingLevelCap('quarry')),decoration:alpha('fountain',1),wall:alpha('wall',8),
       plateFits:plate.every(([x,y,z])=>x>0&&x<2&&y>0&&y<2&&z>=0&&z<.025),
       floor,cornerHit:modelHit('cottage',x,y,1,a+corner[0],b+corner[1]),
@@ -311,11 +545,13 @@ test('building footprints sit at grade, with thin plates under industrial models
         buildingMesh('cottage',industrial).length
     };
   })()`);
-  assert(ground.earth>0&&ground.earth<80);
-  assert(ground.beforePlate===ground.earth&&ground.afterPlate===255);
+  assert.deepEqual(ground.materials,[null,null,'wood','stone','metal']);
+  assert.deepEqual(ground.hq,[null,'metal',null]);
+  assert(ground.fits);
+  assert(ground.wood===0&&ground.beforePlate===0&&ground.afterPlate===0);
   assert(ground.quarry>0&&ground.quarry<80);
   assert(ground.decoration===0&&ground.wall===0);
-  assert(ground.plateFits&&ground.previewHasPlate);
+  assert(ground.plateFits&&!ground.previewHasPlate);
   assert(ground.floor<.015&&!ground.cornerHit);
 });
 
@@ -326,7 +562,8 @@ test('a real building job shows four stages and crew in both scenery modes',()=>
     run(`state.level=getBuilding('b3').l=3;A.build('cottage');pending=[${x},${y}];A.confirm();[camera.x,camera.y]=iso(${x+1},${y+1}).map(n=>-n)`);
     const trace=json(`(()=>{
       const b=state.buildings.find(b=>b.buildEndsAt),o=sceneObjects().find(o=>o.building===b);
-      const stages=[0,.24,.55,.92].map(f=>buildingPhase(b,b.jobStartedAt+b.jobDuration*f).step);
+      const phases=[0,.24,.55,.92].map(f=>buildingPhase(b,b.jobStartedAt+b.jobDuration*f));
+      const stages=phases.map(phase=>phase.step),labels=phases.map(constructionLabel);
       const saved=deepCopy(state);
       const results=[],site=drawConstructionSite,sprite=villagerSprite,paint=paintVillager,crew=new Map();
       drawConstructionSite=(job,step)=>{results.push(['site',step]);site(job,step);};
@@ -343,12 +580,13 @@ test('a real building job shows four stages and crew in both scenery modes',()=>
       const route=siteCrewRoute(2,0),first=crewPose(route,0),walking=crewPose(route,2130);
       const ladder=scaffoldCrewRoute(2,.75),climbing=crewPose(ladder,1330);
       const sprites=stages.map(step=>constructionSprite(o,step));
-      return {stages,results,unchanged:JSON.stringify(saved)===JSON.stringify(state),
+      return {stages,labels,results,unchanged:JSON.stringify(saved)===JSON.stringify(state),
         stops:first.activity==='hammer'&&walking.activity==='walk'&&walking.x!==first.x,
         climbs:climbing.activity==='climb'&&climbing.deck>0&&climbing.deck<.75*.76,
         variants:new Set(sprites.map(m=>m.cv)).size};
     })()`);
     assert.deepEqual(trace.stages,[0,1,2,3]);
+    assert(trace.labels.every(label=>label.startsWith('Building · ')));
     assert.deepEqual(trace.results.filter(v=>typeof v==='boolean'),[true,false]);
     assert.equal(trace.results.filter(v=>v[0]==='site').length,2);
     assert.equal(trace.results.filter(v=>v[0]==='builder').length,4);
@@ -393,20 +631,43 @@ test('idle defense heads turn independently while their mounts stay fixed',()=>{
   assert(swept.independent&&swept.still);
 });
 
-test('the Radar dish sweeps while its control room stays fixed',()=>{
+test('Machine Gun refits appear across playable upgrades and stay inside the defense tile',()=>{
+  const result=json(`(()=>{
+    const levels=Array.from({length:buildingLevelCap('machinegun')},(_,i)=>i+1);
+    const designs=levels.map(level=>machineGunRefit(buildingModelLevel('machinegun',level)).kind);
+    const artCount=new Set(levels.map(level=>art('machinegun',level))).size;
+    return {levels:levels.length,designs:[...new Set(designs)],artCount};
+  })()`);
+  assert.deepEqual(result.designs,['field','finned','cheeks','arch','mantlet','vented','sentry','casemate','cupola','duplex','pods','rotary']);
+  assert.equal(result.artCount,result.levels,'All playable levels have distinct rendered art');
+});
+
+test('the Radar dish advances on each frame while its control room and antenna stay fixed',()=>{
   const radar=json(`(()=>{
-    const o={type:'radar',l:1,x:30,y:30},previous=ambientMotion;
+    const o={type:'radar',l:3,x:30,y:30},previous=ambientMotion;
+    const [x,y]=iso(o.x,o.y);
+    const pose=now=>{
+      c.save();
+      c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
+      c.setTransform(3,0,0,3,220-x*3,240-y*3);
+      scanningActor(o,now,null).paint();
+      c.restore();
+      return canvas.toDataURL();
+    };
     try{
       ambientMotion=true;
-      const neutral=scanningSprite(o,0),turned=scanningSprite(o,4500);
-      const base=buildingMesh('radar'),sweep=buildingMesh('radar',1,{yaw:.59});
+      const neutral=pose(0),turned=pose(4500);
+      const frames=Array.from({length:10},(_,i)=>radarRoofFrame(3,i*1000/120));
+      const base=buildingMesh('radar',3),sweep=buildingMesh('radar',3,{yaw:.59});
       const changed=base.map((face,index)=>JSON.stringify(face.p)!==JSON.stringify(sweep[index].p));
       ambientMotion=false;
-      return {sweeps:neutral.cv.toDataURL()!==turned.cv.toDataURL(),pauses:scanningSprite(o,4500)===neutral,
-        moving:changed.some(Boolean),baseFixed:base.every((face,index)=>face.p.some(p=>p[2]>.9)||!changed[index])};
+      return {sweeps:neutral!==turned,pauses:pose(4500)===pose(0),
+        continuous:new Set(frames.map(frame=>JSON.stringify(frame.faces))).size===frames.length,
+        moving:changed.some(Boolean),baseFixed:base.every((face,index)=>!changed[index]||
+          ['radar-dish','radar-panel','radar-back','radar-feed'].includes(face.part))};
     }finally{ambientMotion=previous;}
   })()`);
-  assert.deepEqual(radar,{sweeps:true,pauses:true,moving:true,baseFixed:true});
+  assert.deepEqual(radar,{sweeps:true,pauses:true,continuous:true,moving:true,baseFixed:true});
 });
 
 test('Rocket and EMP Launcher upgrades change both geometry and rendered artwork',()=>{
@@ -423,6 +684,34 @@ test('Rocket and EMP Launcher upgrades change both geometry and rendered artwork
     })()`);
     assert.deepEqual(progression,{geometry:count,artwork:count},type);
   }
+});
+
+test('Rocket Launcher tube clusters change at the intended refits',()=>{
+  const progression=json(`Array.from({length:buildingLevelCap('rocketlauncher')},(_,i)=>{
+    const level=i+1,{tier,tubes}=rocketLauncherRefit(level);
+    const staysOnTile=Array.from({length:32},(_,pose)=>
+      buildingMesh('rocketlauncher',level,{yaw:pose*Math.PI/16,kick:.075})
+        .every(face=>face.p.every(([x,y,z])=>x>=0&&x<=2&&y>=0&&y<=2&&z>=0)));
+    return {tier,tubes:tubes.length,fits:staysOnTile.every(Boolean)};
+  })`);
+  assert.deepEqual(progression.map(stage=>stage.tier),[1,2,3,3,5,6,7,7,7,7,7,7,13,14,14]);
+  assert.deepEqual(progression.map(stage=>stage.tubes),[3,3,4,4,5,5,5,5,5,5,5,5,6,6,6]);
+  assert(progression.every(stage=>stage.fits));
+});
+
+test('resource outposts have four model stages, independent team colors and a selectable lantern',()=>{
+  const result=json(`(()=>{
+    const tower=(l,enemy=true)=>modelSprite('hq',l,'full',3,{outpost:true,enemy});
+    const models=[1,2,5,6,8,9,25].map(l=>tower(l));
+    return [models.map(m=>models.indexOf(m)),new Set(models.map(m=>m.faceCount)).size,
+      [1,2,6,9].every(l=>{
+        const blue=tower(l,false).pixels;
+        return tower(l).pixels.some((v,i)=>v!==blue[i]);
+      }),
+      tower(9)!==modelSprite('hq',9,'full',3,{enemy:true}),
+      spriteHit(tower(9),0,-14)];
+  })()`);
+  assert.deepEqual(result,[[0,1,1,3,3,5,5],4,true,true,true]);
 });
 
 test('every Headquarters upgrade visibly adds detail',()=>{
@@ -479,6 +768,60 @@ test('wheat fills both ends of the planted rows at every farm level',()=>{
   assert.deepEqual(gaps,[]);
 });
 
+test('dragging a Storage wall stack lays existing segments and stops at the stack count',()=>{
+  reset();
+  run(`state.buildings.push(...[1,2,3].map(i=>({id:'storedWall'+i,type:'wall',x:24,y:40,l:i===3?4:3,stored:true})));
+    syncLookups();markWorld();A.enterEdit();A.restore('storedWall1');`);
+  const before=json('state.res'),nextId=run('state.nextId');
+  const start=json(`(()=>{for(let y=34;y<47;y++)for(let x=21;x<34;x++)
+    if([0,1,2,3].every(i=>canPlace('wall',x+i,y)))return [x,y];return null})()`);
+  assert(start,'need clear ground for four wall segments');
+  const end=[start[0]+3,start[1]],p=tilePoint(...start),q=tilePoint(...end);
+  pointer('pointerdown',...p);pointer('pointermove',...q);
+  assert.equal(run('placementInfo().count'),2);
+  assert.match(run('placementInfo().limitNote'),/No more walls/);
+  pointer('pointerup',...q);
+  assert.deepEqual(json(`state.buildings.filter(b=>b.id.startsWith('storedWall')).map(b=>[b.id,b.l,!!b.stored,b.x,b.y])`),[
+    ['storedWall1',3,false,...start],['storedWall2',3,false,start[0]+1,start[1]],['storedWall3',4,true,24,40]
+  ]);
+  assert.deepEqual(json('state.res'),before);
+  assert.equal(run('state.nextId'),nextId);
+  assert.equal(run('selection'),null);
+  run('A.undo()');
+  assert(run(`state.buildings.filter(b=>b.id.startsWith('storedWall')).every(b=>b.stored)`));
+  clean();
+});
+
+test('stored towers place on touch tap or drag release and a pan never places one',()=>{
+  for(const pointerType of ['mouse','touch']){
+    reset();
+    run("getBuilding('b9').l=3;A.enterEdit();A.stash('b9');A.restore('b9')");
+    assert.equal(run('placement.fromStore'),true);
+    const before=json('state.res'),pendingTile=json('pending');
+    const air=blankPoint();
+    assert.notDeepEqual(air,tilePoint(...pendingTile));
+    pointer('pointerdown',...air,1,{pointerType});
+    pointer('pointermove',air[0]+60,air[1]+30,1,{pointerType});
+    pointer('pointerup',air[0]+60,air[1]+30,1,{pointerType});
+    assert(run("getBuilding('b9').stored"));
+    const target=freeTile('tower',"getBuilding('b9')");
+    const end=tilePoint(...target);
+    if(pointerType==='touch'){
+      pointer('pointerdown',...end,1,{pointerType});pointer('pointerup',...end,1,{pointerType});
+    }else{
+      const start=tilePoint(...pendingTile);
+      pointer('pointerdown',...start,1,{pointerType});pointer('pointermove',...end,1,{pointerType});
+      pointer('pointerup',...end,1,{pointerType});
+    }
+    assert.deepEqual(json("[getBuilding('b9',true).x,getBuilding('b9',true).y]"),target);
+    assert.equal(run("getBuilding('b9',true).l"),3);
+    assert(!run("getBuilding('b9',true).stored"));
+    assert.equal(run('selection'),null);
+    assert.deepEqual(json('state.res'),before);
+    clean();
+  }
+});
+
 test('pinch zoom can finish either pointer order without tapping an object',()=>{for(const first of [1,2]){reset();const scale=run('scale');pointer('pointerdown',500,400,1);pointer('pointerdown',700,400,2);pointer('pointermove',750,400,2);assert(run('scale')>scale);pointer('pointerup',first===1?500:750,400,first);pointer('pointerup',first===1?750:500,400,first===1?2:1);assert.equal(run('__ui.last'),null);clean()}return {releaseOrders:[[1,2],[2,1]]}});
 
 test('after a pinch the remaining finger pans without triggering a tap',()=>{reset();pointer('pointerdown',500,400,1);pointer('pointerdown',700,400,2);pointer('pointermove',750,400,2);pointer('pointerup',500,400,1);const x=run('camera.x');pointer('pointermove',790,420,2);assert(run('camera.x')>x);pointer('pointerup',790,420,2);assert.equal(run('__ui.last'),null);clean()});
@@ -508,7 +851,52 @@ test('a sideways mobile viewport maps both world and framed canvas coordinates',
   assert.deepEqual(json('gameViewport.point(330,120)'),[330,120]);
 });
 
-test('actual drag creates a wall preview but never spends until confirmation',()=>{reset();const line=json("(()=>{for(let y=25;y<39;y++)for(let x=25;x<36;x++){const a=[[x,y],[x+1,y],[x+2,y]];if(a.every(([u,v])=>canPlace('wall',u,v)))return a;}return null})()");assert(line);const before=json('state');run("A.build('wall')");const a=tilePoint(...line[0]),b=tilePoint(...line[2]);pointer('pointerdown',...a);pointer('pointermove',...b);pointer('pointerup',...b);assert.deepEqual(json('placement.path'),line);assert.deepEqual(json('state'),before);assert.equal(run('placementInfo().count'),3);assert(run('A.confirm()'));assert.equal(run('state.buildings.length'),before.buildings.length+3);run('A.cancelPlacement()');clean();return {line}});
+test('mouse and touch can pan during building placement and tap a new tile without spending',()=>{
+  for(const pointerType of ['mouse','touch']){
+    reset();
+    run("state.buildings=state.buildings.filter(b=>b.type!=='tower');state.res.wood=1000;syncLookups();markWorld();A.build('tower')");
+    assert.equal(run('selection'),'tower');
+    const original=json('pending'),cameraBefore=json('camera'),before=json('state');
+    const start=tilePoint(original[0]+4,original[1]+4),end=[start[0]+90,start[1]+30];
+    for(const [event,p] of [['pointerdown',start],['pointermove',end],['pointerup',end]])
+      pointer(event,...p,1,{pointerType});
+    assert.notDeepEqual(json('camera'),cameraBefore);
+    assert.deepEqual(json('pending'),original);
+    assert.deepEqual(json('state'),before);
+    clean();
+    const dest=freeTile('tower').join(',')===original.join(',')?[original[0]+2,original[1]]:freeTile('tower');
+    const target=tilePoint(...dest);
+    for(const event of ['pointerdown','pointerup'])pointer(event,...target,1,{pointerType});
+    assert.deepEqual(json('pending'),dest);
+    const cameraAfter=json('camera'),ghost=tilePoint(...dest),dragged=tilePoint(dest[0]+1,dest[1]);
+    for(const [event,p] of [['pointerdown',ghost],['pointermove',dragged],['pointerup',dragged]])
+      pointer(event,...p,1,{pointerType});
+    assert.deepEqual(json('camera'),cameraAfter);
+    assert.deepEqual(json('pending'),[dest[0]+1,dest[1]]);
+    assert.deepEqual(json('state'),before);
+    clean();
+  }
+});
+
+test('actual drag creates a wall preview but never spends until confirmation',()=>{
+  reset();run("state.buildings=state.buildings.filter(b=>b.type!=='wall');markWorld()");
+  const line=json("(()=>{for(let y=25;y<39;y++)for(let x=25;x<36;x++){const a=[[x,y],[x+1,y],[x+2,y]];if(a.every(([u,v])=>canPlace('wall',u,v)))return a;}return null})()");
+  assert(line);
+  const before=json('state');
+  run("A.build('wall')");
+  const a=tilePoint(...line[0]),b=tilePoint(...line[2]);
+  pointer('pointerdown',...a);pointer('pointermove',...b);pointer('pointerup',...b);
+  assert.deepEqual(json('placement.path'),line);
+  assert.deepEqual(json('state'),before);
+  assert.equal(run('placementInfo().count'),3);
+  assert(run('A.confirm()'));
+  const added=json('state.buildings').slice(before.buildings.length);
+  assert.equal(added.length,3);
+  assert(added.every(b=>!b.jobDuration&&!b.wallBuildGroup&&!b.buildEndsAt));
+  assert.equal(run('state.stats.wallsBuilt'),before.stats.wallsBuilt+3);
+  run('A.cancelPlacement()');clean();
+  return {line};
+});
 
 test('fractional camera positions align neighbouring tiles to shared physical pixels',()=>{
   reset();
@@ -661,6 +1049,7 @@ test('a paid lumberjack is drawn behind foreground trees in both scenery modes',
 
 test('tree, bush and rock clearance use animated villagers with distinct tools',()=>{
   reset();
+  run("state.level=getBuilding('b3').l=6");
   try{
     const workers=json(`(()=>{
       UI.resourceTarget=()=>null;
@@ -728,6 +1117,71 @@ test('watchtower guard waits at lookout posts and walks between them',()=>{
   assert.notEqual(poses[4].heading,poses[0].heading);
 });
 
+test('Storage upgrades and door access fit a single tile',()=>{
+  const storage=json(`['goldstorage','woodstorage','stonestorage','ironstorage','statuestorage'].map(type=>{
+    const levels=Array.from({length:buildingLevelCap(type)},(_,i)=>i+1);
+    const fits=levels.every(level=>buildingMesh(type,level).every(face=>
+      face.p.every(([x,y,z])=>x>=0&&x<=1&&y>=0&&y<=1&&z>=0)));
+    const level=levels.at(-1);
+    const door=buildingDoorstep(type,level);
+    const legacy=modelSprite(type,level,'full',3,{legacyStorage:true});
+    const compact=modelSprite(type,level,'full',3);
+    return {type,footprint:types[type].size,fits,door,
+      sameDoor:JSON.stringify(door)===JSON.stringify(buildingDoorstep(type,level)),
+      legacyWider:legacy.w>compact.w};
+  })`);
+  for(const {type,footprint,fits,door,sameDoor,legacyWider} of storage){
+    assert.equal(footprint,1,type);
+    assert(fits&&sameDoor&&legacyWider,type);
+    if(door)assert(door.x>=0&&door.x<=1&&door.y>=0&&door.y<=1,type);
+  }
+});
+
+test('Battle rubble has distinct materials and fits its original building tile',()=>{
+  const rubble=json(`['timber','stone','metal','roof','supplies'].flatMap(material=>[1,2,3].map(variant=>{
+    const faces=buildingMesh('raidRubble',variant,{material});
+    return {fits:faces.every(face=>face.p.every(([x,y,z])=>x>=0&&x<=1&&y>=0&&y<=1&&z>=0&&z<.075)),
+      art:rasterModel('raidRubble',faces,2,true,false).cv.toDataURL()};
+  }))`);
+  assert(rubble.every(piece=>piece.fits));
+  assert.equal(new Set(rubble.map(piece=>piece.art)).size,rubble.length);
+});
+
+test('Island models and the compact Rocket Launcher stay centered in their tiles',()=>{
+  const result=json(`(()=>{
+    const measurements=['tower','goldstorage','market','hq','raidSupplies','rocketlauncher'].map(type=>{
+      const authored=buildingMesh(type,1),visual=mesh(type,1),size=types[type]?.size??1;
+      const factor=type==='rocketlauncher'?.51:.8;
+      const matches=authored.every((face,i)=>face.p.every(([x,y,z],j)=>{
+        const [a,b,c]=visual[i].p[j];
+        return Math.abs(a-(size*.5+(x-size*.5)*factor))<1e-9&&
+          Math.abs(b-(size*.5+(y-size*.5)*factor))<1e-9&&Math.abs(c-z*factor)<1e-9;
+      }));
+      return [type,matches];
+    });
+    const options={mask:15};
+    return {measurements,joined:JSON.stringify(mesh('wall',1,options))===JSON.stringify(buildingMesh('wall',1,options))};
+  })()`);
+  assert(result.joined);
+  for(const [type,matches] of result.measurements)assert(matches,type);
+});
+
+test('Watchtower reuses the same art and deck between the nine refits',()=>{
+  const progression=json(`Array.from({length:buildingLevelCap('tower')},(_,i)=>{
+    const level=i+1, [tier,deck]=watchtowerRefit(level);
+    const mesh=buildingMesh('tower',level);
+    const art=mode=>modelSprite('tower',level,mode,2).cv.toDataURL();
+    return {tier,deck,art:art('full'),mask:art('watch-cover'),
+      fits:mesh.every(face=>face.p.every(([x,y,z])=>x>=0&&x<=1&&y>=0&&y<=1&&z>=0))};
+  })`);
+  assert.deepEqual(progression.map(stage=>stage.tier),[1,2,3,3,6,6,8,8,11,14,14,14,18,22,22]);
+  assert.equal(new Set(progression.map(stage=>stage.art)).size,9);
+  for(const stage of progression){
+    assert(stage.fits,`Refit ${stage.tier} extends past its tile`);
+    assert.deepEqual(stage,progression.find(first=>first.tier===stage.tier));
+  }
+});
+
 test('the watchtower guard stands at the modelled deck height behind foreground parts',()=>{
   const views=json(`(()=>{
     const samples=[],o={type:'tower',x:30,y:30};
@@ -735,14 +1189,15 @@ test('the watchtower guard stands at the modelled deck height behind foreground 
       const data=ctx.getImageData(0,0,watchGuardLayer.width,watchGuardLayer.height).data;
       let total=0;for(let i=3;i<data.length;i+=4)total+=data[i];return total;
     };
-    for(const level of [1,6,12,19,25]){
+    for(const level of [1,2,3,5,7,9,10,13,14]){
       o.l=level;
       const pose=watchtowerPose(1000,o.x,o.y),[,origin]=iso(o.x,o.y);
       const deck=watchtowerDeckHeight(level);
       ctx.clearRect(watchGuardLeft,watchGuardTop,watchGuardWidth,watchGuardHeight);
       paintWatchtowerGuard(ctx,pose,level>=16?1:0);
       const raw=alpha(),bounds=drawWatchtowerGuard(1000,o);
-      const anchored=Math.abs(bounds[1]-(origin+projectModel([pose.x,pose.y,deck])[1]+watchGuardTop))<1e-7;
+      const perch=buildingVisualPoint('tower',[pose.x,pose.y,deck]);
+      const anchored=Math.abs(bounds[1]-(origin+projectModel(perch)[1]+watchGuardTop))<1e-7;
       samples.push({level,anchored,raw,visible:alpha()});
     }
     return samples;
@@ -798,13 +1253,41 @@ test('villagers stroll at a slower pace, vary their outings and deliver what the
   assert(run("villageItineraries().every(plan=>[0,.5,1,2,5,10].every(lap=>Number.isFinite(villagerPose(plan,lap*plan.duration).x)))"));
 });
 
+test('villagers use smooth lighting and rerender at higher resolution when zoomed in',()=>{
+  const result=json(`(()=>{
+    const oldScale=scale,oldDpr=dpr;
+    try{
+      const farmer=()=>villagerSprite('farmer',0,0,'idle',0);
+      dpr=2;scale=1;
+      const normal=farmer();
+      scale=2;
+      const close=farmer();
+      scale=4;
+      const closer=farmer();
+      scale=1;
+      const face={p:[[0,0,0],[10,0,0],[0,10,0]],color:'#c08050',light:[.65,1.15,.65]};
+      const {pixels,cv}=rasterModel('villager',[face],3,false,false,([x,y])=>[x,y],()=>0);
+      const channel=x=>pixels[(12*cv.width+9+x)*4];
+      return {
+        samples:[normal,close,closer].map(sprite=>sprite.cv.width/sprite.w),
+        sameBounds:[close,closer].every(sprite=>['x','y','w','h'].every(axis=>sprite[axis]===normal[axis])),
+        reused:farmer()===normal,shading:[channel(2),channel(10),channel(18)]
+      };
+    }finally{scale=oldScale;dpr=oldDpr;}
+  })()`);
+  assert.deepEqual(result.samples,[3,6,10]);
+  assert(result.sameBounds&&result.reused);
+  assert(result.shading[0]<result.shading[1]&&result.shading[1]<result.shading[2],JSON.stringify(result.shading));
+});
+
 test('working villagers use their mill, crop row and mine to produce visible effects',()=>{
   reset();
   const effects=json(`['woodworker','farmer','miner'].map(role=>{
     const plan=villageItineraries().find(plan=>plan.role===role);
     const leg=plan.outings[0].legs.find(leg=>leg.activity==='work');
     const cycle=role==='miner'?.83:role==='farmer'?.48:.55;
-    const pose=villagerPose({...plan,phase:0},leg.start+2400*cycle),site=pose.worksite;
+    const duration=role==='miner'?miningCycleMs:2400;
+    const pose=villagerPose({...plan,phase:0},leg.start+duration*cycle),site=pose.worksite;
     const effect=villageWorkActor(site,pose.cycle);
     const [x,y]=iso(site.x,site.y),sprite=villagerSprite(role,plan.variant,pose.heading,site.kind,pose.frame);
     c.save();c.setTransform(1,0,0,1,64-x,64-y);c.clearRect(x-64,y-64,128,128);
@@ -818,13 +1301,54 @@ test('working villagers use their mill, crop row and mine to produce visible eff
   assert(effects.every(effect=>effect.pixels>0&&effect.animated&&effect.dormant),JSON.stringify(effects));
 });
 
+test('mine and quarry workers share the full swing and release chips at impact',()=>{
+  reset();
+  const swing=json(`(()=>{
+    const plan=villageItineraries().find(plan=>plan.role==='miner');
+    const leg=plan.outings[0].legs.find(leg=>leg.worksite?.kind==='mining');
+    const frames=Array.from({length:miningFrames},(_,i)=>
+      villagerPose({...plan,phase:0},leg.start+(i+.5)*miningCycleMs/miningFrames).frame);
+    const phase=miningImpactFrame/miningFrames;
+    const angles=frames.map(miningToolAngle);
+    const original=villagerActor,clock=villageClock,quarryFrames=[];
+    villagerActor=(_role,_variant,pose)=>{quarryFrames.push(pose.frame);return {paint(){}};};
+    try{
+      for(let i=0;i<miningFrames;i++){
+        villageClock=(i+.5)*miningCycleMs/miningFrames;
+        quarryWorkActors({x:26,y:41,l:1,z:69});
+      }
+    }finally{villagerActor=original;villageClock=clock;}
+    return {frames,quarryFrames,duration:miningCycleMs,before:villageWorkActor(leg.worksite,phase-.01)===null,
+      after:!!villageWorkActor(leg.worksite,phase+.01),impact:angles[miningImpactFrame],
+      range:Math.max(...angles)-Math.min(...angles)};
+  })()`);
+  assert.deepEqual(swing.frames,Array.from({length:30},(_,i)=>i));
+  assert.equal(new Set(swing.quarryFrames).size,30);
+  assert.equal(swing.duration,1200);
+  assert(swing.before&&swing.after&&swing.impact<0&&swing.range>2);
+});
+
+test('neighbours have distinct outfits and recurring habits',()=>{
+  reset();
+  run("state.level=getBuilding('b3').l=9;getBuilding('b8').l=3;markWorld()");
+  const villagers=json(`(()=>{
+    const residents=villageItineraries().filter(plan=>plan.role==='resident');
+    return residents.slice(0,4).map(plan=>({variant:plan.variant,
+      habits:plan.outings.some(outing=>outing.legs.some(leg=>leg.activity===residentHabits[plan.variant][0])),
+      sprite:villagerSprite('resident',plan.variant,0,'idle',0,3).cv.toDataURL()}));
+  })()`);
+  assert.deepEqual(villagers.map(person=>person.variant),[0,1,2,3]);
+  assert(villagers.every(person=>person.habits));
+  assert.equal(new Set(villagers.map(person=>person.sprite)).size,4);
+});
+
 test('resident routes follow a moved sawmill and Low graphics hides NPCs',()=>{
   reset();
   try{
     const stop=()=>json("villageItineraries().find(plan=>plan.role==='woodworker').outings[0].legs.find(leg=>leg.activity==='work').a");
     const before=stop(),target=json("findFree('lumber',getBuilding('b6').x+5,getBuilding('b6').y+3)");
     run("A.move('b6')");
-    tap(tilePoint(...target));
+    dragMovePreview(target);
     assert.deepEqual(json("[getBuilding('b6').x,getBuilding('b6').y]"),target);
     const after=stop();
     assert.notDeepEqual(after,before);
@@ -885,10 +1409,11 @@ test('villagers keep animating during a move and reroute around draft layouts',(
     const target=json("findFree('lumber',getBuilding('b6').x+5,getBuilding('b6').y+3)");
     run("A.move('b6')");
     assert(paintedAt(14180)>0);
-    tap(tilePoint(...target));
+    dragMovePreview(target);
     assert(paintedAt(14240)>0);
     assert.notDeepEqual(workStop(),before);
-    assert(run('editSession.dirty'));
+    assert(run('!editSession.dirty&&editInfo().canUndo'));
+    assert.deepEqual(json("[getBuilding('b6',true).x,getBuilding('b6',true).y]"),target);
     run('A.undo()');
     assert.deepEqual(workStop(),before);
   }finally{reset();}
@@ -938,7 +1463,7 @@ test('tapping an occupied berth selects its craft and the pier stays clear',()=>
 
 test('each eligible landing craft has a tappable upgrade sign on its dock',()=>{
   reset();
-  run(`state.level=getBuilding('b3').l=8;
+  run(`state.level=getBuilding('b3').l=20;
     state.res.wood=10000;
     state.landingCraft=harbourBerths.map(({id})=>({berth:id,l:1}));
     visitHarbour();UI.hideSelection();`);
@@ -948,7 +1473,7 @@ test('each eligible landing craft has a tappable upgrade sign on its dock',()=>{
     return {status:sign.status,point:[width/2+(sign.x+camera.x)*scale,
       height/2+(sign.y-14*upgradeSignScale()+camera.y)*scale]};
   })`);
-  assert.deepEqual(signs.map(sign=>sign?.status),['ready','ready','ready','ready']);
+  assert.deepEqual(signs.map(sign=>sign?.status),Array(8).fill('ready'));
   const wood=run('state.res.wood');
   for(const [index,sign] of signs.entries()){
     tap(sign.point);
@@ -985,7 +1510,7 @@ test('both vessel refits keep their countdown and progress at the harbour after 
     return drawn;
   })()`);
   assert.equal(badges.length,2);
-  assert(badges.every(badge=>badge.label==='Refit · 1m 27s'));
+  assert(badges.every(badge=>badge.label==='Upgrading · 1m 27s'));
   assert(badges[0].progress>0&&badges[0].progress<badges[1].progress);
   tap(badges[0].point);
   assert.deepEqual(json('__ui.last'),{kind:'craft',id:1});
@@ -996,18 +1521,29 @@ test('both vessel refits keep their countdown and progress at the harbour after 
   reset();
 });
 
-test('the pier and both boats change models at Headquarters levels four and eight',()=>{
+test('every raid landing craft hull fits inside a single approach lane',()=>{
+  const width=json(`Array.from({length:landingCraftMaxLevel},(_,i)=>i+1).map(level=>
+    Math.max(...[false,true].map(ramp=>{
+      const cross=mesh('landingCraft',level,{rotation:3,ramp}).flatMap(face=>face.p.map(point=>point[0]));
+      return (Math.max(...cross)-Math.min(...cross))*.52;
+    })))`);
+  assert(Math.max(...width)<.91,'Adjacent rally berths leave a gap even at max level');
+});
+
+test('the pier, gunboat and landing craft follow separate visual upgrades',()=>{
   reset();run("A.build('landingCraft')");
-  assert.equal(run("sceneObjects().filter(o=>o.type==='harbourPier').length"),9);
+  assert.equal(run("sceneObjects().filter(o=>o.type==='harbourPier').length"),2);
   assert(run('harbourBerths.every(b=>land(Math.floor(b.x),Math.floor(b.y))===0)'));
-  const berthClear=run(`(()=>{const {x,y,length}=harbourShipBerth;
-    if(length<5||!Array.from({length:6},(_,i)=>x+i).every(column=>land(Math.floor(column),Math.floor(y))===0))return false;
-    return [1,2,3].every(tier=>{
+  const berthClear=run(`(()=>{const {x,y}=harbourShipBerth;
+    if(!Array.from({length:6},(_,i)=>x+i).every(column=>land(Math.floor(column),Math.floor(y))===0))return false;
+    return gunboatModelMilestones.every((_,i)=>{
+      const tier=i+1;
       const model=mesh('harbourBoat',tier).flatMap(face=>face.p);
       const [boatLength,beam]=harbourBoatDimensions[tier-1];
       return Math.max(...model.map(p=>p[0]))>=boatLength*.98&&model.every(([px,py])=>
-        Math.abs(py)<=beam*.55&&!harbourDocks.some(dock=>
-          x+px>=dock.x&&x+px<=dock.x+1.58&&Math.abs(y+py-dock.y)<.86));
+        Math.abs(py)<=beam*.55&&!harbourDecks().some(deck=>
+          x+px*buildingVisualScale>=deck.x+deck.left-.30&&x+px*buildingVisualScale<=deck.x+deck.right+.30&&
+          y+py*buildingVisualScale>=deck.y+deck.back-.30&&y+py*buildingVisualScale<=deck.y+deck.front+.30));
     });
   })()`);
   assert(berthClear,'The cutter points across the dock and clears the pier at every tier');
@@ -1029,22 +1565,53 @@ test('the pier and both boats change models at Headquarters levels four and eigh
   assert(run(`(()=>{
     const berth=harbourBerths[0],now=Date.now();
     const job={berth:berth.id,buildEndsAt:now+60000,jobDuration:120000};
-    const finished=harbourCraftView(berth,{berth:berth.id},0,now);
-    const building=harbourCraftView(berth,job,0,now);
-    const refit={...job,upgradeTo:2},upgrade=harbourCraftView(berth,refit,0,now);
+    const finished=harbourCraftView({berth:berth.id,l:1},0,now);
+    const building=harbourCraftView(job,0,now);
+    const refit={...job,upgradeTo:2},upgrade=harbourCraftView(refit,0,now);
     const [,worldY]=iso(berth.x,berth.y),[,markerY]=berthMarkerPosition(berth,refit);
-    return building.model!==finished.model&&upgrade.model===finished.model&&upgrade.roll===finished.roll&&markerY<worldY+finished.model.y;
+    const completed=harbourCraftView({berth:berth.id,l:2},0,now);
+    return building.model!==finished.model&&upgrade.model===finished.model&&upgrade.roll===finished.roll&&
+      markerY<worldY+finished.model.y&&completed.model!==finished.model;
   })()`));
-  const tiers=json(`[1,3,4,7,8,15].map(level=>{
-    state.level=getBuilding('b3').l=level;
+  const tiers=json(`[[1,1],[15,1],[15,8],[15,9],[15,10],[15,13]].map(([hq,gunboat])=>{
+    state.level=getBuilding('b3').l=hq;
+    state.gunboat.l=gunboat;
+    markWorld();
     const tier=harbourTier();
     const dock=sceneObjects().find(o=>o.type==='harbourPier').l;
-    const craft=harbourCraftView(harbourBerths[0],{berth:1},0,Date.now()).model.w;
-    const boat=harbourBoatView(0,tier).model.w;
+    const craft=harbourCraftView({berth:1,l:1},0,Date.now()).model.w;
+    const boat=harbourBoatView(0,currentGunboatTier()).model.w;
     return {tier,dock,craft,boat};
   })`);
-  assert.deepEqual(tiers.map(t=>[t.tier,t.dock]),[[1,1],[1,1],[2,2],[2,2],[3,3],[3,3]]);
-  for(const key of ['craft','boat'])assert(tiers[0][key]<tiers[2][key]&&tiers[2][key]<tiers[4][key]);
+  assert.deepEqual(tiers.map(t=>[t.tier,t.dock]),[[1,1],[1,1],[1,1],[2,2],[2,2],[3,3]]);
+  assert.equal(tiers[0].boat,tiers[1].boat,'Headquarters level alone does not change the Gunboat');
+  assert(tiers[0].boat<tiers[2].boat&&tiers[2].boat===tiers[3].boat,'Completing level 9 changes the pier while the Gunboat retains its level 8 hull');
+  assert(tiers[3].boat<tiers[4].boat&&tiers[4].boat<tiers[5].boat);
+  assert(run(`(()=> {
+    const refits=gunboatModelMilestones.map(level=>modelSprite('harbourBoat',gunboatModelTier(level)));
+    return refits.length===8&&refits.every((sprite,index)=>!index||sprite.w>refits[index-1].w);
+  })()`),'Every Gunboat refit has a longer silhouette');
+  assert(tiers.every(t=>t.craft===tiers[0].craft));
+  assert.deepEqual(json(`(()=>{
+    const now=Date.now(),dock=()=>sceneObjects().find(o=>o.type==='harbourPier').l;
+    Object.assign(state.gunboat,{l:8,upgradeTo:9,buildEndsAt:now+60000});
+    markWorld();
+    const before=dock();
+    advanceSimulation(now+60000);
+    return [before,dock()];
+  })()`),[1,2]);
+  const refits=json(`[1,2,5,9,13,17,21,25].map(level=>{
+    const model=modelSprite('landingCraft',level);
+    return {tier:landingCraftHullTier(level),width:model.w,image:model.cv.toDataURL()};
+  })`);
+  assert.deepEqual(refits.map(refit=>refit.tier),[0,1,2,3,4,5,6,7]);
+  assert(refits.at(-1).width>refits[0].width*1.23,'The last refit has a substantially larger hull');
+  assert.equal(new Set(refits.map(({image})=>image)).size,refits.length);
+  assert(run(`[1,2,5,9,13,17,21,25].every(level=>{
+    const closed=mesh('landingCraft',level),open=mesh('landingCraft',level,{ramp:true});
+    const bow=faces=>Math.min(...faces.flatMap(face=>face.p.map(point=>point[0])));
+    return bow(open)<bow(closed)-.05&&closed.some(face=>face.statusLight)&&open.some(face=>face.statusLight);
+  })`),'Every hull retains the working ramp and status lights');
   assert(run("landingTroopSprite('tank').faceCount>1500"));
   assert.equal(run("new Set(Object.entries(landingTroops).map(([type,troop])=>troop.artwork??landingTroopSprite(type,0,4).cv.toDataURL())).size"),
     run('Object.keys(landingTroops).length'));
@@ -1053,27 +1620,77 @@ test('the pier and both boats change models at Headquarters levels four and eigh
   const animated=run('ambientMotion');
   run('ambientMotion=false');assert.deepEqual(json('harbourCraftMotion(1,3400)'),{lift:0,roll:0});
   run('ambientMotion='+animated+';advanceSimulation(Date.now()+landingCraftSeconds*1000)');
-  assert.equal(run('harbourActors(4000).length'),4);
+  run('state.res.gold=0;state.archipelago.villages.driftwood.stock=499;delivery=null');
+  assert.equal(run('harbourActors(3000).length'),4);
+  assert.equal(run('shownResourceBoat'),null);
+  run('state.archipelago.villages.driftwood.stock=500');
+  assert.equal(run('harbourActors(4000,Date.now()+1000).length'),5);
+  assert(run("shownResourceBoat.keys.includes('gold')"),'Village gold arrives on the fifth boat');
   game.frame(7700);
   reset();
 });
 
+test('holding either boat target inspects cargo without collecting on release or dismissal',()=>{
+  reset();
+  run('state.res.gold=0;state.archipelago.villages.driftwood.stock=1250;visitResourceBoat();harbourActors(performance.now())');
+  const [marker,hull]=json('[shownResourceBoat.marker,shownResourceBoat].map(p=>[width/2+(camera.x+p.x)*scale,height/2+(camera.y+p.y)*scale])');
+  for(const target of [marker,hull]){
+    pointer('pointerdown',...target);
+    game.tick(450);
+    pointer('pointerup',...target);
+    game.tick(1500);
+    assert(run("cargoPreview.rows.textContent.includes('1,250')"));
+    run("cargoPreview.panel.querySelector('button').onclick({detail:1})");
+    assert(run('!!cargoPreview&&state.res.gold===0'),'release click must not collect');
+    tap(hull);
+    assert(run('!cargoPreview&&state.res.gold===0&&islandCargo().totals.gold===1250'));
+    clean();
+  }
+  pointer('pointerdown',...marker);
+  pointer('pointercancel',...marker);
+  game.tick(450);
+  assert(run('!cargoPreview&&state.res.gold===0'));
+  tap(marker);
+  assert(run('state.res.gold===1250'));
+  reset();
+});
+
+test('the harbour grows with occupied berths and its walkways meet edge to edge',()=>{
+  reset();
+  const layouts=json(`(()=>{
+    getBuilding('b3').l=state.level=25;
+    return [0,1,2,3,4,5,6,7,8].map(count=>{
+      state.landingCraft=harbourBerths.slice(0,count).map(({id})=>({berth:id,l:1}));
+      const decks=harbourDecks(),rects=decks.map(({x,y,left,right,back,front})=>[x+left,x+right,y+back,y+front]);
+      const overlaps=rects.some(([left,right,back,front],i)=>rects.slice(i+1).some(([a,b,c,d])=>
+        Math.min(right,b)-Math.max(left,a)>.001&&Math.min(front,d)-Math.max(back,c)>.001));
+      const slotDecks=harbourBerths.slice(0,count).every(slot=>decks.some(dock=>
+        dock.type==='harbourPier'&&dock.x===slot.pierX&&dock.y===slot.y));
+      return {decks:decks.map(dock=>dock.type),overlaps,slotDecks};
+    });
+  })()`);
+  assert.deepEqual(layouts.map(layout=>layout.decks.length),[3,4,5,8,9,10,12,13,14]);
+  assert(layouts.every(layout=>!layout.overlaps&&layout.slotDecks));
+  assert(layouts.slice(0,3).every(layout=>!layout.decks.includes('harbourLink')));
+  assert(layouts.at(-1).decks.includes('harbourEnd'));
+});
+
 test('docked craft raise the ramp and switch to green only when their squad is full',()=>{
   reset();
-  const docked=json(`[1,4,8].map(level=>{
-    state.level=level;
-    const tier=harbourTier(),empty={l:1},full={l:1,squad:{type:'infantry',count:5}};
-    const partial={...full,l:2};
-    const heavy={l:1,squad:{type:'gunner',count:1}};
-    const red=modelSprite('landingCraft',tier,'full',0,{ramp:true,lights:'red'});
-    const green=modelSprite('landingCraft',tier,'full',0,{ramp:false,lights:'green'});
+  const docked=json(`[1,12,25].map(level=>{
+    const empty={l:level},full={l:level,squad:{type:'infantry',count:landingDeckCapacity(level)}};
+    const partial={...full,squad:{...full.squad,count:full.squad.count-1}};
+    const heavy={l:level,squad:{type:'gunner',count:landingSquadCapacity('gunner',level)}};
+    const red=modelSprite('landingCraft',level,'full',0,{ramp:true,lights:'red'});
+    const redClosed=modelSprite('landingCraft',level,'full',0,{lights:'red'});
+    const green=modelSprite('landingCraft',level,'full',0,{ramp:false,lights:'green'});
     const rampDown={ramp:true};
-    const bow=options=>mesh('landingCraft',tier,options).reduce((x,face)=>Math.min(x,...face.p.map(p=>p[0])),Infinity);
-    const stern=mesh('landingCraft',tier).reduce((x,face)=>Math.max(x,...face.p.map(p=>p[0])),-Infinity);
+    const bow=options=>mesh('landingCraft',level,options).reduce((x,face)=>Math.min(x,...face.p.map(p=>p[0])),Infinity);
+    const stern=mesh('landingCraft',level).reduce((x,face)=>Math.max(x,...face.p.map(p=>p[0])),-Infinity);
     return {
-      missingCrew:red===dockedLandingCraftModel(empty,tier)&&red===dockedLandingCraftModel(partial,tier),
-      fullSquad:green===dockedLandingCraftModel(full,tier)&&green===dockedLandingCraftModel(heavy,tier),
-      distinctStates:red.cv.toDataURL()!==green.cv.toDataURL(),
+      missingCrew:red===dockedLandingCraftModel(empty)&&red===dockedLandingCraftModel(partial),
+      fullSquad:green===dockedLandingCraftModel(full)&&green===dockedLandingCraftModel(heavy),
+      distinctStates:redClosed.cv.toDataURL()!==green.cv.toDataURL(),
       openRamp:bow(rampDown)<bow({})-.05,
       setback:harbourBerths.every(berth=>berth.x>berth.pierX+1.45)&&harbourBerths[0].x+stern<harbourPierX
     };
@@ -1082,35 +1699,62 @@ test('docked craft raise the ramp and switch to green only when their squad is f
     for(const [check,passed] of Object.entries(checks))assert(passed,'Harbour tier '+(index+1)+': '+check);
   assert(run(`(()=>{
     const craft={l:1,squad:{type:'infantry',count:5}},squad=craft.squad;
-    const [length]=landingCraftModelScales[0];
     const crew=craftSquadSprites(squad,1);
     squad.count--;
-    return crew.length===5&&crew.at(-1).x<projectModel([2*length,0,0])[0]&&
+    return crew.length===5&&crew.at(-1).x<projectModel([2,0,0])[0]&&
       craftSquadSprites(squad,1).length===4&&
-      dockedLandingCraftModel(craft,1)===dockedLandingCraftModel({l:1},1);
+      dockedLandingCraftModel(craft)===dockedLandingCraftModel({l:1});
   })()`),'A full utility craft keeps its rear row forward of the lights and updates after a casualty');
-  const closing=json(`[1,2,3].map(tier=>{
-    const craft={l:1,squad:{type:'infantry',count:5}},berth=harbourBerths[0];
+  const closing=json(`[1,12,25].map(level=>{
+    const craft={berth:1,l:level,squad:{type:'infantry',count:landingDeckCapacity(level)}};
     const now=performance.now(),wallNow=Date.now();
     beginLandingRampClose(craft);
     const started=landingRampClosings.get(craft);
-    const open=dockedLandingCraftModel(craft,tier,0),closed=dockedLandingCraftModel(craft,tier);
-    const initial=harbourCraftView(berth,craft,now,wallNow,tier).model;
-    const middle=harbourCraftView(berth,craft,started+landingRampCloseMs/2,wallNow,tier).model;
-    const finished=harbourCraftView(berth,craft,started+landingRampCloseMs+1,wallNow,tier).model;
+    const open=dockedLandingCraftModel(craft,0),closed=dockedLandingCraftModel(craft);
+    const initial=harbourCraftView(craft,now,wallNow).model;
+    const middle=harbourCraftView(craft,started+landingRampCloseMs/2,wallNow).model;
+    const finished=harbourCraftView(craft,started+landingRampCloseMs+1,wallNow).model;
     return {open:initial===open,intermediate:middle!==open&&middle!==closed,closed:finished===closed,
       cleared:!landingRampClosings.has(craft)};
   })`);
   for(const [index,checks] of closing.entries())
     for(const [check,passed] of Object.entries(checks))assert(passed,'Ramp tier '+(index+1)+': '+check);
-  const scaffoldFree=run(`[1,2,3].every(tier=>[0,1,2,3].every(step=>{
-    const height=landingCraftModelScales[tier-1][2];
-    const hull=mesh('landingCraft',tier,{ramp:true,lights:'red'});
-    const construction=step===3?hull:partialStructure(hull,[-.02,.34,.75,2][step]*height);
-    return landingConstructionSprite(step,tier).faceCount===construction.length+siteProp('siteSupplies',0,0).length;
-  }))`);
+  const scaffoldFree=run(`[0,1,2,3].every(step=>{
+    const hull=mesh('landingCraft',1,{ramp:true,lights:'red'});
+    const construction=step===3?hull:partialStructure(hull,[-.02,.34,.75][step]);
+    return landingConstructionSprite(step).faceCount===construction.length+siteProp('siteSupplies',0,0).length;
+  })`);
   assert(scaffoldFree,'Landing craft construction adds only supplies to each hull stage');
   reset();
+});
+
+test('docked infantry pack two and three abreast with every indicator pixel clear',()=>{
+  const decks=json(`Array.from({length:landingCraftMaxLevel},(_,i)=>i+1).map(level=>{
+    const count=landingDeckCapacity(level),craft={l:level,squad:{type:'infantry',count}};
+    const crew=craftSquadSprites(craft.squad,level),hull=dockedLandingCraftModel(craft),light=hull.statusLights;
+    const columns=Math.max(...crew.map(seat=>crew.filter(other=>other.along===seat.along).length));
+    const modelCanvas=document.createElement('canvas');
+    modelCanvas.width=hull.cv.width;modelCanvas.height=hull.cv.height;
+    const ctx=modelCanvas.getContext('2d'),r=hull.ratio;
+    ctx.drawImage(hull.cv,0,0);
+    ctx.setTransform(r,0,0,r,-hull.x*r,-hull.y*r);
+    for(const seat of crew)paintVillager(ctx,deckTroopSprite(seat.type),seat.x,seat.y,seat.size,1,true);
+    const x=Math.round((light.x-hull.x)*r),y=Math.round((light.y-hull.y)*r);
+    const expected=light.cv.getContext('2d').getImageData(0,0,light.cv.width,light.cv.height).data;
+    const covered=()=>{
+      const pixels=ctx.getImageData(x,y,light.cv.width,light.cv.height).data;
+      let count=0;
+      for(let i=0;i<expected.length;i+=4)if(expected[i+3]&&[0,1,2].some(c=>pixels[i+c]!==expected[i+c]))count++;
+      return count;
+    };
+    const dockedOverlap=covered();
+    ctx.fillStyle='#000';ctx.fillRect(light.x,light.y,light.w,light.h);
+    const obscured=covered();
+    paintLandingCraftLights(ctx,hull,0,0);
+    return {count:crew.length,columns,dockedOverlap,obscured,restored:covered()===0};
+  })`);
+  assert.deepEqual([2,8,13,19,25].map(level=>[decks[level-1].count,decks[level-1].columns]),[[6,2],[12,2],[17,3],[23,3],[29,3]]);
+  assert(decks.every(deck=>deck.dockedOverlap===0&&deck.obscured>0&&deck.restored));
 });
 
 const report={kind:'Actual v11 native Canvas render/hit/pointer handlers with recording UI adapter; not browser/touch-device compatibility',sources:files.map(file=>({file,sha256:createHash('sha256').update(read(file)).digest('hex')})),passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,results};const output=path.join(root,'tests/v11-pointer-results.json');fs.writeFileSync(output,JSON.stringify(report,null,2));console.log(JSON.stringify({passed:report.passed,failed:report.failed,report:output}));process.exitCode=report.failed?1:0;
