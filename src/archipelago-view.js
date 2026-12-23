@@ -854,7 +854,7 @@ const ArchipelagoView=(()=>{
     render();
   }
   function claimFullRankReward(button){
-    const index=Number(button.dataset.rankClaim),title=medalRanks[index]?.[1];
+    const index=Number(button.dataset.rankClaim);
     const rect=button.getBoundingClientRect();
     const origin=rect.width&&rect.height?gameViewport.point(rect.left+rect.width/2,rect.top+rect.height/2):null;
     const result=claimRankReward(index);
@@ -864,7 +864,6 @@ const ArchipelagoView=(()=>{
     queueRewardFlights(result.reward,origin);
     UI.updateHUD();mapLoadout();schedule();
     GameAudio.collect(result.reward);
-    UI.toast(title+' rewards claimed');
   }
   let hintTimer;
   function showMedalChest(){

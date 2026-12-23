@@ -225,8 +225,8 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
 .activity-panel .activity-no-replay { max-width:70px; }
 
 /* Rank ladder and reward selection */
-#dialogPanel.rank-panel { width:min(750px,100%); max-height:100%; }
-#dialogPanel.rank-panel .panelbody { display:grid; gap:12px; padding:12px; }
+#dialogPanel.rank-panel { width:min(750px,100%); }
+#dialogPanel.rank-panel .panelbody { display:grid; align-content:start; gap:12px; padding:12px; overflow:auto; }
 .rank-summary { display:flex; justify-content:center; gap:9px; align-items:center; color:var(--ink); font-weight:800; font-size:16px; }
 .rank-summary strong { font-size:19px; }
 .rank-summary span { color:var(--muted); }
@@ -236,14 +236,16 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
 #rankBack::before { transform:translateX(3px) rotate(-135deg); }
 .rank-pages > button:disabled { opacity:.5; }
 #rankCards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.rank-card { overflow:hidden; border:2px solid #9b886c; border-radius:14px; background:#fffaed; box-shadow:0 3px #74624e; color:var(--ink); }
+.rank-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:2px solid #9b886c; border-radius:14px; background:#fffaed; box-shadow:0 3px #74624e; color:var(--ink); }
 .rank-card header { display:flex; align-items:center; justify-content:center; gap:6px; padding:11px 2px; background:linear-gradient(#f6e9cf,#e7d0ac); font-size:16px; }
 .rank-insignia { width:28%; max-width:56px; filter:drop-shadow(0 2px 1px #102c4633); }
 .rank-card header div { display:grid; justify-items:start; }
 .rank-card h3,.rank-card footer,#rankPage { font-size:14px; font-weight:900; text-align:center; color:#665944; margin:0; }
+.rank-card footer { margin-top:auto; min-height:44px; display:grid; place-items:center; }
 .rank-card h3,.rank-card footer { background:#ecdfc6; padding:6px; }
 .rank-card[aria-current=true] { border-color:#187b80; box-shadow:0 3px #185661; }
 .rank-card[aria-current=true] header,.rank-card[aria-current=true] footer { background:linear-gradient(#b0f2e3,#75d1c6); color:#134e54; }
+.rank-reward span { min-width:0; overflow-wrap:anywhere; }
 .rank-reward { display:flex; align-items:center; gap:5px; padding:6px 8px; font-size:15px; }
 .rank-reward:nth-child(even) { background:#f8f0dd; }
 .rank-reward strong { margin-left:auto; font-size:16px; }
@@ -270,6 +272,9 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
   .medal-choices { grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @container village-ui (max-height:540px) {
+  #overlay > #dialogPanel.rank-panel { align-self:flex-start; max-height:100%; }
+  #dialogPanel.rank-panel .dialog-header { min-height:0; padding-block:3px; }
+  #dialogPanel.rank-panel .dialog-header h2 { font-size:clamp(17px,3.2cqh,23px); }
   #dialogPanel.rank-panel .panelbody { gap:6px; padding:7px; }
   .rank-card header { padding:4px 1px; font-size:14px; }
   .rank-insignia { max-width:42px; }
@@ -277,8 +282,13 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
   .rank-reward { padding:3px 6px; font-size:13px; }
   .rank-reward .fi-icon { width:23px; height:23px; }
   .rank-reward strong { font-size:14px; }
-  .rank-pages { gap:6px; }
+  .rank-pages { gap:6px; grid-template-columns:44px minmax(0,1fr) 44px; }
+  .rank-pages > button.ui-button { height:44px; }
   #rankCards { gap:6px; }
+}
+
+@container village-ui (max-width:440px) and (orientation:portrait) {
+  #rankCards { grid-template-columns:minmax(0,1fr); }
 }
 
 @container village-ui (max-height:600px) {
@@ -294,7 +304,10 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
   box-shadow:0 1px 2px #182e54b0; pointer-events:none;
 }
 .rank-card footer { min-height:43px; display:grid; place-items:center; }
-.rank-card footer .rank-claim { min-width:0; width:100%; min-height:32px; padding:3px 8px; }
+.rank-card footer .rank-claim { min-width:0; width:100%; min-height:44px; padding:3px 8px; }
+@media (max-height:490px) and (orientation:landscape) and (any-pointer:coarse) {
+  .rank-card footer .rank-claim { min-height:60px; }
+}
 .rank-card footer .rank-claim:focus-visible { outline-offset:-3px; }
 
 .activity-reconstruction-label { color:#37545a; text-align:center; font-size:10px; white-space:nowrap; } .activity-buttons:has(.activity-reconstruction-label) { display:grid; gap:3px; }

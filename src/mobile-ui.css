@@ -440,6 +440,11 @@
   min-width:var(--close-size); min-height:var(--close-size); border-radius:9px;
   box-shadow:inset 0 1px #fff9,0 2px var(--frame-base);
 }
+#overlay > .catalog-panel .dialog-header .close-button {
+  --close-size:max(48px,calc(44px / var(--ui-zoom,.9)));
+  border-radius:12px;
+}
+#overlay > .catalog-panel .dialog-header .close-button .fi-icon { width:29px; height:29px; }
 .overlay .dialog-panel .dialog-header .close-button .fi-icon { width:22px; height:22px; }
 @media (any-pointer:coarse) {
   .dialog-header .close-button::after { content:""; position:absolute; inset:calc((var(--close-size) - 44px / var(--ui-zoom,.9)) / 2 - 2px); }
@@ -735,6 +740,23 @@
   #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel) { width:min(100%,565px); }
   .building-upgrade-panel .building-stage { padding:4px; }
   .building-upgrade-panel .building-stage > img { height:clamp(65px,23cqh,98px); }
+}
+
+/* Keep the landing craft roster high, with full-height tiles in its own scroll area. */
+@media (orientation:landscape) and (max-height:550px) and (any-pointer:coarse) {
+  #overlay:has(> .craft-troop-picker) {
+    align-items:flex-start;
+    padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
+    padding-bottom:max(var(--safe-bottom),calc(54px / var(--ui-zoom,.9)));
+  }
+  #overlay > .craft-troop-picker {
+    max-height:100%; translate:var(--utility-shift,0px) 0;
+  }
+  #overlay > .craft-troop-picker .panelbody {
+    overflow-y:auto; touch-action:pan-y; padding:8px 10px 12px;
+  }
+  .craft-troop-picker .troop-options { grid-auto-rows:max-content; }
+  .craft-troop-picker .troop-choice-art { height:clamp(96px,28cqh,116px); }
 }
 
 /* Mobile upgrades share a compact preview, stats and action layout. */

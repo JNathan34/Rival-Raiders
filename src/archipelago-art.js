@@ -652,7 +652,7 @@ const ArchipelagoArt=(()=>{
     if(b.upgrade){
       const work={type:b.type,l:b.l,building:{upgradeTo:b.upgrade.target,r:b.r},options:{rotation:b.r}};
       const m=constructionSprite(work,constructionStep(b.upgrade.progress));
-      ctx.drawImage(m.cv,x+m.x*mag,y+m.y*mag,m.w*mag,m.h*mag);
+      drawMapStructureSprite(ctx,b.type,m,x,y,mag);
       return m;
     }
     const angle=(heading??raidIdleHeading(b,now))-raidIdleHeading(b,0);
@@ -661,7 +661,7 @@ const ArchipelagoArt=(()=>{
     const m=modelSprite(b.type,b.l,'full',3,{enemy:b.type==='hq'&&enemy,outpost:b.type==='hq'&&site?.kind==='resource',rotation:b.r,yaw,kick,legacyStorage:legacyStorage(b)},
       yaw||kick?raidDefenseSprites:undefined);
     if(raidDefenseSprites.size>128)raidDefenseSprites.delete(raidDefenseSprites.keys().next().value);
-    ctx.drawImage(m.cv,x+m.x*mag,y+m.y*mag,m.w*mag,m.h*mag);
+    drawMapStructureSprite(ctx,b.type,m,x,y,mag);
     if(b.type==='tower'){
       const cover=modelSprite('tower',b.l,'watch-cover',3,{rotation:b.r});
       const pose=heading===undefined?watchtowerPose(now,b.x,b.y):

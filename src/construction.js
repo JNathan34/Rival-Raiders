@@ -109,7 +109,7 @@ function drawConstructionSite(o,step,ctx=c){
   if(!Object.hasOwn(mineRules,o.type)){
     ctx.fillStyle='#38472e38';ctx.beginPath();ctx.ellipse(x+6,y+size*16+2,size*17+8,size*7,0,0,Math.PI*2);ctx.fill();
   }
-  ctx.drawImage(sprite.cv,x+sprite.x,y+sprite.y,sprite.w,sprite.h);
+  drawMapStructureSprite(ctx,o.type,sprite,x,y);
 }
 const constructionBadgeFont='800 11px Nunito, system-ui';
 function constructionBadgeWidth(label){

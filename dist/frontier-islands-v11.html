@@ -4351,6 +4351,11 @@ html.sideways-game body {
   min-width:var(--close-size); min-height:var(--close-size); border-radius:9px;
   box-shadow:inset 0 1px #fff9,0 2px var(--frame-base);
 }
+#overlay > .catalog-panel .dialog-header .close-button {
+  --close-size:max(48px,calc(44px / var(--ui-zoom,.9)));
+  border-radius:12px;
+}
+#overlay > .catalog-panel .dialog-header .close-button .fi-icon { width:29px; height:29px; }
 .overlay .dialog-panel .dialog-header .close-button .fi-icon { width:22px; height:22px; }
 @media (any-pointer:coarse) {
   .dialog-header .close-button::after { content:""; position:absolute; inset:calc((var(--close-size) - 44px / var(--ui-zoom,.9)) / 2 - 2px); }
@@ -4646,6 +4651,23 @@ html.sideways-game body {
   #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel) { width:min(100%,565px); }
   .building-upgrade-panel .building-stage { padding:4px; }
   .building-upgrade-panel .building-stage > img { height:clamp(65px,23cqh,98px); }
+}
+
+/* Keep the landing craft roster high, with full-height tiles in its own scroll area. */
+@media (orientation:landscape) and (max-height:550px) and (any-pointer:coarse) {
+  #overlay:has(> .craft-troop-picker) {
+    align-items:flex-start;
+    padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
+    padding-bottom:max(var(--safe-bottom),calc(54px / var(--ui-zoom,.9)));
+  }
+  #overlay > .craft-troop-picker {
+    max-height:100%; translate:var(--utility-shift,0px) 0;
+  }
+  #overlay > .craft-troop-picker .panelbody {
+    overflow-y:auto; touch-action:pan-y; padding:8px 10px 12px;
+  }
+  .craft-troop-picker .troop-options { grid-auto-rows:max-content; }
+  .craft-troop-picker .troop-choice-art { height:clamp(96px,28cqh,116px); }
 }
 
 /* Mobile upgrades share a compact preview, stats and action layout. */
@@ -5043,8 +5065,8 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
 .activity-panel .activity-no-replay { max-width:70px; }
 
 /* Rank ladder and reward selection */
-#dialogPanel.rank-panel { width:min(750px,100%); max-height:100%; }
-#dialogPanel.rank-panel .panelbody { display:grid; gap:12px; padding:12px; }
+#dialogPanel.rank-panel { width:min(750px,100%); }
+#dialogPanel.rank-panel .panelbody { display:grid; align-content:start; gap:12px; padding:12px; overflow:auto; }
 .rank-summary { display:flex; justify-content:center; gap:9px; align-items:center; color:var(--ink); font-weight:800; font-size:16px; }
 .rank-summary strong { font-size:19px; }
 .rank-summary span { color:var(--muted); }
@@ -5054,14 +5076,16 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
 #rankBack::before { transform:translateX(3px) rotate(-135deg); }
 .rank-pages > button:disabled { opacity:.5; }
 #rankCards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.rank-card { overflow:hidden; border:2px solid #9b886c; border-radius:14px; background:#fffaed; box-shadow:0 3px #74624e; color:var(--ink); }
+.rank-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:2px solid #9b886c; border-radius:14px; background:#fffaed; box-shadow:0 3px #74624e; color:var(--ink); }
 .rank-card header { display:flex; align-items:center; justify-content:center; gap:6px; padding:11px 2px; background:linear-gradient(#f6e9cf,#e7d0ac); font-size:16px; }
 .rank-insignia { width:28%; max-width:56px; filter:drop-shadow(0 2px 1px #102c4633); }
 .rank-card header div { display:grid; justify-items:start; }
 .rank-card h3,.rank-card footer,#rankPage { font-size:14px; font-weight:900; text-align:center; color:#665944; margin:0; }
+.rank-card footer { margin-top:auto; min-height:44px; display:grid; place-items:center; }
 .rank-card h3,.rank-card footer { background:#ecdfc6; padding:6px; }
 .rank-card[aria-current=true] { border-color:#187b80; box-shadow:0 3px #185661; }
 .rank-card[aria-current=true] header,.rank-card[aria-current=true] footer { background:linear-gradient(#b0f2e3,#75d1c6); color:#134e54; }
+.rank-reward span { min-width:0; overflow-wrap:anywhere; }
 .rank-reward { display:flex; align-items:center; gap:5px; padding:6px 8px; font-size:15px; }
 .rank-reward:nth-child(even) { background:#f8f0dd; }
 .rank-reward strong { margin-left:auto; font-size:16px; }
@@ -5088,6 +5112,9 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
   .medal-choices { grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @container village-ui (max-height:540px) {
+  #overlay > #dialogPanel.rank-panel { align-self:flex-start; max-height:100%; }
+  #dialogPanel.rank-panel .dialog-header { min-height:0; padding-block:3px; }
+  #dialogPanel.rank-panel .dialog-header h2 { font-size:clamp(17px,3.2cqh,23px); }
   #dialogPanel.rank-panel .panelbody { gap:6px; padding:7px; }
   .rank-card header { padding:4px 1px; font-size:14px; }
   .rank-insignia { max-width:42px; }
@@ -5095,8 +5122,13 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
   .rank-reward { padding:3px 6px; font-size:13px; }
   .rank-reward .fi-icon { width:23px; height:23px; }
   .rank-reward strong { font-size:14px; }
-  .rank-pages { gap:6px; }
+  .rank-pages { gap:6px; grid-template-columns:44px minmax(0,1fr) 44px; }
+  .rank-pages > button.ui-button { height:44px; }
   #rankCards { gap:6px; }
+}
+
+@container village-ui (max-width:440px) and (orientation:portrait) {
+  #rankCards { grid-template-columns:minmax(0,1fr); }
 }
 
 @container village-ui (max-height:600px) {
@@ -5112,7 +5144,10 @@ body:has(#overlay:not([hidden]) .activity-panel)::before { opacity:0; }
   box-shadow:0 1px 2px #182e54b0; pointer-events:none;
 }
 .rank-card footer { min-height:43px; display:grid; place-items:center; }
-.rank-card footer .rank-claim { min-width:0; width:100%; min-height:32px; padding:3px 8px; }
+.rank-card footer .rank-claim { min-width:0; width:100%; min-height:44px; padding:3px 8px; }
+@media (max-height:490px) and (orientation:landscape) and (any-pointer:coarse) {
+  .rank-card footer .rank-claim { min-height:60px; }
+}
 .rank-card footer .rank-claim:focus-visible { outline-offset:-3px; }
 
 .activity-reconstruction-label { color:#37545a; text-align:center; font-size:10px; white-space:nowrap; } .activity-buttons:has(.activity-reconstruction-label) { display:grid; gap:3px; }
@@ -17623,10 +17658,18 @@ function makeModelShadow(faces) {
   const out=cv.getContext('2d');out.filter='blur(3px)';out.drawImage(mask,0,0);
   return {cv,x:x0,y:y0,w:x1-x0,h:y1-y0};
 }
+// Draw only: keep sprite masks and tile footprints at their existing size.
+function mineMapVisualScale(type){return Object.hasOwn(mineRules,type)?.76:1;}
+function drawMapStructureSprite(ctx,type,sprite,x,y,magnification=1){
+  const factor=mineMapVisualScale(type)*magnification;
+  const pivot=16;
+  ctx.drawImage(sprite.cv,x+sprite.x*factor,y+pivot*magnification+(sprite.y-pivot)*factor,sprite.w*factor,sprite.h*factor);
+}
 function drawModel(type,x,y,level=1,alpha=1,ctx=c,scaleFactor=1,mode='full',sampleOverride=0,options={}) {
   const m=modelSprite(type,level,mode,sampleOverride,options),[a,b]=iso(x,y);
   ctx.globalAlpha=alpha;
-  if(scaleFactor===1)ctx.drawImage(m.cv,a+m.x,b+m.y,m.w,m.h);
+  if(mineMapVisualScale(type)!==1)drawMapStructureSprite(ctx,type,m,a,b+16*(1-scaleFactor),scaleFactor);
+  else if(scaleFactor===1)ctx.drawImage(m.cv,a+m.x,b+m.y,m.w,m.h);
   else{ctx.save();ctx.translate(a,b+16);ctx.scale(scaleFactor,scaleFactor);ctx.drawImage(m.cv,m.x,m.y-16,m.w,m.h);ctx.restore();}
   ctx.globalAlpha=1;return m;
 }
@@ -17765,8 +17808,8 @@ function shadow(o,ctx=c){
   if(o.decor&&(Object.hasOwn(harbourModels,o.type)||['grass','flowers','fern','reeds','duneGrass','offshoreIslet'].includes(o.type)))return;
   const [x,groundY]=iso(o.x,o.y),y=groundY-(o.lift||0),n=types[o.type]?.size||1,m=objectModelSprite(o,'full',4),s=m.shadow;
   const factor=o.s||1;ctx.globalAlpha=o.decor ? .16 : .24;
-  ctx.save();ctx.translate(x,y+16);ctx.scale(factor,factor);ctx.drawImage(s.cv,s.x,s.y-16,s.w,s.h);ctx.restore();ctx.globalAlpha=1;
-  const contact=n*factor*(types[o.type]?.wall?wallThicknessScale:o.building?buildingVisualFactor(o.type):1);
+  ctx.save();ctx.translate(x,y+16);ctx.scale(factor*mineMapVisualScale(o.type),factor*mineMapVisualScale(o.type));ctx.drawImage(s.cv,s.x,s.y-16,s.w,s.h);ctx.restore();ctx.globalAlpha=1;
+  const contact=n*factor*mineMapVisualScale(o.type)*(types[o.type]?.wall?wallThicknessScale:o.building?buildingVisualFactor(o.type):1);
   ctx.fillStyle=o.building?'#29391b26':'#243d1c18';ctx.beginPath();ctx.ellipse(x+1,y+n*16+1,19*contact,7*contact,0,0,Math.PI*2);ctx.fill();
 }
 
@@ -18685,7 +18728,7 @@ function drawConstructionSite(o,step,ctx=c){
   if(!Object.hasOwn(mineRules,o.type)){
     ctx.fillStyle='#38472e38';ctx.beginPath();ctx.ellipse(x+6,y+size*16+2,size*17+8,size*7,0,0,Math.PI*2);ctx.fill();
   }
-  ctx.drawImage(sprite.cv,x+sprite.x,y+sprite.y,sprite.w,sprite.h);
+  drawMapStructureSprite(ctx,o.type,sprite,x,y);
 }
 const constructionBadgeFont='800 11px Nunito, system-ui';
 function constructionBadgeWidth(label){
@@ -23428,7 +23471,7 @@ const ArchipelagoArt=(()=>{
     if(b.upgrade){
       const work={type:b.type,l:b.l,building:{upgradeTo:b.upgrade.target,r:b.r},options:{rotation:b.r}};
       const m=constructionSprite(work,constructionStep(b.upgrade.progress));
-      ctx.drawImage(m.cv,x+m.x*mag,y+m.y*mag,m.w*mag,m.h*mag);
+      drawMapStructureSprite(ctx,b.type,m,x,y,mag);
       return m;
     }
     const angle=(heading??raidIdleHeading(b,now))-raidIdleHeading(b,0);
@@ -23437,7 +23480,7 @@ const ArchipelagoArt=(()=>{
     const m=modelSprite(b.type,b.l,'full',3,{enemy:b.type==='hq'&&enemy,outpost:b.type==='hq'&&site?.kind==='resource',rotation:b.r,yaw,kick,legacyStorage:legacyStorage(b)},
       yaw||kick?raidDefenseSprites:undefined);
     if(raidDefenseSprites.size>128)raidDefenseSprites.delete(raidDefenseSprites.keys().next().value);
-    ctx.drawImage(m.cv,x+m.x*mag,y+m.y*mag,m.w*mag,m.h*mag);
+    drawMapStructureSprite(ctx,b.type,m,x,y,mag);
     if(b.type==='tower'){
       const cover=modelSprite('tower',b.l,'watch-cover',3,{rotation:b.r});
       const pose=heading===undefined?watchtowerPose(now,b.x,b.y):
@@ -27082,7 +27125,7 @@ const ArchipelagoView=(()=>{
     render();
   }
   function claimFullRankReward(button){
-    const index=Number(button.dataset.rankClaim),title=medalRanks[index]?.[1];
+    const index=Number(button.dataset.rankClaim);
     const rect=button.getBoundingClientRect();
     const origin=rect.width&&rect.height?gameViewport.point(rect.left+rect.width/2,rect.top+rect.height/2):null;
     const result=claimRankReward(index);
@@ -27092,7 +27135,6 @@ const ArchipelagoView=(()=>{
     queueRewardFlights(result.reward,origin);
     UI.updateHUD();mapLoadout();schedule();
     GameAudio.collect(result.reward);
-    UI.toast(title+' rewards claimed');
   }
   let hintTimer;
   function showMedalChest(){
@@ -29548,9 +29590,7 @@ const UI=(()=>{
       '<div class="build-grid" id="buildGrid" role="region" aria-label="Build catalogue" tabindex="0"></div>'+
       '<div class="category-tabs" role="group" aria-label="Building categories">'+tabs+'</div>',[],'','sheet');
     activePanel='catalog';
-    el('dialogTools').innerHTML='<label class="catalog-search">'+icon('search',20)+'<input id="catalogSearch" type="search" placeholder="Search" aria-label="Search buildings and boats"></label>'+
-      '<div class="catalog-arrows"><button type="button" id="catalogPrev" aria-label="Previous buildings" aria-controls="buildGrid">'+icon('arrow',21)+'</button>'+
-      '<button type="button" id="catalogNext" aria-label="More buildings" aria-controls="buildGrid">'+icon('arrow',21)+'</button></div>';
+    el('dialogTools').innerHTML='<label class="catalog-search">'+icon('search',20)+'<input id="catalogSearch" type="search" placeholder="Search" aria-label="Search buildings and boats"></label>';
     el('dialogTools').hidden=false;
     const grid=el('buildGrid'),search=el('catalogSearch'),categories=el('panelbody').querySelectorAll('[data-category]');
     function updateCatalogFilter(){
@@ -29566,27 +29606,12 @@ const UI=(()=>{
       if(changed)playTransition(grid,true,[[grid,motion.swap]]);
     };
     search.oninput=updateCatalogFilter;
-    el('catalogPrev').onclick=()=>scrollCatalog(-1);
-    el('catalogNext').onclick=()=>scrollCatalog(1);
-    grid.addEventListener('scroll',updateCatalogNavigation,{passive:true});
     grid.addEventListener('wheel',event=>{
       if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||grid.scrollWidth<=grid.clientWidth||grid.scrollHeight>grid.clientHeight+1)return;
       event.preventDefault();
       grid.scrollLeft+=event.deltaY*(event.deltaMode===1?19:event.deltaMode===2?grid.clientWidth:1);
     },{passive:false});
     renderCatalog();
-  }
-  function updateCatalogNavigation(){
-    if(activePanel!=='catalog')return;
-    const grid=el('buildGrid'),end=grid.scrollWidth-grid.clientWidth;
-    el('catalogPrev').disabled=!(grid.scrollLeft>1);
-    el('catalogNext').disabled=!(end-grid.scrollLeft>1);
-  }
-  function scrollCatalog(direction){
-    const grid=el('buildGrid'),card=grid.querySelector('.build-card');
-    if(!card)return;
-    const stride=card.offsetWidth+parseFloat(getComputedStyle(grid).columnGap);
-    grid.scrollBy({left:direction*stride,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
   function renderCatalog(resetScroll=false){
     const {free,total}=builderInfo();
@@ -29611,7 +29636,7 @@ const UI=(()=>{
       .sort((a,b)=>a.priority-b.priority||a.totalCost-b.totalCost);
     const wallLevel=barracksDefenseLevel('wall');
     const signature=JSON.stringify([sandboxResources,harbourTier(),wallLevel,list.map(({type,info})=>[type,info.reason,info.count,info.maxCount,info.locked,info.atLimit,info.instant,Object.entries(info.cost).map(([key,n])=>[key,n,afford({[key]:n})])])]);
-    if(signature===catalogSignature){updateCatalogNavigation();return;}
+    if(signature===catalogSignature)return;
     catalogSignature=signature;
     grid.classList.toggle('is-empty',!list.length);
     grid.innerHTML=list.length?list.map(({type,t,info})=>{
@@ -29641,7 +29666,6 @@ const UI=(()=>{
       const target=grid.querySelector('[data-build="'+focusType+'"]:not(:disabled)');
       (target||grid).focus({preventScroll:true});
     }
-    updateCatalogNavigation();
   }
   function updatePlacement(){
     const info=placementInfo(),bar=el('placementBar');
@@ -31102,7 +31126,7 @@ const UI=(()=>{
     }).join('');
     modal('Choose Troops','<ul class="troop-options" aria-label="Troop types">'+roster+'</ul>');
     activePanel='craft';
-    el('dialogPanel').classList.add('troop-panel');
+    el('dialogPanel').classList.add('troop-panel','craft-troop-picker');
   }
   function troopStatTable(type,level,previewLevel=null,showBaseGain=false){
     const troop=landingTroops[type],stats=landingTroopStats(type,level);
@@ -31242,7 +31266,6 @@ const UI=(()=>{
     fillIcons();
     window.addEventListener('resize',applyUiSize);
     touchPointer.addEventListener('change',applyUiSize);
-    window.addEventListener('resize',updateCatalogNavigation);
     reducedMotion.addEventListener('change',event=>{
       if(!event.matches)return;
       for(const [root,{visible,parts}] of uiTransitions)playTransition(root,visible,parts,false);
@@ -32781,7 +32804,7 @@ const ClanUI=(()=>{
 })();
 
 const GameUpdates=(()=>{
-  const currentVersion='330bee13e17290f3f493e1605ace7ff1c130405a547ce98fbd1479232050260b';
+  const currentVersion='26f5fab0984a4e7f204a9c784044269898dbf08bb951fb6cba778e9ceae58492';
   const announcement='A game update is available.';
   const notice=$('gameUpdateNotice'),status=$('gameUpdateStatus');
   const reloadButton=$('gameUpdateReload'),laterButton=$('gameUpdateLater');

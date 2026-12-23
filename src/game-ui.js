@@ -976,9 +976,7 @@ const UI=(()=>{
       '<div class="build-grid" id="buildGrid" role="region" aria-label="Build catalogue" tabindex="0"></div>'+
       '<div class="category-tabs" role="group" aria-label="Building categories">'+tabs+'</div>',[],'','sheet');
     activePanel='catalog';
-    el('dialogTools').innerHTML='<label class="catalog-search">'+icon('search',20)+'<input id="catalogSearch" type="search" placeholder="Search" aria-label="Search buildings and boats"></label>'+
-      '<div class="catalog-arrows"><button type="button" id="catalogPrev" aria-label="Previous buildings" aria-controls="buildGrid">'+icon('arrow',21)+'</button>'+
-      '<button type="button" id="catalogNext" aria-label="More buildings" aria-controls="buildGrid">'+icon('arrow',21)+'</button></div>';
+    el('dialogTools').innerHTML='<label class="catalog-search">'+icon('search',20)+'<input id="catalogSearch" type="search" placeholder="Search" aria-label="Search buildings and boats"></label>';
     el('dialogTools').hidden=false;
     const grid=el('buildGrid'),search=el('catalogSearch'),categories=el('panelbody').querySelectorAll('[data-category]');
     function updateCatalogFilter(){
@@ -994,27 +992,12 @@ const UI=(()=>{
       if(changed)playTransition(grid,true,[[grid,motion.swap]]);
     };
     search.oninput=updateCatalogFilter;
-    el('catalogPrev').onclick=()=>scrollCatalog(-1);
-    el('catalogNext').onclick=()=>scrollCatalog(1);
-    grid.addEventListener('scroll',updateCatalogNavigation,{passive:true});
     grid.addEventListener('wheel',event=>{
       if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||grid.scrollWidth<=grid.clientWidth||grid.scrollHeight>grid.clientHeight+1)return;
       event.preventDefault();
       grid.scrollLeft+=event.deltaY*(event.deltaMode===1?19:event.deltaMode===2?grid.clientWidth:1);
     },{passive:false});
     renderCatalog();
-  }
-  function updateCatalogNavigation(){
-    if(activePanel!=='catalog')return;
-    const grid=el('buildGrid'),end=grid.scrollWidth-grid.clientWidth;
-    el('catalogPrev').disabled=!(grid.scrollLeft>1);
-    el('catalogNext').disabled=!(end-grid.scrollLeft>1);
-  }
-  function scrollCatalog(direction){
-    const grid=el('buildGrid'),card=grid.querySelector('.build-card');
-    if(!card)return;
-    const stride=card.offsetWidth+parseFloat(getComputedStyle(grid).columnGap);
-    grid.scrollBy({left:direction*stride,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
   function renderCatalog(resetScroll=false){
     const {free,total}=builderInfo();
@@ -1039,7 +1022,7 @@ const UI=(()=>{
       .sort((a,b)=>a.priority-b.priority||a.totalCost-b.totalCost);
     const wallLevel=barracksDefenseLevel('wall');
     const signature=JSON.stringify([sandboxResources,harbourTier(),wallLevel,list.map(({type,info})=>[type,info.reason,info.count,info.maxCount,info.locked,info.atLimit,info.instant,Object.entries(info.cost).map(([key,n])=>[key,n,afford({[key]:n})])])]);
-    if(signature===catalogSignature){updateCatalogNavigation();return;}
+    if(signature===catalogSignature)return;
     catalogSignature=signature;
     grid.classList.toggle('is-empty',!list.length);
     grid.innerHTML=list.length?list.map(({type,t,info})=>{
@@ -1069,7 +1052,6 @@ const UI=(()=>{
       const target=grid.querySelector('[data-build="'+focusType+'"]:not(:disabled)');
       (target||grid).focus({preventScroll:true});
     }
-    updateCatalogNavigation();
   }
   function updatePlacement(){
     const info=placementInfo(),bar=el('placementBar');
@@ -2530,7 +2512,7 @@ const UI=(()=>{
     }).join('');
     modal('Choose Troops','<ul class="troop-options" aria-label="Troop types">'+roster+'</ul>');
     activePanel='craft';
-    el('dialogPanel').classList.add('troop-panel');
+    el('dialogPanel').classList.add('troop-panel','craft-troop-picker');
   }
   function troopStatTable(type,level,previewLevel=null,showBaseGain=false){
     const troop=landingTroops[type],stats=landingTroopStats(type,level);
@@ -2670,7 +2652,6 @@ const UI=(()=>{
     fillIcons();
     window.addEventListener('resize',applyUiSize);
     touchPointer.addEventListener('change',applyUiSize);
-    window.addEventListener('resize',updateCatalogNavigation);
     reducedMotion.addEventListener('change',event=>{
       if(!event.matches)return;
       for(const [root,{visible,parts}] of uiTransitions)playTransition(root,visible,parts,false);

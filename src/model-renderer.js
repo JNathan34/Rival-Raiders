@@ -227,10 +227,18 @@ function makeModelShadow(faces) {
   const out=cv.getContext('2d');out.filter='blur(3px)';out.drawImage(mask,0,0);
   return {cv,x:x0,y:y0,w:x1-x0,h:y1-y0};
 }
+// Draw only: keep sprite masks and tile footprints at their existing size.
+function mineMapVisualScale(type){return Object.hasOwn(mineRules,type)?.76:1;}
+function drawMapStructureSprite(ctx,type,sprite,x,y,magnification=1){
+  const factor=mineMapVisualScale(type)*magnification;
+  const pivot=16;
+  ctx.drawImage(sprite.cv,x+sprite.x*factor,y+pivot*magnification+(sprite.y-pivot)*factor,sprite.w*factor,sprite.h*factor);
+}
 function drawModel(type,x,y,level=1,alpha=1,ctx=c,scaleFactor=1,mode='full',sampleOverride=0,options={}) {
   const m=modelSprite(type,level,mode,sampleOverride,options),[a,b]=iso(x,y);
   ctx.globalAlpha=alpha;
-  if(scaleFactor===1)ctx.drawImage(m.cv,a+m.x,b+m.y,m.w,m.h);
+  if(mineMapVisualScale(type)!==1)drawMapStructureSprite(ctx,type,m,a,b+16*(1-scaleFactor),scaleFactor);
+  else if(scaleFactor===1)ctx.drawImage(m.cv,a+m.x,b+m.y,m.w,m.h);
   else{ctx.save();ctx.translate(a,b+16);ctx.scale(scaleFactor,scaleFactor);ctx.drawImage(m.cv,m.x,m.y-16,m.w,m.h);ctx.restore();}
   ctx.globalAlpha=1;return m;
 }
@@ -369,7 +377,7 @@ function shadow(o,ctx=c){
   if(o.decor&&(Object.hasOwn(harbourModels,o.type)||['grass','flowers','fern','reeds','duneGrass','offshoreIslet'].includes(o.type)))return;
   const [x,groundY]=iso(o.x,o.y),y=groundY-(o.lift||0),n=types[o.type]?.size||1,m=objectModelSprite(o,'full',4),s=m.shadow;
   const factor=o.s||1;ctx.globalAlpha=o.decor ? .16 : .24;
-  ctx.save();ctx.translate(x,y+16);ctx.scale(factor,factor);ctx.drawImage(s.cv,s.x,s.y-16,s.w,s.h);ctx.restore();ctx.globalAlpha=1;
-  const contact=n*factor*(types[o.type]?.wall?wallThicknessScale:o.building?buildingVisualFactor(o.type):1);
+  ctx.save();ctx.translate(x,y+16);ctx.scale(factor*mineMapVisualScale(o.type),factor*mineMapVisualScale(o.type));ctx.drawImage(s.cv,s.x,s.y-16,s.w,s.h);ctx.restore();ctx.globalAlpha=1;
+  const contact=n*factor*mineMapVisualScale(o.type)*(types[o.type]?.wall?wallThicknessScale:o.building?buildingVisualFactor(o.type):1);
   ctx.fillStyle=o.building?'#29391b26':'#243d1c18';ctx.beginPath();ctx.ellipse(x+1,y+n*16+1,19*contact,7*contact,0,0,Math.PI*2);ctx.fill();
 }
