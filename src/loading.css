@@ -1,4 +1,44 @@
 body[data-account-locked] :is(#interfaceLayer, #water, #landscape, #world) { visibility: hidden; }
+.game-update {
+  position: absolute;
+  z-index: 105;
+  inset-inline-start: 50%;
+  bottom: max(14px, calc(var(--safe-edge-bottom) + 8px));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - max(14px, var(--safe-edge-left)) - max(14px, var(--safe-edge-right)));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px;
+  border: 2px solid var(--frame);
+  border-radius: 17px;
+  background: var(--cream-surface);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--frame-base), 0 8px 24px #10263955;
+}
+.game-update p {
+  max-width: 275px;
+  margin: 0 5px;
+  font: 850 15px/1.35 var(--game-font);
+  text-align: center;
+}
+.game-update .ui-button { min-height: 44px; padding-inline: 14px; }
+@container game-viewport (max-width: 620px) {
+  .game-update { bottom: max(70px, calc(var(--safe-edge-bottom) + 58px)); }
+}
+body:has(#loading:not([hidden])) .game-update {
+  top: max(14px, calc(var(--safe-edge-top) + 8px));
+  bottom: auto;
+}
+.game-update[hidden],
+body:is(.is-editing, .is-placing) .game-update,
+body:has(#battlefield:not([hidden]), #travelClouds:not([hidden]),
+         #devicePause:not([hidden]), #overlay:not([hidden], [inert])) .game-update {
+  display: none;
+}
 .device-pause {
   position: absolute;
   z-index: 110;
@@ -25,7 +65,9 @@ body[data-account-locked] :is(#interfaceLayer, #water, #landscape, #world) { vis
 }
 .device-pause-panel h2 { font: 1000 clamp(22px,5cqh,29px)/1.15 var(--game-font); }
 .device-pause-panel p { margin: 9px 0 16px; font: 750 16px/1.4 var(--game-font); }
-#devicePauseError { color: #853724; }
+#devicePauseError, #idlePromptError { color: #853724; }
+.idle-prompt { position: fixed; margin: auto; width: min(390px, calc(100% - 32px)); }
+.idle-prompt::backdrop { background: #142732a0; }
 .device-pause-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .device-pause-actions .ui-button { min-height: 44px; min-width: 110px; }
 @keyframes device-pause-in {
@@ -137,23 +179,21 @@ body[data-account-locked] :is(#interfaceLayer, #water, #landscape, #world) { vis
 }
 .account-setup h2 { font: 1000 clamp(22px,6cqh,31px)/1.12 var(--game-font); }
 .account-setup > p { margin: 5px 0 14px; font-size: 15px; }
-.account-setup .player-profile-form { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 18px; }
-.account-setup :is(.player-picture-presets,.profile-form-actions) { grid-column: 1 / -1; }
+.account-setup .player-profile-fields { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 18px; }
+.account-setup :is(.player-picture-grid,.profile-form-actions) { grid-column: 1 / -1; }
 .account-setup .player-picture-preview .player-avatar { width: 56px; height: 56px; border-radius: 12px; }
 .account-setup .player-picture-preview .fi-icon { width: 31px; height: 31px; }
 .account-setup .player-picture-controls { flex-basis: 145px; }
 .account-setup .profile-form-actions { justify-content: space-between; }
 .account-setup .profile-form-actions .ui-button { min-height: 44px; }
 @container game-viewport (max-width: 500px) {
-  .account-setup .player-profile-form { grid-template-columns: minmax(0,1fr); }
+  .account-setup .player-profile-fields { grid-template-columns: minmax(0,1fr); }
 }
 @container game-viewport (max-height: 490px) {
   .account-setup { padding-block: 12px; }
-  .account-setup .player-profile-form { row-gap: 9px; }
+  .account-setup .player-profile-fields { row-gap: 9px; }
   .account-setup > p { margin-bottom: 10px; }
-  .account-setup .player-picture-grid { overflow: auto; max-height: min(20cqh, 80px); padding: 2px 3px 3px; }
   .account-setup .player-preset-choice .player-avatar { width: 35px; height: 35px; border-radius: 9px; }
-  .account-setup .player-picture-filters { margin-bottom: 6px; }
   .account-setup .profile-form-actions {
     position: sticky; bottom: -12px; z-index: 1;
     padding: 5px 0 7px; background: var(--paper);

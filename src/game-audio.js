@@ -1,4 +1,4 @@
-// Original score and effects, synthesized locally so the game plays offline.
+// Synthesize the score and gameplay effects locally, with recorded sounds for interface interactions.
 const GameAudio=(()=>{
  const storageKey='frontier-audio-settings';
  const volumes={music:34,effects:64};
@@ -7,6 +7,9 @@ const GameAudio=(()=>{
   const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');
   for(const key of Object.keys(volumes))volumes[key]=normalize(saved?.[key],volumes[key]);
  }catch{}
+
+ const clips=typeof gameAudioClips==='undefined'?{}:gameAudioClips;
+ const clipVolumes={click:.30,place:.60},decodedClips=new Map();
 
  // Bass, chord and melody in eighth-note steps. A zero is a rest.
  const score=[
@@ -87,12 +90,70 @@ const GameAudio=(()=>{
    nextNote+=eighth;
   }
  }
+ // The verified TWA port accepts only cue names and mix levels. Continue
+ // using Web Audio until Android confirms that its samples are ready.
+ const androidGame=typeof gameDisplay!=='undefined'&&gameDisplay.androidGame;
+ let port=null,native=false,heartbeat=0,lastReply=0;
+ const outputLabel=()=>native?'Rival Raiders':'Browser';
+ function outputChanged(){
+  const label=document.getElementById('androidAudioOutput');
+  if(label)label.textContent=outputLabel();
+ }
+ function dropPort(){
+  clearInterval(heartbeat);
+  port?.close();port=null;native=false;
+  outputChanged();
+  resume();
+ }
+ function sendMix(){
+  if(!port)return;
+  const visible=!document.hidden&&villageRunning&&!villagePaused;
+  port.postMessage('mix '+(visible?1:0)+' '+volumes.music+' '+volumes.effects);
+ }
+ function startPort(channel){
+  if(port===channel)return;
+  if(port)dropPort();
+  port=channel;lastReply=performance.now();
+  channel.onmessage=event=>{
+   if(channel!==port||event.data!=='rr-mix-ok')return;
+   lastReply=performance.now();
+   if(native)return;
+   native=true;
+   clearInterval(musicTimer);musicTimer=0;
+   if(ctx){ctx.onstatechange=null;void ctx.close().catch(()=>{});ctx=null;decodedClips.clear();nextNote=0;}
+   lastCue.clear();
+   outputChanged();
+  };
+  sendMix();
+  heartbeat=setInterval(()=>{
+   if(document.hidden)return;
+   if(performance.now()-lastReply>4500){dropPort();return;}
+   sendMix();
+  },1000);
+ }
+ if(androidGame){
+  // Chrome delivers a browser-owned port from the app URI. Some builds
+  // serialize the non-HTTP origin as opaque. Match the per-launch ID too.
+  const hello='rr-audio-1:'+location.hash.slice('#rr-android='.length);
+  const origins=['android-app://rivalraiders.plexpoint.uk/uk.plexpoint.rivalraiders',
+   'android-app://rivalraiders.plexpoint.uk','https://rivalraiders.plexpoint.uk','null',''];
+  window.addEventListener('message',event=>{
+   if(event.source!==null||!origins.includes(event.origin)||event.ports?.length!==1)return;
+   const channel=event.ports[0];
+   // Chrome can deliver the port before the first application message.
+   if(event.data===hello)startPort(channel);
+   else channel.onmessage=msg=>{if(msg.data===hello)startPort(channel);};
+  });
+  window.addEventListener('pagehide',()=>port?.postMessage('mix 0 0 0'));
+ }
  function syncMix(){
+  if(port)sendMix();
+  if(native)return;
   if(!ctx)return;
   const now=ctx.currentTime,visible=!document.hidden&&villageRunning&&!villagePaused;
   musicLevel.gain.setTargetAtTime(visible?volumes.music/100*.72:0,now,.04);
   effectLevel.gain.setTargetAtTime(visible?volumes.effects/100*.86:0,now,.025);
-  const playMusic=visible&&volumes.music>0&&ctx.state==='running';
+  const active=visible&&ctx.state==='running',playMusic=active&&volumes.music>0;
   if(playMusic&&!musicTimer){
    nextNote=Math.max(nextNote,now+.035);
    scheduleMusic();
@@ -115,14 +176,20 @@ const GameAudio=(()=>{
   noiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
   const data=noiseBuffer.getChannelData(0);
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  for(const [cue,encoded] of Object.entries(clips)){
+   const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
+   decodedClips.set(cue,ctx.decodeAudioData(bytes.buffer).catch(()=>null));
+  }
   ctx.onstatechange=syncMix;
  }
  function resume(){
+  if(port){lastReply=performance.now();sendMix();}
   if(!ctx||document.hidden)return;
   if(ctx.state==='running')syncMix();
   else ctx.resume().then(syncMix,()=>{});
  }
  function unlock(event){
+  if(native)return;
   if(!villageRunning||villagePaused||document.hidden||!event.isTrusted||event.repeat||(event.type==='pointerdown'&&event.pointerType!=='mouse'))return;
   if(!ctx)prepare();
   resume();
@@ -156,10 +223,7 @@ const GameAudio=(()=>{
   },
   gems:time=>chime(time,[83,88,92,95],.15),
   click(time){
-   hit(time,880,.052,.14,490,'triangle');texture(time,2250,.035,.09,2);
-  },
-  tap(time){
-   hit(time,530,.095,.15,350,'triangle');texture(time,1050,.052,.09,1.8);
+   tone(effectLevel,time,660,.058,.14,'triangle',360,.002);
   },
   place(time){
    hit(time,175,.15,.23,76,'triangle');texture(time+.013,720,.13,.15);hit(time+.091,330,.16,.095,445);
@@ -177,12 +241,31 @@ const GameAudio=(()=>{
    texture(time,1470,.095,.23,1.5);hit(time,678,.13,.12,610);
   }
  };
+ const audible=()=>ctx&&volumes.effects&&villageRunning&&!villagePaused&&!document.hidden;
  function play(cue,delay=0){
-  if(!ctx||!volumes.effects||!villageRunning||villagePaused||document.hidden||!Object.hasOwn(cues,cue))return;
+  if(native){
+   if(!volumes.effects||!villageRunning||villagePaused||document.hidden||!Object.hasOwn(cues,cue))return;
+   port.postMessage('cue '+cue+' '+Math.min(30000,Math.max(0,Math.round(delay*1000))));
+   return;
+  }
+  if(!audible()||!Object.hasOwn(cues,cue))return;
   const time=ctx.currentTime+.012+delay;
   if(Math.abs(time-(lastCue.get(cue)??-1))<.038)return;
   lastCue.set(cue,time);
-  cues[cue](time);
+  const clip=decodedClips.get(cue);
+  if(!clip){cues[cue](time);return;}
+  // Even the first tap uses the chosen clip once its embedded audio is decoded.
+  void clip.then(buffer=>{
+   if(!audible()||ctx.currentTime-time>.25)return;
+   const start=Math.max(time,ctx.currentTime+.004);
+   if(!buffer){cues[cue](start);return;}
+   const source=ctx.createBufferSource(),gain=ctx.createGain();
+   gain.gain.setValueAtTime(clipVolumes[cue],start);
+   source.buffer=buffer;
+   source.connect(gain);gain.connect(effectLevel);
+   source.onended=()=>{source.disconnect();gain.disconnect();};
+   source.start(start);
+  });
  }
  function collect(resources,delay=0){
   let index=0;
@@ -207,5 +290,5 @@ const GameAudio=(()=>{
   syncMix();
   return volumes[channel];
  }
- return {play,collect,setVolume,syncMix,volume:channel=>volumes[channel]};
+ return {play,collect,setVolume,syncMix,outputLabel,volume:channel=>volumes[channel]};
 })();

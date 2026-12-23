@@ -16,6 +16,10 @@
   .overlay:not(.catalog-open) {
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   }
+  #overlay:not(.catalog-open,.showroom-open) {
+    --visible-top-ui: calc(var(--visible-top, 0px) / var(--ui-zoom, .9));
+    padding-top: max(var(--safe-top), calc(var(--resource-clearance, 0px) - var(--visible-top-ui)));
+  }
   .overlay {
     top: calc(var(--visible-top, 0px) / var(--ui-zoom, .9));
     bottom: calc(var(--visible-bottom, 0px) / var(--ui-zoom, .9));
@@ -29,7 +33,7 @@
     border-radius: 19px;
   }
   .dialog-panel:is(.wide, .settings-panel, .profile-panel, .building-panel, .resource-panel,
-    .daily-quests-panel, .troop-panel, .elemental-panel, .showroom-panel) {
+    .daily-quests-panel, .troop-panel, .barracks-panel, .elemental-panel, .showroom-panel, .friends-directory-panel, .clans-panel) {
     --mobile-panel-width: 690px;
   }
   .dialog-panel:not(.catalog-panel) .dialog-header {
@@ -60,6 +64,7 @@
     overflow: auto;
     touch-action: pan-y;
   }
+  .dialog-panel.hq-upgrade-panel .panelbody { overflow: hidden; }
   .panelbody, .showroom-map, .chart-details { scroll-padding-block: 8px 13px; }
   .dialog-panel .dialog-footer { padding: 7px 10px 9px; gap: var(--mobile-gap); }
   .dialog-panel .dialog-footer .ui-button { flex: 1 1 auto; min-width: 0; }
@@ -81,10 +86,10 @@
 
   .overlay.catalog-open { padding-top: var(--safe-top); }
   .catalog-panel {
-    --model-height: 82px;
+    --model-height: 70px;
     --model-rise: 13px;
-    --card-width: clamp(162px, 32cqw, 191px);
-    --card-height: 215px;
+    --card-width: 168px;
+    --card-height: 196px;
     --description-lines: 2;
     --price-font: 14px;
     --price-icon: 17px;
@@ -114,7 +119,7 @@
     block-size: auto;
     min-block-size: 0;
     overflow: auto;
-    padding: calc(var(--model-rise) + 2px) var(--safe-right) 7px var(--safe-left);
+    padding: 1px 1px 6px;
   }
   .catalog-panel .build-title { font-size: 18px; }
   .catalog-panel img[data-model]:not([src]) { visibility: hidden; }
@@ -133,6 +138,8 @@
     font-size: clamp(11px, 3.05cqw, 16px);
   }
 
+}
+@media (max-width: 600px), (hover:none) and (pointer:coarse), (max-height:720px) {
   .settings-navigation {
     position: sticky;
     top: -10px;
@@ -144,19 +151,21 @@
     background: var(--paper);
   }
   .settings-navigation button {
-    min-height: var(--tap);
+    min-height: var(--tap,38px);
     padding: 3px 1px;
     border: 1px solid var(--frame);
     border-radius: 9px;
     background: var(--cream-surface);
-    font: 900 var(--mobile-copy)/1.12 var(--game-font);
+    font: 900 var(--mobile-copy,15px)/1.12 var(--game-font);
   }
   .settings-navigation [aria-pressed="true"] { background: var(--teal-surface); color: #122f46; }
   .settings-board { grid-template-columns: minmax(0,1fr); }
   .settings-board[data-settings-active="island"] > :not([data-settings-section="island"]),
   .settings-board[data-settings-active="display"] > :not([data-settings-section="display"]),
   .settings-board[data-settings-active="audio"] > :not([data-settings-section="audio"]) { display: none; }
-  .settings-section > h3 { position: absolute; clip-path: inset(50%); }
+  .settings-section[data-settings-section] > h3 { position: absolute; clip-path: inset(50%); }
+}
+@media (max-width: 600px), (hover: none) and (pointer: coarse), (max-height: 550px) and (any-pointer: coarse) {
   .setting-card { padding: 7px 8px; }
   .settings-section h3, .profile-fieldset legend { font-size: 19px; }
   .setting-label h4, .ui-size-card .setting-label label { font-size: 17px; }
@@ -204,36 +213,30 @@
   .building-overview { gap: 9px; }
   .building-stage { min-height: 140px; }
   .building-stage > img { height: 130px; }
-  .building-upgrade .upgrade-start { min-height: var(--tap); }
+  .building-upgrade :is(.upgrade-start,.instant-start) { min-height: max(var(--tap),46px,calc(44px / var(--ui-zoom,.9))); }
   .building-description { font-size: var(--mobile-copy); }
   .troop-info { padding: 7px 8px; }
   .troop-quantity .ui-button { min-width: var(--tap); }
   .friends-content { min-width: 0; }
 
-  .game-hud {
-    --utility-size: var(--tap);
-  }
   .game-hud, .archipelago {
     --hud-bottom: var(--safe-bottom);
     --dock-height: max(47px, var(--tap));
   }
-  .hud-top { inset: var(--safe-top) var(--safe-right) auto var(--safe-left); }
-  .village-plaque { min-height: var(--tap); }
+  .hud-top { inset: var(--safe-top) var(--safe-right) var(--rail-bottom) var(--safe-left); }
+  .village-corner { gap: var(--mobile-gap); }
+  .village-plaque { min-height: var(--tap); margin-block: 0; }
   .village-dock { left: var(--safe-left); }
   .map-controls { right: var(--safe-right); }
   .resource-bar {
-    --counter-height: var(--tap);
-    --crystal-height: var(--tap);
-    --counter-icon: clamp(22px, 6cqw, 30px);
+    row-gap: max(0px,calc(var(--counter-height) + 5px - var(--tap)));
+    margin-top: min(0px,calc((var(--counter-height) - var(--tap)) / 2));
     top: var(--safe-top);
     right: var(--safe-right);
   }
-  .spot-actions { --spot-size: max(58px, var(--tap)); --spot-icon: 34px; }
+  .resource-card { height:max(var(--tap),var(--counter-height)); }
+  .spot-actions { --spot-size: calc(48px / var(--ui-zoom, .9)); }
 
-  .chart-head { top: var(--safe-top); left: var(--safe-left); right: var(--safe-right); }
-  .chart-heading { padding: 6px 9px; }
-  .chart-heading h1 { font-size: var(--mobile-heading); }
-  .chart-heading p { margin-top: 3px; }
   .chart-dismiss { width: var(--tap); height: var(--tap); }
   .chart-pin { width: var(--tap); height: var(--tap); }
   .chart-pin[data-kind="fog"] { min-height: var(--tap); }
@@ -255,16 +258,15 @@
   .chart-actions .ui-button { flex: 1 1 auto; max-width: 100%; white-space: normal; }
 }
 
-@container game-viewport (max-width: 600px) and (orientation: portrait) {
-  .hud-utilities { grid-auto-flow: row; }
-}
-
 @media (any-pointer: coarse) {
 @container game-viewport (orientation: landscape) and (max-height: 550px) {
   .dialog-panel:not(.catalog-panel) { max-height: 100%; }
+  .dialog-panel.settings-panel .panelbody { padding: 6px 10px 10px; }
+  .settings-navigation { top: -6px; padding-block: 0 6px; }
+  .settings-section { padding: 8px; }
   .catalog-panel {
-    --model-height: clamp(48px, calc(17 * var(--game-dvh)), 71px);
-    --card-height: clamp(144px, calc(calc(100 * var(--game-dvh)) - 132px), 199px);
+    --model-height: clamp(45px, calc(15 * var(--game-dvh)), 64px);
+    --card-height: clamp(144px, calc(calc(100 * var(--game-dvh)) - 132px), 184px);
   }
   .catalog-panel .build-card-copy { padding-inline: 9px; }
   .daily-reward-display { grid-template-columns: auto minmax(0,1fr); }
@@ -274,6 +276,16 @@
     width: min(380px, 52%);
     max-height: calc(100% - var(--safe-top) - var(--hud-bottom) - var(--dock-height) - 74px);
   }
+}
+
+@container game-viewport (orientation: landscape) and (min-width: 540px) and (max-height: 550px) {
+  .display-section { display: grid; grid-template-columns: minmax(0,1.16fr) minmax(0,1fr); gap: 8px; }
+  .display-section .setting-card + .setting-card { margin-top: 0; }
+  .display-section .quality-options { grid-template-columns:1fr 1.5fr 1fr; gap:4px; }
+  .display-section .quality-choice {
+    padding-inline: 2px; gap: 2px; font-size: 14px; white-space:nowrap;
+  }
+  .display-section .quality-choice .fi-icon { width: 13px; height: 13px; }
 }
 
 @container game-viewport (orientation: landscape) and (min-width: 600px) and (max-height: 550px) {
@@ -286,4 +298,632 @@
   .resource-sheet .storage-card { grid-row: 1 / span 4; align-self: start; }
   .resource-sheet .storage-card ~ * { grid-column: 2; }
 }
+}
+
+/* One stable frame across utility menus, independent of tab and list length. */
+.overlay .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) {
+  --mobile-panel-width:530px;
+  width:min(100%,664px);
+  height:min(100%,80cqh,410px, max(180px, calc(100cqh - 98px / var(--ui-zoom,.9))));
+  max-height:100%;
+  border-radius:17px;
+}
+.overlay .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .dialog-header {
+  min-height:0; padding:5px 9px 7px 12px;
+}
+.overlay .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .dialog-header h2 { font-size:clamp(18px,2cqw,23px); }
+.overlay .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .panelbody { padding:8px 10px 11px; overflow-y:auto; overscroll-behavior:contain; }
+.overlay .dialog-panel.clans-chat-panel .panelbody { overflow:hidden; }
+.settings-panel .settings-board { gap:8px; }
+.settings-panel .settings-section { padding:8px; border-radius:13px; }
+.settings-panel .settings-section h3 { font-size:20px; margin-bottom:6px; }
+.settings-panel .settings-tile, .settings-panel .showroom-entry { font-size:15px; min-height:var(--tap,43px); }
+.daily-quests-panel .goal-list { gap:7px; }
+.daily-quests-panel .goal-card { padding:8px; gap:6px; grid-template-columns:32px minmax(0,1fr); border-radius:12px; }
+.daily-quests-panel .goal-medallion .fi-icon { width:31px; height:31px; }
+.daily-quests-panel .goal-main h3 { font-size:17px; }
+.daily-quests-panel .goal-steps { gap:5px; margin:3px 0 6px; }
+.daily-quests-panel .goal-track { height:9px; }
+.daily-quests-panel .goal-bottom .cost-chip { font-size:14px; }
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  .overlay .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) {
+    width:min(100%,var(--mobile-panel-width));
+  }
+}
+
+@media (max-height:720px), (hover:none) and (pointer:coarse) {
+  .settings-panel .island-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .settings-panel .island-choices .settings-tile { align-items:start; padding:8px; }
+  .settings-panel .island-choices small { font-size:12px; }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .settings-panel .island-settings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .settings-panel .island-settings > h4 { margin:0; align-self:center; text-align:center; font-size:16px; }
+  .settings-panel .island-settings .island-identity { min-height:0; margin:0; padding:3px 6px; gap:6px; }
+  .settings-panel .island-identity .village-emblem { width:42px; height:41px; }
+  .settings-panel .island-identity .village-emblem .crest-face,
+  .settings-panel .island-identity .village-emblem .fi-icon { width:78%; height:78%; }
+  .settings-panel .island-identity strong { font-size:16px; }
+  .settings-panel .island-identity small { font-size:12px; }
+  .settings-panel .island-settings-actions { grid-row:2; grid-template-columns:1fr; align-self:start; }
+  .settings-panel .island-choices { grid-column:2; grid-row:2; grid-template-columns:1fr; }
+  .settings-panel .island-choices .settings-tile { align-items:center; }
+  .settings-panel .island-choices small { position:absolute; clip-path:inset(50%); }
+  .settings-panel .island-recovery { grid-column:1 / -1; }
+  .daily-quests-panel .daily-quest-summary { padding:4px 6px; margin-bottom:6px; }
+  .daily-quests-panel .goal-card { grid-template-columns:1fr; padding:6px; }
+  .daily-quests-panel .goal-medallion { display:none; }
+  .daily-quests-panel .goal-main h3 { font-size:15px; margin:0; }
+  .daily-quests-panel .goal-bottom { min-height:0; }
+  .daily-quests-panel .goal-progress { font-size:13px; }
+  .daily-quests-panel .goal-steps { margin-block:2px; }
+}
+
+@media (max-height:355px) and (orientation:landscape) and (any-pointer:coarse) {
+  .settings-panel .display-section { padding:4px; gap:5px; }
+  .display-section .setting-card { padding:4px; gap:3px; }
+  .display-section .setting-label > .fi-icon { display:none; }
+  .display-section .setting-label p { margin:1px 0 0; font-size:13px; }
+  .display-section .quality-choice .fi-icon { display:none; }
+  .display-section .ui-size-ticks { margin-top:-8px; }
+  .overlay .dialog-panel.settings-panel .panelbody { padding-block:5px 8px; }
+}
+
+/* Shared menu scale, preserving touch targets and the full model viewer. */
+.overlay .dialog-panel:not(.catalog-panel,.showroom-panel,.barracks-panel) { max-width:min(100%,700px); border-radius:17px; }
+.overlay .dialog-panel:not(.catalog-panel,.showroom-panel) .dialog-header h2 { font-size:clamp(18px,2cqw,23px); }
+.dialog-panel:not(.showroom-panel) .dialog-title-icon .fi-icon { max-width:30px; max-height:30px; }
+.overlay .catalog-panel .catalog-mode strong { font-size:16px; }
+.catalog-panel .catalog-mode .fi-icon, .catalog-panel .catalog-builder-status .fi-icon { width:25px; height:25px; }
+.catalog-panel .build-title { font-size:16px; }
+.catalog-panel .build-description, .catalog-panel .build-details { font-size:12px; }
+.catalog-panel .build-card-copy { padding-inline:8px; gap:3px; }
+.catalog-panel .build-status { font-size:11px; }
+.catalog-panel .build-card { border-radius:15px; }
+.catalog-panel .catalog-search input { font-size:16px; height:100%; min-height:0; }
+.catalog-panel .category-tab { padding-inline:clamp(3px,1cqw,12px); }
+.edit-workbench .stored-item { width:78px; --stored-art:36px; }
+@container village-ui (max-height:525px) and (min-width:700px) {
+  .edit-workbench .edit-panel .ui-button { font-size:11px; padding:2px; gap:1px; }
+  .edit-workbench .edit-panel .fi-icon { width:21px; height:21px; }
+  .edit-workbench .edit-panel { gap:4px; }
+  .edit-workbench .edit-title strong { font-size:14px; }
+}
+
+.interface-layer:has(.catalog-open:not([hidden])) .game-hud,
+.interface-layer:has(.catalog-open:not([hidden])) > .resource-bar { visibility:hidden; }
+.is-editing #modePill { display:none; }
+.placement-bar .placement-copy h2 { font-size:19px; }
+.placement-bar .placement-preview img { max-height:60px; }
+.placement-bar .placement-actions .ui-button { min-width:0; font-size:14px; padding-inline:9px; }
+@container village-ui (min-width:700px) and (max-width:820px) {
+  .catalog-panel .dialog-header { display:flex; }
+  .catalog-panel .catalog-modes { grid-template-columns:auto auto auto; }
+  .catalog-panel .catalog-mode, .catalog-panel .catalog-builder-status { padding-inline:5px; gap:3px; }
+  .catalog-panel .catalog-builder-status > span, .catalog-panel .catalog-search > .fi-icon { display:none; }
+  .catalog-panel .catalog-search { padding-inline:5px; }
+  .catalog-panel .catalog-search input { min-width:0; width:100%; }
+  .catalog-panel :is(.catalog-modes,.catalog-tools,.catalog-arrows) { gap:5px; }
+}
+@container village-ui (max-height:525px) and (min-width:700px) {
+  .edit-workbench .stored-tray { padding:5px; margin-bottom:6px; }
+  .edit-workbench .stored-item { --stored-art:28px; }
+}
+
+@container village-ui (max-width:820px) {
+  .is-editing .game-hud .map-controls { justify-self:end; margin-right:var(--safe-right,10px); }
+  .edit-workbench .stored-tray { margin-left:calc(var(--profile-size) + 8px); }
+}
+@container village-ui (max-height:525px) {
+  .edit-workbench .stored-tray-heading { margin-bottom:3px; }
+  .edit-workbench .stored-item { min-height:var(--tap,44px); }
+  .is-editing .game-hud:has(.placement-bar:not([hidden])) .map-controls { align-self:end; }
+}
+
+/* Compact utility menus. Keep the editor and the village tap scale independent. */
+.dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel,.catalog-panel) {
+  --tap:max(36px,calc(34px / var(--ui-zoom,.9)));
+  --control-shadow:inset 0 1px #fff9,0 2px var(--frame-base),0 3px 4px #10233833;
+}
+.overlay .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .dialog-header {
+  padding:5px 7px 6px 10px;
+}
+.overlay .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .dialog-header h2 {
+  font-size:clamp(17px,1.7cqw,20px);
+}
+.dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .dialog-title-icon {
+  width:auto; height:auto; background:none; border:0; box-shadow:none;
+}
+.overlay .dialog-panel .dialog-header .close-button {
+  --close-size:max(32px,calc(29px / var(--ui-zoom,.9)));
+  position:relative; width:var(--close-size); height:var(--close-size);
+  min-width:var(--close-size); min-height:var(--close-size); border-radius:9px;
+  box-shadow:inset 0 1px #fff9,0 2px var(--frame-base);
+}
+#overlay > .catalog-panel .dialog-header .close-button {
+  --close-size:max(48px,calc(44px / var(--ui-zoom,.9)));
+  border-radius:12px;
+}
+#overlay > .catalog-panel .dialog-header .close-button .fi-icon { width:29px; height:29px; }
+.overlay .dialog-panel .dialog-header .close-button .fi-icon { width:22px; height:22px; }
+@media (any-pointer:coarse) {
+  .dialog-header .close-button::after { content:""; position:absolute; inset:calc((var(--close-size) - 44px / var(--ui-zoom,.9)) / 2 - 2px); }
+}
+.dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .panelbody :is(.ui-button,.quality-choice),
+.settings-panel .settings-navigation button {
+  min-height:var(--tap); font-size:14px; gap:4px; padding:3px 7px; border-radius:9px;
+}
+.settings-panel .settings-section .quality-choice { padding-inline:2px; font-size:13px; }
+.settings-panel .quality-choice .fi-icon { display:none; }
+.settings-panel .settings-tile > .fi-icon, .friends-directory .ui-button .fi-icon { width:20px; height:20px; }
+.settings-panel .settings-section h3 { font-size:17px; }
+.settings-panel .island-settings > h4 { margin:8px 0 5px; font-size:15px; }
+.settings-panel .island-settings .island-identity { min-height:0; padding:4px 7px; }
+.settings-panel .island-identity .village-emblem { width:43px; height:42px; padding:0; }
+.settings-panel .island-identity .village-emblem :is(.crest-face,.fi-icon) { width:78%; height:78%; }
+.settings-panel .island-identity strong { font-size:17px; }
+.settings-panel .island-identity small,.settings-panel .settings-developer-actions small { font-size:12px; }
+.settings-panel .setting-label :is(h4,label),.settings-panel .audio-options h4 { font-size:16px; }
+.settings-panel .setting-label p { font-size:13px; }
+.daily-quests-panel .goal-bottom { min-height:0; }
+.daily-quests-panel .goal-main h3 { font-size:15px; }
+.daily-quests-panel .goal-progress,.daily-quests-panel .goal-status,.daily-quests-panel .daily-quest-summary { font-size:13px; }
+.daily-quests-panel .daily-quest-summary { margin-bottom:6px; padding:4px 7px; }
+.friends-directory .friends-actions { gap:6px; }
+.overlay .catalog-panel {
+  --card-width:158px; --card-height:184px; --model-height:61px;
+  --model-rise:10px; --price-font:13px; --price-icon:16px; --description-lines:2;
+}
+.catalog-panel .dialog-header { min-height:0; padding-bottom:6px; }
+.catalog-panel .catalog-modes .catalog-mode,.catalog-panel .category-tab {
+  min-height:var(--tap); padding:3px 7px; border-radius:10px;
+}
+.overlay .catalog-panel .catalog-mode strong,.catalog-panel .build-title { font-size:15px; }
+.catalog-panel .catalog-builder-status { padding:2px 5px 6px; border-radius:10px; font-size:12px; }
+.catalog-panel .catalog-builder-copy { gap:1px; }
+.catalog-panel .catalog-builder-copy strong { font-size:12px; padding-block:1px; }
+.catalog-panel .catalog-tools .catalog-search, .catalog-panel .catalog-arrows button {
+  height:var(--tap); min-height:var(--tap); border-radius:10px;
+}
+.catalog-panel .catalog-arrows button { min-width:var(--tap); width:var(--tap); }
+.catalog-panel .catalog-arrows .fi-icon { width:21px; height:21px; }
+.catalog-panel .category-tab { font-size:14px; }
+.catalog-panel .category-tabs { padding-block:4px max(7px,var(--safe-edge-bottom)); }
+@container game-viewport (max-height:550px) {
+  .overlay .catalog-panel { --card-height:166px; --model-height:48px; }
+  .catalog-panel .build-card-copy { padding-bottom:5px; gap:2px; }
+  .catalog-panel .build-details { min-height:17px; }
+  .catalog-panel .build-details .fi-icon { width:15px; height:15px; }
+  .catalog-panel .build-status { font-size:10px; }
+}
+
+@media (max-height:480px) and (orientation:landscape) {
+  .daily-quests-panel .goal-progress { flex-wrap:nowrap; gap:3px; margin-bottom:2px; }
+  .daily-quests-panel .goal-track { height:7px; }
+  .daily-quests-panel .goal-steps { gap:3px; }
+  .daily-quests-panel .goal-bottom .cost-chip .fi-icon { width:16px; height:16px; }
+  .daily-quests-panel .goal-card { padding:5px 6px; }
+}
+
+/* Compact upgrade sheets keep the resource HUD and primary actions in view. */
+@container game-viewport (max-height:490px) {
+  #overlay > .dialog-panel.building-panel .dialog-header { min-height:0; padding:4px 8px 5px 11px; }
+  #overlay > .dialog-panel.vessel-upgrade-panel .panelbody { padding:7px 9px 10px; }
+  .vessel-upgrade-panel .craft-upgrade-layout { margin-bottom:5px; gap:7px; }
+  .vessel-upgrade-panel .craft-upgrade-layout .craft-construction > img { height:80px; }
+  .vessel-upgrade-panel .craft-upgrade-layout .building-stats :is(th,td) { padding-block:3px; }
+  .vessel-upgrade-panel .craft-upgrade-layout .hq-unlocks { margin-top:5px; gap:3px; }
+  .vessel-upgrade-panel .hq-unlock-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr)); }
+  .vessel-upgrade-panel .hq-unlock-grid li {
+    grid-template-columns:28px minmax(0,1fr); grid-template-rows:auto auto;
+    gap:0 5px; justify-items:start; align-content:center; padding:3px 5px; text-align:left;
+  }
+  .vessel-upgrade-panel .hq-unlock-grid li > :is(img,svg) { grid-row:span 2; width:28px; height:28px; }
+}
+
+/* Keep the Marketplace in the HUD-safe frame and fit its offers on landscape phones. */
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  #overlay > .dialog-panel.marketplace-panel { width:min(100%,640px); max-height:100%; border-radius:17px; }
+  #overlay > .marketplace-panel .dialog-header { min-height:0; padding:5px 9px 6px 11px; }
+  .marketplace-panel .panelbody { padding:7px 9px 10px; }
+  .marketplace-panel .market-offers { margin-top:6px; gap:6px; }
+  .marketplace-panel .market-offer { padding:5px; border-radius:11px; }
+  .marketplace-panel .market-exchange { padding:4px 3px; }
+  .marketplace-panel .market-offer-actions { grid-template-rows:auto auto; gap:3px; }
+  .marketplace-panel .market-trade { min-height:max(36px,calc(36px / var(--ui-zoom,.9))); padding:3px 5px; }
+  .marketplace-panel .market-material { min-width:0; }
+  .marketplace-panel .market-material small { overflow-wrap:anywhere; }
+}
+@media (max-height:550px) and (min-width:540px) and (orientation:landscape) {
+  #overlay > .dialog-panel.marketplace-panel { width:min(100%,650px); }
+  .marketplace-panel .market-offers { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .marketplace-panel .market-offer { grid-template-columns:minmax(0,1fr); grid-template-rows:1fr auto; gap:3px; }
+  .marketplace-panel .market-offer-actions { padding-top:0; align-self:end; }
+  .marketplace-panel .market-material .fi-icon { width:34px; height:34px; }
+  .marketplace-panel .market-exchange > .fi-icon { width:17px; height:17px; }
+  .marketplace-panel .market-material strong { font-size:clamp(15px,2.3cqw,21px); }
+}
+
+@media (max-height:360px) and (min-width:540px) and (orientation:landscape),
+       (max-width:360px) and (min-height:540px) and (orientation:portrait) {
+  .marketplace-panel .market-material {
+    grid-template-columns:auto minmax(0,1fr);
+    column-gap:2px; align-items:center;
+  }
+  .marketplace-panel .market-material span { display:none; }
+  .marketplace-panel .market-material .fi-icon { grid-row:span 2; width:23px; height:23px; }
+  .marketplace-panel .market-material strong { font-size:clamp(13px,2.1cqw,18px); }
+  .marketplace-panel .market-material small { line-height:1.15; }
+  .marketplace-panel .market-offer-actions { padding-top:0; }
+}
+
+/* Smaller contextual controls leave more playable space while the editor is open. */
+.is-editing #spotActions {
+  --spot-size:max(clamp(52px,7cqw,72px),calc(44px / var(--ui-zoom,.9)));
+  --spot-icon:clamp(29px,4cqw,42px);
+  --spot-depth:6px;
+}
+/* Scale the shared menus from usable space rather than assuming every touch screen is a phone. */
+@container game-viewport (min-width:720px) and (min-height:500px) {
+  #overlay > .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) {
+    --utility-gutter:clamp(12px,1.6cqw,18px);
+    --tap:max(43px,calc(44px / var(--ui-zoom,.9)));
+    zoom:1;
+    width:min(100%,clamp(560px,72cqw,730px));
+    max-width:100%;
+    height:min(100%,clamp(415px,69cqh,550px));
+    max-height:100%;
+  }
+  #overlay > .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .dialog-header {
+    padding:8px var(--utility-gutter);
+  }
+  #overlay > .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .dialog-header h2 {
+    font-size:clamp(20px,2.4cqw,27px);
+  }
+  #overlay > .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) .panelbody {
+    padding:var(--utility-gutter);
+  }
+  #overlay > .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) :is(.panelbody .ui-button,.settings-navigation button) {
+    min-height:var(--tap);
+    font-size:clamp(15px,1.7cqw,18px);
+  }
+}
+@container game-viewport (min-width:1100px) and (min-height:680px) {
+  #overlay > .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) {
+    width:min(100%,clamp(690px,64cqw,870px));
+    height:min(100%,clamp(490px,69cqh,630px));
+  }
+}
+
+/* Desktop utility sheets sit a little higher, using the existing HUD-safe top edge. */
+@media (hover:hover) and (pointer:fine) and (min-height:580px) {
+  #overlay:has(> .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel)) {
+    padding-bottom:max(var(--safe-edge-bottom),clamp(60px,12cqh,132px));
+  }
+}
+
+/* Phone menus start as high as their actual resource counters allow. */
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  #overlay:has(> .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel)) {
+    align-items:flex-start;
+    padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
+  }
+  #overlay > .dialog-panel:is(.settings-panel,.daily-quests-panel,.friends-directory-panel,.clans-panel) {
+    translate:var(--utility-shift,0px) 0;
+  }
+}
+
+/* The clan itself is the only header. Its identity opens the profile or returns to chat. */
+.clan-profile-header-panel .dialog-title { min-width:0; flex:1; }
+.clan-profile-header-panel #paneltitle { min-width:0; max-width:100%; }
+.clan-header-button {
+  display:flex; align-items:center; gap:8px; min-height:max(40px, var(--tap, 0px));
+  max-width:100%; border:0; border-radius:9px; padding:2px 7px 2px 3px;
+  background:transparent; text-align:start;
+}
+.clan-header-button:hover { background:#eadfc477; }
+.clan-header-button:focus-visible { outline:2px solid #196684; outline-offset:2px; }
+.clan-header-button .clan-emblem { width:32px; height:32px; flex:none; }
+.clan-header-copy { display:grid; min-width:0; gap:2px; }
+.clan-header-copy strong {
+  font-size:clamp(17px,2.3cqw,24px); line-height:1.05;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.clan-header-copy small { color:#486478; font-size:clamp(11px,1.4cqw,14px); font-weight:800; line-height:1.15; }
+.clan-header-arrow {
+  flex:none; width:8px; height:8px; border:solid #2b5968; border-width:0 2px 2px 0;
+  transform:rotate(-45deg); margin-inline:3px;
+}
+.clan-header-back .clan-header-arrow { transform:rotate(135deg); }
+.clan-profile-actions { margin-top:9px; }
+/* Form labels elsewhere are block elements; emblem tiles centre their icon both ways. */
+.clan-emblems .clan-emblem-option { display:grid; place-items:center; }
+.clan-emblem-option > span[aria-hidden="true"] { display:grid; place-items:center; line-height:0; }
+.clan-emblem-option > span > .fi-icon { display:block; }
+
+@media (hover:hover) and (pointer:fine) and (min-width:900px) and (min-height:600px) {
+  #overlay > .dialog-panel.profile-overview-panel {
+    width:min(100%,clamp(650px,66cqw,845px));
+    max-width:100%;
+    max-height:min(100%,610px);
+  }
+  .profile-overview-panel .dialog-header { padding:8px 13px; }
+  .profile-overview-panel .panelbody { padding:13px 14px 16px; }
+  .profile-overview-panel .profile-overview { gap:12px; }
+  .profile-overview-panel .profile-overview-card { padding:12px; gap:9px; }
+  .profile-overview-panel .profile-overview-card :is(.player-identity,.island-identity) { min-height:64px; }
+  .profile-overview-panel .profile-overview-actions { gap:.38rem; }
+  .profile-overview-panel .profile-overview-actions .ui-button {
+    min-height:43px; padding-block:6px; font-size:clamp(15px,1.65cqw,18px);
+  }
+  .profile-overview-panel .island-overview [data-ui-action="testDefences"] { grid-column:1 / -1; }
+}
+
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  #overlay:has(> .dialog-panel.profile-overview-panel) {
+    align-items:flex-start;
+    padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
+  }
+  #overlay > .dialog-panel.profile-overview-panel { translate:var(--utility-shift,0px) 0; }
+}
+@media (max-height:500px) and (orientation:landscape), (max-width:500px) and (orientation:portrait) {
+  #overlay > .dialog-panel.profile-overview-panel { width:min(100%,clamp(525px,66cqw,565px)); max-height:100%; }
+  #overlay > .profile-overview-panel .dialog-header { min-height:0; padding:4px 8px 5px 10px; }
+  .profile-overview-panel .panelbody { padding:6px 8px 8px; }
+  .profile-overview-panel .profile-overview-card { padding:6px; gap:5px; }
+  .profile-overview-panel .profile-overview-card h3 { font-size:16px; }
+  .profile-overview-panel .profile-overview-card :is(.player-identity,.island-identity) { min-height:0; padding:4px; }
+  .profile-overview-panel .island-identity {
+    grid-template-columns:auto minmax(0,1fr); align-items:center; justify-items:start;
+    text-align:start; gap:6px;
+  }
+  .profile-overview-panel .profile-overview-card :is(.player-identity,.island-identity) strong {
+    font-size:clamp(14px,1.8cqw,17px); overflow-wrap:anywhere;
+  }
+  .profile-overview-panel .island-overview .village-emblem { width:37px; height:36px; }
+  .profile-overview-panel .island-overview .village-emblem .crest-face { width:31px; height:30px; }
+  .profile-overview-panel .island-overview .village-emblem .fi-icon { width:25px; height:25px; }
+  .profile-overview-panel .island-identity small { font-size:12px; }
+  .profile-overview-panel .profile-xp { gap:3px; font-size:13px; }
+  .profile-overview-panel .profile-xp-label { line-height:1.15; }
+  .profile-overview-panel .island-overview-stats { gap:4px; margin-bottom:0; }
+  .profile-overview-panel .island-overview-stats div { padding:3px; line-height:1.15; }
+  .profile-overview-panel .island-overview-stats dt { font-size:11px; }
+  .profile-overview-panel .island-overview-stats dd { font-size:15px; }
+  .profile-overview-panel :is(.profile-overview-actions,.profile-secondary-actions) { gap:4px; }
+  .profile-overview-panel .profile-overview-actions .ui-button {
+    justify-content:center; min-height:max(36px,calc(38px / var(--ui-zoom,.9)));
+    font-size:clamp(12px,1.7cqw,15px); padding:3px 5px; line-height:1.12; white-space:normal;
+  }
+  .profile-overview-panel .profile-overview-actions .fi-icon { width:17px; height:17px; flex:none; }
+  .profile-overview-panel .island-overview [data-ui-action="testDefences"] { grid-column:1 / -1; }
+}
+
+@media (hover:hover) and (pointer:fine) and (min-height:580px) {
+  #overlay:has(> .dialog-panel.resource-panel) {
+    align-items:flex-start;
+    padding-top:max(14px,var(--safe-edge-top),var(--resource-clearance,0px),clamp(92px,18cqh,180px));
+  }
+}
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  #overlay:has(> .dialog-panel.resource-panel) {
+    align-items:flex-start;
+    padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
+  }
+  #overlay > .dialog-panel.resource-panel { max-height:100%; translate:var(--utility-shift,0px) 0; }
+  #overlay > .resource-panel .dialog-header { min-height:0; padding:5px 8px 6px 10px; }
+}
+
+@media (max-height:360px) and (min-width:540px) and (orientation:landscape),
+       (max-width:360px) and (min-height:540px) and (orientation:portrait) {
+  #overlay > .dialog-panel.resource-panel { width:min(100%,565px); }
+}
+
+/* Keep build and vessel upgrade controls in the same HUD-safe lane as the other sheets. */
+@media (hover:hover) and (pointer:fine) and (min-height:580px) {
+  #overlay:has(> .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel)) {
+    align-items:flex-start;
+    padding-top:max(14px,var(--safe-edge-top),var(--resource-clearance,0px),clamp(56px,10cqh,104px));
+  }
+}
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  #overlay:has(> .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel)) {
+    align-items:flex-start;
+    padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
+  }
+  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel) {
+    max-height:100%; translate:var(--utility-shift,0px) 0;
+  }
+}
+@media (max-height:360px) and (min-width:540px) and (orientation:landscape),
+       (max-width:360px) and (min-height:540px) and (orientation:portrait) {
+  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel,.craft-order-panel) { width:min(100%,565px); }
+  .building-upgrade-panel .building-stage { padding:4px; }
+  .building-upgrade-panel .building-stage > img { height:clamp(65px,23cqh,98px); }
+}
+
+/* Keep the landing craft roster high, with full-height tiles in its own scroll area. */
+@media (orientation:landscape) and (max-height:550px) and (any-pointer:coarse) {
+  #overlay:has(> .craft-troop-picker) {
+    align-items:flex-start;
+    padding-top:max(var(--safe-top),var(--utility-top,calc(var(--resource-clearance,0px) - var(--visible-top-ui,0px))));
+    padding-bottom:max(var(--safe-bottom),calc(54px / var(--ui-zoom,.9)));
+  }
+  #overlay > .craft-troop-picker {
+    max-height:100%; translate:var(--utility-shift,0px) 0;
+  }
+  #overlay > .craft-troop-picker .panelbody {
+    overflow-y:auto; touch-action:pan-y; padding:8px 10px 12px;
+  }
+  .craft-troop-picker .troop-options { grid-auto-rows:max-content; }
+  .craft-troop-picker .troop-choice-art { height:clamp(96px,28cqh,116px); }
+}
+
+/* Mobile upgrades share a compact preview, stats and action layout. */
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  #overlay > .building-upgrade-panel .dialog-header { padding:4px 8px 5px 10px; gap:6px; }
+  #overlay > .building-upgrade-panel .dialog-header h2 { font-size:clamp(16px,2.3cqw,22px); }
+  #overlay > .building-upgrade-panel .panelbody { padding:6px 8px 9px; }
+  .building-upgrade-panel :is(.building-overview,.hq-upgrade-overview) {
+    grid-template-columns:minmax(0,26%) minmax(0,1fr); gap:7px;
+  }
+  .building-upgrade-panel .building-stage { padding:3px; gap:1px; border-radius:11px; }
+  .building-upgrade-panel .building-preview-label { font-size:12px; padding:2px 5px; }
+  .building-upgrade-panel .building-stage > img { width:96%; height:clamp(65px,20cqh,102px); }
+  .building-upgrade-panel .hq-upgrade-model img { height:clamp(75px,23cqh,122px); }
+  .building-upgrade-panel .building-details { gap:2px; }
+  .building-upgrade-panel .building-stats { border-spacing:0 2px; font-size:14px; line-height:1.12; }
+  .building-upgrade-panel .building-stats :is(th,td) { padding:2px 5px; }
+  .building-upgrade-panel .building-stats thead th { font-size:12px; }
+  .building-upgrade-panel .building-stats tbody th .fi-icon { width:15px; height:15px; margin-right:3px; }
+  .building-upgrade-panel .stat-gain { border-radius:6px; padding:0 4px; }
+  .building-upgrade-panel .building-upgrade-xp { padding-inline:5px; font-size:13px; line-height:1.1; }
+  .building-upgrade-panel .building-upgrade-xp .fi-icon { width:16px; height:16px; }
+  .building-upgrade-panel .hq-upgrade-details { gap:5px; }
+  .building-upgrade-panel .hq-upgrade-stats { gap:2px; font-size:14px; }
+  .building-upgrade-panel .hq-upgrade-stats > div { padding:2px 4px; }
+  .building-upgrade-panel .hq-upgrade-stats .fi-icon { width:17px; height:17px; }
+  .building-upgrade-panel .hq-storage { padding:3px 5px; gap:3px 6px; }
+  .building-upgrade-panel .hq-storage :is(h3,dd) { font-size:12px; }
+  .building-upgrade-panel .hq-storage .fi-icon { width:15px; height:15px; }
+  .building-upgrade-panel .hq-unlocks { gap:3px; }
+
+  .building-upgrade-panel .hq-upgrade-details .hq-unlocks h3 { font-size:13px; line-height:1.2; text-align:start; }
+  .building-upgrade-panel .hq-upgrade-details .hq-unlock-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr)); gap:3px;
+  }
+  .building-upgrade-panel .hq-upgrade-details .hq-unlock-grid li {
+    display:grid; width:auto; min-width:0; grid-template-columns:21px minmax(0,1fr);
+    grid-template-rows:auto auto; justify-items:start; align-items:center; align-content:center;
+    gap:0 3px; padding:2px 3px; text-align:start;
+  }
+  .building-upgrade-panel .hq-unlock-art { grid-row:span 2; width:21px; height:21px; border:0; background:none; }
+  .building-upgrade-panel .hq-unlock-art :is(img,svg) { width:21px; height:21px; }
+  .building-upgrade-panel .hq-unlock-grid strong { font-size:11px; }
+  .building-upgrade-panel .hq-unlock-grid small { font-size:10px; }
+  .building-upgrade-panel .building-upgrade { margin-top:5px; padding:4px 5px 6px; gap:5px; }
+  .building-upgrade-panel .work-option { row-gap:3px; }
+  .building-upgrade-panel .work-price { min-height:0; padding:0 2px; gap:1px 4px; font-size:12px; line-height:1.15; }
+  .building-upgrade-panel .work-price > span { gap:3px; }
+  .building-upgrade-panel .work-price .cost-chip { font-size:14px; }
+  .building-upgrade-panel .work-price .fi-icon { width:17px; height:17px; }
+  .building-upgrade-panel .building-upgrade :is(.upgrade-start,.instant-start) {
+    min-height:max(41px,calc(44px / var(--ui-zoom,.9))); padding:3px 5px;
+    border-radius:12px; font-size:clamp(14px,1.9cqw,17px);
+  }
+  .building-upgrade-panel .building-upgrade :is(.upgrade-start,.instant-start) > .fi-icon { width:19px; height:19px; }
+  .building-upgrade-panel .building-upgrade .requirement-note { font-size:12px; line-height:1.18; }
+}
+
+/* Keep each protected material visible without repeating four tall table rows. */
+.vault-upgrade-compact { display:none; }
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  .dense-upgrade-panel .vault-upgrade-full { display:none; }
+  .dense-upgrade-panel .vault-upgrade-compact { display:block; min-width:0; }
+  .vault-upgrade-reserves {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px;
+    margin:3px 0 0; font-size:12px; font-variant-numeric:tabular-nums;
+  }
+  .vault-upgrade-reserves > div { min-width:0; padding:2px 4px; border:1px solid #c0d8b6; border-radius:7px; background:#e2f0dc; }
+  .vault-upgrade-reserves dt { display:flex; align-items:center; gap:3px; font-weight:850; }
+  .vault-upgrade-reserves dt .fi-icon { width:14px; height:14px; flex:none; }
+  .vault-upgrade-reserves dd { margin:0; font-weight:950; line-height:1.12; }
+}
+@media (max-height:360px) and (min-width:540px) and (orientation:landscape),
+       (max-width:360px) and (min-height:540px) and (orientation:portrait) {
+  .dense-upgrade-panel .hq-upgrade-overview { grid-template-columns:minmax(0,21%) minmax(0,1fr); }
+  .dense-upgrade-panel .hq-upgrade-details .hq-unlock-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); }
+  .dense-upgrade-panel .hq-upgrade-details { gap:3px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .dense-upgrade-panel .building-stats { border-spacing:0 3px; }
+  .dense-upgrade-panel .building-stats :is(th,td) { padding-block:3px; }
+}
+
+@media (max-height:360px) and (min-width:540px) and (orientation:landscape),
+       (max-width:360px) and (min-height:540px) and (orientation:portrait) {
+  #overlay > .dense-upgrade-panel .panelbody { padding:4px 7px 6px; }
+  .dense-upgrade-panel .hq-upgrade-stats > div { padding-block:0; }
+  .dense-upgrade-panel .building-upgrade { margin-top:3px; }
+  .dense-upgrade-panel .hq-upgrade-details .hq-unlock-grid li { padding-block:1px; }
+  .dense-upgrade-panel .vault-upgrade-reserves { margin-top:2px; gap:2px; }
+  .dense-upgrade-panel .vault-upgrade-reserves > div { padding-block:1px; }
+}
+
+/* Desktop upgrade sheets use content-sized previews instead of scaling with the viewport. */
+@media (min-width:601px) and (hover:hover) and (pointer:fine) {
+  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel) {
+    width:min(100%,520px);
+    zoom:min(1,calc(1.20 / var(--ui-zoom,1)));
+    max-height:100%;
+  }
+  #overlay > .dialog-panel.hq-upgrade-panel {
+    width:min(100%,590px);
+  }
+  #overlay > :is(.building-upgrade-panel,.vessel-upgrade-panel) .dialog-header {
+    min-height:0; padding:4px 9px 5px 13px; gap:8px;
+  }
+  #overlay > :is(.building-upgrade-panel,.vessel-upgrade-panel) .dialog-header h2 { font-size:22px; }
+  #overlay > :is(.building-upgrade-panel,.vessel-upgrade-panel) .panelbody { padding:8px 10px 10px; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) :is(.building-overview,.hq-upgrade-overview,.craft-upgrade-layout) {
+    grid-template-columns:minmax(0,29%) minmax(0,1fr); gap:9px;
+  }
+  .building-upgrade-panel .building-stage { padding:4px; gap:2px; border-radius:12px; }
+  .building-upgrade-panel .building-preview-label { font-size:13px; padding:2px 6px; }
+  :is(.building-upgrade-panel .building-stage,.vessel-upgrade-panel .craft-upgrade-layout .craft-construction) > img {
+    height:clamp(68px,16cqh,105px);
+  }
+  .building-upgrade-panel .hq-upgrade-model img { height:clamp(85px,18cqh,128px); }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .building-stats {
+    border-spacing:0 2px; font-size:14px; line-height:1.15;
+  }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .building-stats :is(th,td) { padding:3px 5px; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .building-stats thead th { font-size:12px; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .building-stats tbody th .fi-icon { width:17px; height:17px; margin-right:3px; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .stat-gain { padding:0 4px; }
+  .building-upgrade-panel .hq-upgrade-details { gap:5px; }
+  .building-upgrade-panel .hq-upgrade-stats { gap:2px; font-size:14px; }
+  .building-upgrade-panel .hq-upgrade-stats > div { padding:2px 4px; }
+  .building-upgrade-panel .hq-upgrade-stats .fi-icon { width:18px; height:18px; }
+  .building-upgrade-panel .hq-storage { padding:3px 6px; }
+  .building-upgrade-panel .hq-upgrade-details .hq-unlocks h3 { font-size:14px; text-align:start; }
+  .building-upgrade-panel .hq-upgrade-details .hq-unlock-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr)); gap:4px;
+  }
+  .building-upgrade-panel .hq-upgrade-details .hq-unlock-grid li {
+    width:auto; padding:3px 4px; border:1px solid #a8bfae; background:#eef4e6; text-align:start;
+    grid-template-columns:24px minmax(0,1fr); justify-items:start; align-items:center; column-gap:4px;
+  }
+  .building-upgrade-panel .hq-unlock-art { grid-row:span 2; width:24px; height:24px; border:0; background:none; box-shadow:none; }
+  .building-upgrade-panel .hq-unlock-art svg { width:24px; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) :is(.building-upgrade,.building-upgrade-blocker) {
+    margin-block-start:7px; padding:5px 6px 7px; gap:4px 6px;
+  }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .work-price { min-height:0; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .work-price .cost-chip { font-size:15px; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) .work-price .fi-icon { width:19px; height:19px; }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) :is(.upgrade-start,.instant-start) {
+    min-height:max(36px,calc(36px / var(--ui-zoom,1))); padding:4px 6px; border-radius:13px; font-size:17px;
+  }
+  :is(.building-upgrade-panel,.vessel-upgrade-panel) :is(.upgrade-start,.instant-start) > .fi-icon { width:21px; height:21px; }
+}
+
+/* Match the mobile Vault upgrade footprint; short screens keep its tighter variant. */
+@media (max-width:600px), (hover:none) and (pointer:coarse), (max-height:550px) and (any-pointer:coarse) {
+  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel) {
+    width:min(100%,var(--upgrade-sheet-width,690px));
+    max-height:min(100%,var(--upgrade-sheet-height,clamp(332px,calc(5cqh + 308px),338px)));
+  }
+  .building-upgrade-panel.hq-upgrade-panel .hq-upgrade-details { gap:3px; }
+  .building-upgrade-panel.hq-upgrade-panel .hq-upgrade-stats > div { padding-block:1px; }
+  .building-upgrade-panel.hq-upgrade-panel .hq-storage { padding-block:2px; }
+  .building-upgrade-panel.hq-upgrade-panel .hq-unlock-grid li { padding-block:1px; }
+}
+@media (max-height:360px) and (min-width:540px) and (orientation:landscape),
+       (max-width:360px) and (min-height:540px) and (orientation:portrait) {
+  #overlay > .dialog-panel:is(.building-upgrade-panel,.vessel-upgrade-panel) {
+    --upgrade-sheet-width:565px;
+    --upgrade-sheet-height:327px;
+  }
+  .building-upgrade-panel.hq-upgrade-panel .hq-upgrade-stats > div { padding-block:0; }
 }

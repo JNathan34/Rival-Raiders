@@ -37,3 +37,11 @@ tests/final-renders/*.jpg
 dist/*.zip
 .wrangler/
 .dev.vars*
+
+# Private local material and experiments
+.codex-attachments/
+/Frontier-Islands/
+/Sources/
+/tests/pvp-lab/
+/tests/multiplayer-lab.mjs
+/tests/Open PvP Lab.cmd

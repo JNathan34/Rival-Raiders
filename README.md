@@ -21,9 +21,9 @@
 - **Explore the archipelago.** Upgrade the Radar, spend gold to reveal new waters and scout the islands you discover. Complete daily quests and open the daily chest for more resources.
 - **Play with friends.** Sign in with Google to open your village across devices. Add friends by username, visit their saved islands, and inspect their defenses.
 
-## The map
+## The archipelago
 
-<img src="docs/media/archipelago.webp" width="1200" alt="The map showing discovered islands and areas hidden by Radar fog">
+<img src="docs/media/archipelago.webp" width="1200" alt="The archipelago chart showing discovered islands, Radar fog and the Copperwake scouting panel">
 
 *Use the Radar to discover islands, then inspect nearby villages and outposts.*
 
@@ -37,9 +37,9 @@
 
 <img src="src/brand/icon-192.png" width="64" alt="Rival Raiders home screen icon showing a blue-helmeted raider">
 
-Open the online game and use your browser’s **Install app** or **Add to Home Screen** option. On phones, Rival Raiders plays in landscape and turns the game view sideways when the device stays locked in portrait. Phone menus use larger tap targets and scroll where needed.
+Open the online game and use your browser’s **Install app** or **Add to Home Screen** option to launch directly into fullscreen landscape on supported phones. In a browser tab, the first gameplay tap requests fullscreen landscape. On phones where the browser keeps the viewport in portrait, the game still fits a sideways landscape view.
 
-<img src="docs/media/phone-quests.webp" width="844" alt="Daily Quests showing four active objectives in the landscape mobile interface">
+<img src="docs/media/phone-quests.webp" width="844" alt="Daily Quests in the landscape mobile interface">
 
 <details>
 <summary>More screenshots</summary>
@@ -90,7 +90,7 @@ npx wrangler dev --local
 Configure the Google client ID and local origin, then open [the local game](http://localhost:8787/). [Multiplayer setup](docs/MULTIPLAYER.md)
 
 - [`src/`](src) holds game rules, rendering, models and the interface.
-- [`multiplayer/`](multiplayer) holds the Worker, friend raid rules and database migrations.
+- [`multiplayer/`](multiplayer) holds the Worker, player matchmaking, raid rules and database migrations.
 - [`dist/`](dist) holds both self-contained HTML builds. Regenerate them with `npm run build`.
 - [`tests/`](tests) holds game, interface and multiplayer checks. Run `npm test` for the offline suite.
 

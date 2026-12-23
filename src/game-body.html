@@ -2,7 +2,9 @@
 <canvas id="landscape" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Oakhaven village. Drag to explore; select a building to manage it."></canvas>
 <div id="interfaceLayer" class="interface-layer" inert>
+<span id="friendNotificationStatus" class="visually-hidden" role="status" aria-atomic="true"></span>
 <div class="game-hud" id="hudRoot">
+  <div class="blueprint-picker" id="blueprintPicker" hidden><strong role="status">Tap a building to upgrade it</strong><button type="button" class="ui-button" id="cancelBlueprintPicker">Cancel</button></div>
   <header class="hud-top">
     <div class="village-corner">
       <button class="village-plaque" id="villageHome" aria-label="Open Oakhaven player and island profile" aria-haspopup="dialog">
@@ -10,9 +12,10 @@
         <span class="village-copy"><strong id="villageName">Oakhaven</strong><span class="village-username" id="playerUsername">Player</span></span>
       </button>
       <div class="hud-utilities">
-        <button class="utility-button" id="settingsButton" aria-label="Settings" title="Settings"><span data-icon="settings" data-icon-size="32"></span></button>
-        <button class="utility-button" id="objectivesButton" aria-label="Daily quests" title="Daily quests"><span data-icon="flag" data-icon-size="32"></span><i class="notification-dot" id="goalDot" hidden></i></button>
-        <button class="utility-button" id="friendsButton" aria-label="Friends" aria-haspopup="dialog" title="Friends"><span data-icon="friends" data-icon-size="32"></span></button>
+        <button class="utility-button" id="settingsButton" aria-label="Settings" title="Settings"><span class="utility-face"><span data-icon="settings" data-icon-size="32"></span></span></button>
+        <button class="utility-button" id="objectivesButton" aria-label="Daily quests" title="Daily quests"><span class="utility-face"><span data-icon="flag" data-icon-size="32"></span><i class="notification-dot" id="goalDot" hidden></i></span></button>
+        <button class="utility-button" id="friendsButton" aria-label="Friends" aria-haspopup="dialog" title="Friends"><span class="utility-face"><span data-icon="friends" data-icon-size="32"></span><span id="friendsBadge" class="social-badge" aria-hidden="true" hidden></span></span></button>
+        <button class="utility-button" id="clansButton" aria-label="Clans" aria-haspopup="dialog" title="Clans" hidden><span class="utility-face"><span data-icon="shield" data-icon-size="32"></span></span></button>
       </div>
       <div class="status-row"><span class="mode-pill" id="modePill" hidden>Editing layout</span><span class="mode-pill" id="sandboxPill" hidden>Creative</span></div>
     </div>
@@ -22,7 +25,6 @@
     <button type="button" class="dock-button daily-chest-button" id="dailyRewardButton" aria-label="Daily reward" aria-haspopup="dialog" title="Daily reward"><span data-icon="dailyChest" data-icon-size="56"></span><i class="notification-dot" id="dailyRewardDot" aria-hidden="true" hidden></i></button>
   </nav>
   <nav class="map-controls" aria-label="Island navigation">
-    <button type="button" class="map-action reinforce-shortcut" id="reinforceHome" aria-label="Reinforce landing craft" aria-haspopup="dialog" title="Reinforce landing craft" hidden><span data-icon="addTroops" data-icon-size="36"></span></button>
     <button class="map-button map-action" id="overviewButton" aria-label="Map" aria-controls="archipelago" aria-expanded="false"><span data-icon="map" data-icon-size="40"></span><strong>Map</strong></button>
   </nav>
   <section class="placement-bar" id="placementBar" aria-label="Building placement" hidden></section>
@@ -31,27 +33,35 @@
     <div class="spot-actions" id="spotActions" role="group" aria-label="Selected object actions"></div>
   </div>
   <section class="edit-workbench" id="editWorkbench" aria-label="Village layout editor" hidden>
-    <div class="stored-tray" id="storedTray" hidden></div>
+    <div class="stored-tray" id="storedTray" role="region" aria-labelledby="storedTrayTitle" hidden inert></div>
     <div class="edit-panel">
       <div class="layout-tools" id="layoutTools" role="group" aria-label="Layout tools">
         <button type="button" class="ui-button edit-build" id="editBuild" aria-haspopup="dialog"><span data-icon="build" data-icon-size="38"></span><span>Build</span></button>
         <button type="button" class="ui-button primary" data-ui-action="editPaths" data-ui-arg="" aria-pressed="true"><span data-icon="move" data-icon-size="38"></span><span>Buildings</span></button>
-        <button type="button" class="ui-button" data-ui-action="editPaths" data-ui-arg="draw" aria-pressed="false"><span data-icon="drawPath" data-icon-size="38"></span><span>Draw path</span></button>
-        <button type="button" class="ui-button" data-ui-action="editPaths" data-ui-arg="erase" aria-pressed="false"><span data-icon="erasePath" data-icon-size="38"></span><span>Erase path</span></button>
+        <button type="button" class="ui-button" data-ui-action="editPaths" data-ui-arg="draw" aria-pressed="false"><span data-icon="drawPath" data-icon-size="38"></span><span>Paths</span></button>
+        <button type="button" class="ui-button" data-ui-action="editPaths" data-ui-arg="trees" aria-pressed="false"><span data-icon="tree" data-icon-size="38"></span><span>Trees &amp; rocks</span></button>
+        <button type="button" class="ui-button" data-ui-action="editPaths" data-ui-arg="quickClear" aria-pressed="false"><span data-icon="clearTerrain" data-icon-size="38"></span><span>Quick Clear</span></button>
+        <button type="button" class="ui-button edit-storage" id="layoutStorage" aria-controls="storedTray" aria-expanded="false" hidden>
+          <span data-icon="stash" data-icon-size="30"></span><span>Storage</span>
+        </button>
       </div>
       <div class="edit-toolbar" id="editToolbar">
-        <div class="edit-title"><strong>Village layout</strong><small id="editHelp">Drag buildings to rearrange</small></div>
+        <div class="edit-title"><strong>Village layout</strong><small id="editHelp" aria-live="polite">Drag buildings to rearrange</small></div>
         <div class="edit-actions" role="group" aria-label="Layout changes">
           <button type="button" class="ui-button edit-icon-only" id="editUndo" data-ui-action="undo" aria-label="Undo last layout change" title="Undo" disabled><span data-icon="undo" data-icon-size="33"></span></button>
           <button type="button" class="ui-button edit-icon-only" id="editRedo" data-ui-action="redo" aria-label="Redo layout change" title="Redo" disabled><span data-icon="redo" data-icon-size="33"></span></button>
           <button type="button" class="ui-button" data-ui-action="stashAll" aria-label="Store all buildings except the Headquarters"><span data-icon="stash" data-icon-size="36"></span><span>Store all</span></button>
-          <button type="button" class="ui-button" data-ui-action="cancelEdit" aria-label="Cancel layout editing"><span data-icon="close" data-icon-size="33"></span><span>Cancel</span></button>
-          <button type="button" class="ui-button primary" id="editSave" data-ui-action="applyEdit" aria-label="Save village layout"><span data-icon="check" data-icon-size="36"></span><span>Save</span></button>
+          <button type="button" class="ui-button primary" id="useBaseLayout" data-ui-action="applyBaseLayout" hidden><span data-icon="check" data-icon-size="36"></span><span>Use layout</span></button>
+          <button type="button" class="ui-button primary" id="exitLayoutEditor" data-ui-action="cancelEdit" aria-label="Finish layout editing"><span data-icon="check" data-icon-size="36"></span><span>Done</span></button>
         </div>
       </div>
     </div>
-    <p class="visually-hidden" id="pathKeyboardHelp">Use the arrow keys to move the path cursor and Enter to apply the selected tool.</p>
+    <p class="visually-hidden" id="pathKeyboardHelp">Use the arrow keys to move the tile cursor and Enter to apply the selected tool.</p>
   </section>
+  <aside id="layoutPicker" class="layout-picker" aria-labelledby="layoutPickerLabel" hidden>
+    <h2 id="layoutPickerLabel">Paths</h2>
+    <div class="layout-picker-options" id="layoutPickerOptions"></div>
+  </aside>
 </div>
 <section class="archipelago" id="archipelago" aria-labelledby="chartTitle" hidden>
   <canvas id="chartSea" aria-hidden="true"></canvas>
@@ -63,10 +73,23 @@
       <p id="chartRadar"></p>
       <div class="scout-rewards" id="scoutRewards" hidden></div>
     </div>
+    <div class="chart-player">
+      <button id="chartProfile" aria-label="Player profile" aria-haspopup="dialog"><span class="village-emblem" id="mapEmblem"><span class="crest-face" id="mapCrest"></span><span class="village-rank" id="mapLevel"></span></span><strong id="mapPlayer"></strong></button>
+      <button id="chartRank" aria-haspopup="dialog"><span id="mapRankBadge" aria-hidden="true"></span><span id="mapMedals"></span><span id="mapRank"></span></button>
+    </div>
+    <button type="button" class="ui-button chart-activity-button" id="chartActivityButton" aria-label="Activity Log"
+      title="Activity Log" aria-haspopup="dialog"><span data-icon="journal" data-icon-size="34"></span></button>
   </header>
+  <div class="chart-loadout">
+    <button id="medalChest"><span class="supply-icon"><span data-icon="supplyCrate" data-icon-size="44"></span><strong id="crateCount"></strong></span><span id="chestProgress"></span></button>
+    <div id="crateHint" role="status" hidden></div>
+    <section class="scout-troops" id="mapTroops" aria-label="Troops available for attack"></section>
+  </div>
   <aside class="chart-details" id="chartDetails" aria-label="Chart selection" hidden></aside>
   <div id="scoutHud" class="scout-hud" hidden>
-    <section class="scout-stats" id="scoutStats" aria-label="Selected building stats" hidden></section>
+    <div class="building-label" id="scoutStats" role="status" hidden></div>
+    <div class="spot-actions" id="outpostActions" role="group" aria-label="Selected building actions" hidden></div>
+    <nav id="outpostEditDock" class="village-dock" aria-label="Resource base actions" hidden><button type="button" class="dock-button build-primary" id="outpostEditButton" aria-label="Edit resource base layout"><span data-icon="edit" data-icon-size="56"></span><strong>Edit</strong></button></nav>
     <footer class="scout-footer" id="scoutFooter">
       <section class="scout-troops" id="scoutTroops" aria-label="Troops available for attack"></section>
       <nav class="scout-command" aria-label="Scout actions">
@@ -81,12 +104,12 @@
   </div>
   <p class="visually-hidden" id="chartStatus" role="status"></p>
   <nav class="map-controls chart-controls" id="cameraControls" aria-label="Archipelago navigation">
-    <button type="button" class="map-action reinforce-shortcut" id="reinforceMap" aria-label="Reinforce landing craft" aria-haspopup="dialog" title="Reinforce landing craft" hidden><span data-icon="addTroops" data-icon-size="36"></span></button>
     <button class="map-button map-action" id="centreButton" aria-label="Return home"><span data-icon="home" data-icon-size="34"></span><strong>Home</strong></button>
   </nav>
 </section>
 <section class="battlefield" id="battlefield" role="dialog" aria-modal="true" aria-labelledby="battleTitle" hidden>
   <canvas id="battleCanvas" tabindex="0" aria-label="Battlefield. Drag or use arrow keys to pan. Pinch, scroll or press plus or minus to zoom."></canvas>
+  <div class="building-label" id="battleBuildingLabel" role="status" hidden></div>
   <header class="battle-head">
     <div class="battle-title">
       <span class="battle-site-level" id="battleSiteLevel" title="Enemy level"></span>
@@ -97,7 +120,7 @@
       <div id="battleFee" class="battle-fee"></div>
     </div>
     <div class="battle-clock" id="battleClock">
-      <span>Time left</span><time id="battleTime" aria-label="Time remaining"></time>
+      <span id="battleClockLabel">Time left</span><time id="battleTime" aria-label="Time remaining"></time>
     </div>
     <div class="battle-orders">
       <button type="button" class="ui-button battle-exit" id="battleRetreat">
@@ -106,13 +129,9 @@
       <button type="button" class="ui-button battle-speed" id="battleSpeed" aria-pressed="false" hidden>
         <span data-icon="raidSpeed" data-icon-size="20"></span><span id="battleSpeedLabel">1×</span>
       </button>
+      <button type="button" class="ui-button battle-pause" id="battlePause" aria-pressed="false" hidden>Pause</button>
     </div>
   </header>
-  <aside class="battle-inspect" id="battleInspect" hidden>
-    <strong id="battleInspectName"></strong><span id="battleInspectLevel"></span>
-    <progress id="battleInspectHealth" aria-label="Building health" max="100"></progress>
-    <span id="battleInspectStats" class="battle-inspect-stats"></span>
-  </aside>
   <div class="battle-tray" id="battleTray">
     <p id="battleHint" role="status"></p>
     <div id="battleLanes" aria-label="Landing zones"></div>
@@ -131,8 +150,30 @@
     </div>
   </div>
   <div class="battle-result" id="battleResult" hidden></div>
+  <div class="battle-replay-bar" id="battleReplayBar" role="group" aria-label="Battle replay controls" hidden>
+    <div class="battle-replay-actions">
+      <button type="button" class="replay-skip" id="battleReplayBack" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg><span aria-hidden="true">10</span></button>
+      <button type="button" class="replay-play" id="battleReplayPlay" aria-label="Pause" data-replay-mode="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="replay-mode-play" d="M8 4v16l12-8z"/><path class="replay-mode-pause" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path class="replay-mode-restart" d="M4 10a8 8 0 1 1 1 8M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="visually-hidden" id="battleReplayPlayLabel">Pause</span></button>
+      <button type="button" class="replay-skip replay-forward" id="battleReplayForward" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg><span aria-hidden="true">10</span></button>
+    </div>
+    <div class="battle-replay-track">
+      <time id="battleReplayElapsed" aria-label="Elapsed time">0:00</time>
+      <div class="battle-replay-scrubber">
+        <div id="battleReplayMarks" class="battle-replay-marks" aria-hidden="true"></div>
+        <input type="range" id="battleReplaySeek" min="0" max="0" value="0" aria-label="Replay position">
+      </div>
+      <time id="battleReplayDuration" aria-label="Total duration">0:00</time>
+    </div>
+    <div class="battle-replay-speed">
+      <select id="battleReplayRate" aria-label="Replay speed" title="Playback speed">
+        <option value="0.5">0.5&times;</option><option value="1">1&times;</option><option value="2">2&times;</option><option value="3">3&times;</option>
+      </select>
+    </div>
+  </div>
 </section>
 <div class="resource-bar" id="resources" aria-label="Village resources"></div>
+<span id="gameFps" title="Rate of game frames actually drawn" hidden>FPS: idle</span>
+<ul id="boostEffects" class="boost-effects" aria-label="Active boosts" hidden></ul>
 <div class="overlay" id="overlay" hidden>
   <section class="dialog-panel" id="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="paneltitle" tabindex="-1">
     <header class="dialog-header">
@@ -157,7 +198,7 @@
     <footer class="dialog-footer" id="dialogFooter" hidden></footer>
   </section>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" aria-hidden="true"></div>
 <aside class="quest-notice" id="questNotice" aria-hidden="true" hidden>
   <span class="quest-notice-art"><span data-icon="flag" data-icon-size="30"></span><span data-icon="check" data-icon-size="17"></span></span>
   <div class="quest-notice-copy"><strong id="questNoticeTitle"></strong><span id="questNoticeDetail"></span></div>
@@ -169,7 +210,14 @@
   <canvas class="travel-cloud-right" width="1" height="1"></canvas>
 </div>
 <span class="visually-hidden" id="resourceStatus" role="status"></span>
+<span class="visually-hidden" id="toastStatus" role="status" aria-atomic="true"></span>
 <span class="visually-hidden" id="questNoticeStatus" role="status"></span>
+<dialog id="idlePrompt" class="device-pause-panel idle-prompt" aria-labelledby="idlePromptTitle" aria-describedby="idlePromptMessage">
+  <h2 id="idlePromptTitle">Still playing?</h2>
+  <p id="idlePromptMessage">Your raid protection is about to end.</p>
+  <p id="idlePromptError" role="status" hidden></p>
+  <div class="device-pause-actions"><button type="button" class="ui-button primary" id="idleContinue" autofocus>Keep playing</button></div>
+</dialog>
 <div id="devicePause" class="device-pause" hidden>
   <section class="device-pause-panel" role="alertdialog" aria-modal="true" aria-labelledby="devicePauseTitle" aria-describedby="devicePauseMessage">
     <h2 id="devicePauseTitle">Game paused</h2>
@@ -198,3 +246,8 @@
     </div>
   </div>
 </div>
+<aside class="game-update" id="gameUpdateNotice" aria-label="Game update" hidden>
+  <p id="gameUpdateStatus" role="status"></p>
+  <button class="ui-button primary" type="button" id="gameUpdateReload">Reload</button>
+  <button class="ui-button" type="button" id="gameUpdateLater">Later</button>
+</aside>

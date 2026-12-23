@@ -32,6 +32,7 @@ const ArchipelagoArt=(()=>{
     wash.addColorStop(.44,scouting?'#278f9f':'#146b83');
     wash.addColorStop(1,scouting?'#155e7a':'#103b5e');
     ctx.fillStyle=wash;ctx.fillRect(0,0,w,h);
+    if(zoom<=.18)return; // Ripples have zero opacity and wildlife is already below its visibility threshold.
     const pattern=waterPattern(ctx);
     if(!pattern)return;
     // Anchor the ripples to the same world coordinates as islands and clouds.
@@ -44,10 +45,20 @@ const ArchipelagoArt=(()=>{
     ctx.restore();
     if(qualityMode!=='low')drawSeaWildlife(ctx,w,h,view,scouting,seconds);
   }
-  function contour(seed,rx,ry){
-    const points=Array.from({length:20},(_,i)=>{
-      const a=i*Math.PI/10,edge=.94+.15*wave(seed,i)+.085*Math.sin(a*3+wave(seed,41)*6.28);
-      return [Math.cos(a)*rx*edge+Math.sin(a*2)*rx*.085,Math.sin(a)*ry*edge+Math.cos(a*3)*ry*.065];
+  const coastProfiles=[
+    [1.02,.72,.60,.98,1.06,.79,.82,1.03], // Split cape and inlet
+    [1.06,.84,.68,.57,.86,1.10,.96,1.02], // Long crescent
+    [.92,.99,.76,1.08,.74,1.04,.78,1.01], // Ragged headlands
+    [1.07,.83,.90,.83,1.06,.79,.73,.87], // Narrow bar
+    [.89,1.09,1.04,.88,.89,.96,1.06,.77], // Broad shelf
+    [1.02,1.10,.72,.94,1.02,.57,.71,.87] // Two lobes
+  ];
+  function contour(seed,rx,ry,profile=coastProfiles[seed%coastProfiles.length]){
+    const offset=wave(seed,1,81)*profile.length;
+    const points=Array.from({length:28},(_,i)=>{
+      const a=i*Math.PI/14,index=offset+i*profile.length/28,part=Math.floor(index),mix=index-part;
+      const edge=profile[part%profile.length]*(1-mix)+profile[(part+1)%profile.length]*mix+(wave(seed,i,82)-.5)*.14;
+      return [Math.cos(a)*rx*edge,Math.sin(a)*ry*edge];
     });
     const path=new Path2D();
     const [lastX,lastY]=points.at(-1),[firstX,firstY]=points[0];
@@ -59,53 +70,72 @@ const ArchipelagoArt=(()=>{
     path.closePath();
     return path;
   }
-  function coast(ctx,x,y,rx,ry,seed,scouting=false){
-    const path=contour(seed,rx,ry);
-    ctx.save();ctx.translate(x,y);
+  const grassInset={x:-.018,y:-.072,width:.91,height:.87};
+  const islandTerrains={
+    grove:{grass:['#8cd060','#58aa55','#358153'],sand:'#f6d8a0',shade:'#bf9d61',cliff:['#87734b','#bda06c','#d6b982'],plant:'tree',path:'#d9b878'},
+    cay:{grass:['#bdcf69','#87a94d','#64843f'],sand:'#fee3ae',shade:'#d5aa62',cliff:['#a58055','#ceb07b','#ecd094'],plant:'palm',path:'#d9b878'},
+    shelf:{grass:['#afb68b','#83a477','#617c63'],sand:'#e7d4a4',shade:'#b7a282',cliff:['#7e7568','#a89f87','#c9c1aa'],plant:'shrub',path:'#c8b9a2'},
+    basalt:{grass:['#93a16b','#738950','#566a43'],sand:'#c8aa7f',shade:'#a17c66',cliff:['#4f5556','#686a67','#949286'],plant:'rock',path:'#ac824e'},
+    frost:{grass:['#eaf3dd','#bbd3be','#88afaa'],sand:'#e4eadc',shade:'#a9c1b5',cliff:['#657f81','#95afb0','#c3d8d3'],plant:'shrub',path:'#c9d7cc'}
+  };
+  function terrainFor(site){
+    if(site.kind==='home'||site.resource==='wood')return islandTerrains.grove;
+    if(site.resource==='stone')return islandTerrains.shelf;
+    if(site.resource==='iron')return islandTerrains.basalt;
+    const seed=Math.abs(site.seed||0);
+    if(site.y<-1500-wave(seed,47)*2000)return islandTerrains.frost;
+    return [islandTerrains.grove,islandTerrains.cay,islandTerrains.shelf,islandTerrains.basalt][seed%4];
+  }
+  function coast(ctx,path,rx,ry,seed,terrain){
+    ctx.save();
     for(const [factor,color] of [[1.22,'#61dfcd21'],[1.112,'#8fefd14f'],[1.042,'#d0fffaba']]){
       ctx.save();ctx.scale(factor,factor);ctx.fillStyle=color;ctx.fill(path);ctx.restore();
     }
-    ctx.translate(0,ry*.032);ctx.fillStyle='#877a55';ctx.fill(path);ctx.translate(0,-ry*.032);
+    ctx.translate(0,ry*.074);ctx.fillStyle=terrain.cliff[0];ctx.fill(path);ctx.translate(0,-ry*.074);
     const sand=ctx.createLinearGradient(-rx,-ry,rx,ry);
-    sand.addColorStop(0,'#d1b477');sand.addColorStop(.65,'#f5dba0');sand.addColorStop(1,'#e4c486');
+    sand.addColorStop(0,terrain.shade);sand.addColorStop(.65,terrain.sand);sand.addColorStop(1,terrain.shade);
     ctx.fillStyle=sand;ctx.fill(path);
-    ctx.save();ctx.translate(-rx*.018,-ry*.072);ctx.scale(.91,.87);
+    ctx.save();ctx.translate(rx*grassInset.x,ry*grassInset.y);ctx.scale(grassInset.width,grassInset.height);
     const grass=ctx.createLinearGradient(-rx,-ry,rx,ry);
-    grass.addColorStop(0,'#80b94c');grass.addColorStop(.6,'#9ac951');grass.addColorStop(1,'#68973a');
+    grass.addColorStop(0,terrain.grass[0]);grass.addColorStop(.6,terrain.grass[1]);grass.addColorStop(1,terrain.grass[2]);
     ctx.fillStyle=grass;ctx.fill(path);
     ctx.clip(path);
-    for(let i=0;i<(scouting?450:90);i++){
+    for(let i=0;i<110;i++){
       const px=(wave(seed,i,7)*2-1)*rx,py=(wave(seed,i,9)*2-1)*ry;
       ctx.fillStyle=i%3?'#518a3552':'#def58c58';
       ctx.beginPath();ctx.ellipse(px,py,rx*(.003+wave(seed,i,13)*.012),ry*.011,0,0,Math.PI*2);ctx.fill();
     }
     ctx.restore();ctx.restore();
   }
-  const enemyBase=site=>site.kind==='friend'||site.kind==='ai'&&!state.archipelago.camps[site.id]?.owned||
+  const enemyBase=site=>site.kind==='friend'||site.kind==='rival'||site.kind==='ai'&&!state.archipelago.camps[site.id]?.owned||
     site.kind==='resource'&&!state.archipelago.outposts[site.id]?.owned;
-  function sprite(ctx,type,level,x,y,scaleFactor,enemy,rotation){
-    const m=modelSprite(type,level,'full',3,{enemy:enemy&&type==='hq',rotation});
+  function sprite(ctx,type,level,x,y,scaleFactor,enemy,sample=3,outpost=false){
+    const m=modelSprite(type,level,'full',sample,{enemy:enemy&&type==='hq',outpost});
     ctx.drawImage(m.cv,x+m.x*scaleFactor,y+m.y*scaleFactor,m.w*scaleFactor,m.h*scaleFactor);
   }
   const islandCache=new Map();
-  const sectors=[chartHomeSector,...archipelagoRegions];
-  const sitesBySector=new Map(sectors.map(sector=>[sector.id,[]]));
-  for(const site of archipelagoSites)sitesBySector.get(site.region||'home').push(site);
-  for(const [i,sector] of sectors.entries()){
-    const decorations=sector.id==='home'
-      ? [[-224,51,31],[-79,-129,34],[109,95,27],[65,174,21],[188,11,24],[-69,100,19]]
-      : [[-182,88,i%3===0?53:32],[119,143,25],[-20,-141,19],[37,-57,25]];
-    for(const [j,[x,y,radius]] of decorations.entries()){
-      const seed=805+i*4+j,spread=i===0?0:16;
-      sitesBySector.get(sector.id).push({id:sector.id+'-islet-'+j,kind:'islet',
-        x:sector.x+x+(wave(seed,26)-.5)*spread,y:sector.y+y+(wave(seed,27)-.5)*spread,radius,seed});
+  const islandPixelBudget=10_000_000;
+  let islandPixels=0,shorePickContext;
+  const sitesBySector=new Map(chartActiveSectors.map(sector=>[sector.id,[]]));
+  for(const site of archipelagoSites)sitesBySector.get(site.mapRegion??site.region??'home').push(site);
+  for(const rock of chartRockFormations)if(!rock.retired)sitesBySector.get(rock.region||'home').push(rock);
+  for(const [i,sector] of [chartHomeSector,...archipelagoRegions].entries()){
+    if(sector.retired)continue;
+    const count=sector.id==='home'?5:1+Math.floor(wave(i,87)**1.4*5);
+    for(let j=0;j<count;j++){
+      const seed=805+i*6+j,radius=13+wave(seed,86)**1.7*54;
+      for(let attempt=0;attempt<17;attempt++){
+        const [x,y]=chartSpreadPoint(sector,seed,attempt,radius*.73+18);
+        if(chartClearance(x,y,radius*.8,radius*.53)<.91)continue;
+        chartOccupied.push({x,y,rx:radius*.8,ry:radius*.53});
+        const kind=wave(seed,89)<.20?'rocks':'islet';
+        sitesBySector.get(sector.id).push({id:sector.id+'-islet-'+j,region:sector.id==='home'?undefined:sector.id,kind,x,y,radius,seed});
+        break;
+      }
     }
   }
 
-  function islandSize(site){
-    const rx=site.kind==='home'?102:site.radius??(48+wave(site.seed,4)*24);
-    return {rx,ry:rx*(site.kind==='home'?.51:.47+.15*wave(site.seed,5))};
-  }
+  const islandSize=chartIslandDimensions;
 
   const homeRoutes=[['gull',-3,-108,59,23,20,2],['gull',137,32,25,32,17,2],
     ['fish',134,-65,33,17,15,5],['turtle',-135,43,31,22,34,1]];
@@ -174,81 +204,182 @@ const ArchipelagoArt=(()=>{
     ctx.restore();
   }
 
-  function paintIsland(ctx,site,camp,enemy){
-    const {seed}=site,{rx,ry}=islandSize(site),kind=camp?'village':site.kind,home=kind==='home';
-    coast(ctx,0,0,rx,ry,seed);
-    const details=[];
-    for(let i=0;i<(home?25:kind==='islet'?Math.round(rx*.31):17);i++){
-      const angle=wave(seed,i,35)*Math.PI*2;
-      const radius=(kind==='islet'?.17:.52)+wave(seed,i,36)*(kind==='islet'?.53:.29);
-      const x=Math.cos(angle)*radius*rx,y=Math.sin(angle)*radius*ry;
-      if(kind!=='islet'&&y>0&&Math.abs(x)<rx*.55)continue;
-      const type=(i+seed)%7===0?'rock':i%5===0?'palm':'tree';
-      details.push([type,1+(i+seed)%3,x,y,.29+wave(seed,i,38)*.22,y]);
+  function paintRocks(ctx,site,{rx,ry}){
+    const shelf=contour(site.seed,rx,ry);
+    for(const [scale,fill] of [[1.24,'#62dec83a'],[1.09,'#b0ebd68f'],[1,'#978e70']]){
+      ctx.save();ctx.scale(scale,scale);ctx.fillStyle=fill;ctx.fill(shelf);ctx.restore();
     }
-    function place(type,level,x,y,mag){
-      // Meshes are anchored to the back corner. Centre their footprints on land.
-      details.push([type,level,x,y-types[type].size*16*mag,mag,y+types[type].size*16*mag]);
+    const profile=[[-.89,.11],[-.67,-.12],[-.48,-.37],[-.22,-.05],[.19,-.29],[.58,-.11],[.89,.27]];
+    for(const [i,[x,y]] of profile.entries()){
+      const size=(rx/29)*(.53+wave(site.seed,i,33)*.44);
+      sprite(ctx,'rock',1+(i+site.seed)%3,x*rx,y*ry,size,false);
     }
-    if(kind==='village'){
-      for(const [x,y] of [[-14,-10],[15,2],[-11,13]])place('cottage',2,x,y,.28);
-    }
-    if(kind!=='village'&&kind!=='islet'){
-      place('hq',13,0,3,home?.5:.38);
-      if(home){
-        place('tower',1,-37,13,.32);
-        place('cottage',2,34,15,.34);
-      }
-    }
-    details.sort((a,b)=>a[5]-b[5]);
-    for(const [type,level,x,y,mag] of details)sprite(ctx,type,level,x,y,mag,enemy);
   }
 
-  function islandImage(site){
+  function islandRelief(ctx,x,y,width,height,terrain,seed){
+    const [shadow,side,crest]=terrain.cliff;
+    const lip=width*(.26+wave(seed,20)*.19);
+    poly(ctx,[[x-width*.5,y],[x-lip,y-height*.76],[x+width*.25,y-height],[x+width*.52,y-height*.15],[x+width*.24,y+height*.14]],shadow);
+    poly(ctx,[[x-width*.5,y],[x-lip,y-height*.76],[x+width*.25,y-height],[x+width*.17,y-height*.35],[x-width*.13,y-height*.16]],crest);
+    poly(ctx,[[x-width*.5,y],[x-width*.13,y-height*.16],[x+width*.17,y-height*.35],[x+width*.52,y-height*.15],[x+width*.24,y+height*.14]],side);
+  }
+
+  function islandIndustry(ctx,site,x,y,rx,ry,terrain){
+    if(site.resource==='wood'){
+      ctx.lineCap='round';ctx.lineWidth=rx*.03;ctx.strokeStyle='#765947';
+      for(let i=0;i<3;i++){
+        const y0=y+i*rx*.032;
+        ctx.beginPath();ctx.moveTo(x-rx*.16,y0-rx*.034);ctx.lineTo(x,y0);ctx.stroke();
+        ctx.beginPath();ctx.fillStyle='#e7b275';ctx.ellipse(x,y0,rx*.02,rx*.015,0,0,2*Math.PI);ctx.fill();
+      }
+    }else{
+      for(let i=0;i<3;i++)islandRelief(ctx,x+rx*(i-1)*.13,y+ry*(i%2)*.12,rx*.18,rx*(.081+i*.017),terrain,site.seed+i);
+      if(site.resource==='iron'){
+        ctx.strokeStyle='#c79158';ctx.lineWidth=rx*.015;
+        for(const offset of [-.019,.020]){
+          ctx.beginPath();ctx.moveTo(x-rx*.15,y+rx*offset);ctx.lineTo(x+rx*.15,y+rx*(offset+.087));ctx.stroke();
+        }
+      }
+    }
+  }
+
+  const mapTowerScale=.36;
+  const towerLevel=(site,tier)=>state.archipelago.outposts[site.id]?.layout?.find(b=>b.type==='hq')?.l??archipelagoCommandLevel(tier);
+  function paintIsland(ctx,site,camp,enemy,density,tier){
+    const {seed}=site,{rx,ry}=islandSize(site),kind=camp?'village':site.kind,home=kind==='home';
+    if(kind==='rocks'){paintRocks(ctx,site,{rx,ry});return;}
+    const terrain=terrainFor(site),profile=home?4:site.resource==='wood'?5:site.resource==='stone'?2:site.resource==='iron'?3:seed%coastProfiles.length;
+    const path=contour(seed,rx,ry,coastProfiles[profile]);
+    coast(ctx,path,rx,ry,seed,terrain);
+    const picker=shorePickContext??=(document.createElement('canvas').getContext('2d'));
+    const onGrass=(x,y)=>picker.isPointInPath(path,(x-rx*grassInset.x)/grassInset.width,(y-ry*grassInset.y)/grassInset.height);
+    const details=[],plots=[];
+    function place(type,level,x,y,mag){
+      if(!onGrass(x,y)){x*=.66;y*=.66;}
+      const footprint=types[type].size*mag;
+      plots.push({x,y,footprint});
+      details.push([type,level,x,y-footprint*16,mag,y+footprint*16]);
+    }
+    const flank=wave(seed,55)<.5?-1:1;
+    if(kind==='village'){
+      for(const [i,[x,y]] of [[-.28,-.21],[.34,.13],[-.14,.41]].entries()){
+        if(i===2&&seed%2===0)continue;
+        place('cottage',1+(seed+i)%3,x*rx*flank,y*ry,.22+rx*.0008);
+      }
+    }else if(home){
+      place('hq',tier,0,3,.49);
+      place('tower',1,-43,13,.31);
+      place('cottage',2,41,15,.33);
+    }else if(kind==='resource'){
+      place(outpostProducers[site.resource],Math.max(1,Math.floor(tier/3)),rx*.21*flank,ry*.15,.34);
+      place('hq',towerLevel(site,tier),-rx*.31*flank,-ry*.16,mapTowerScale);
+    }else if(kind==='rival'){
+      place('hq',tier,0,-ry*.08,.34);
+      place('tower',Math.max(1,Math.floor(tier/3)),-rx*.53,ry*.28,.21);
+      place('cottage',2,rx*.50,ry*.24,.22);
+    }else if(kind==='ai'){
+      const hqX=flank*rx*(wave(seed,56)*.26);
+      place('hq',headquartersTier(Math.ceil(tier*.84)),hqX,-ry*.04,.24+rx*.0011);
+      if(rx>53)place(tier>=5&&seed%2?'mortar':'tower',Math.max(1,Math.floor(tier/3)),-rx*.41*flank,ry*.28,.20);
+    }
+    const rocky=terrain===islandTerrains.basalt||terrain===islandTerrains.frost||terrain===islandTerrains.shelf;
+    if(rocky||rx>65)for(let i=0;i<(rocky?4:2);i++){
+      const x=rx*(i-1.5)*.24*flank,y=ry*(-.57+.15*wave(seed,i,65));
+      if(onGrass(x,y))islandRelief(ctx,x,y,rx*(.15+.18*wave(seed,i,68)),rx*(rocky?.10:.065),terrain,seed+i);
+    }
+    if(kind==='resource')islandIndustry(ctx,site,-rx*.40*flank,ry*.43,rx,ry,terrain);
+    if(plots.length){
+      ctx.save();ctx.lineCap='round';ctx.lineWidth=rx*.067;ctx.strokeStyle=terrain.path;
+      for(const {x,y} of plots){
+        ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x,ry*.38,rx*.14*flank,ry*.59);ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // Test the whole base of each prop against the same grass contour that was painted.
+    const plants=[],count=home?22:kind==='islet'?Math.round(rx*(rocky?.16:.26)):
+      site.resource==='wood'?19:rocky?7+Math.floor(rx*.075):9+Math.floor(rx*.18);
+    for(let i=0;i<count*4&&plants.length<count;i++){
+      const angle=wave(seed,i,35)*2*Math.PI,radius=.24+wave(seed,i,36)*.68;
+      const x=Math.cos(angle)*radius*rx,y=Math.sin(angle)*radius*ry;
+      if(plots.length&&y>0&&Math.abs(x)<rx*.52)continue;
+      const type=(i+seed)%6===0?'rock':i%5===0?(rocky?'shrub':'palm'):terrain.plant;
+      const mag=(.20+wave(seed,i,38)*.32)*(kind==='islet'?.75:1),edge=mag*(type==='rock'?12:9);
+      if(!onGrass(x-edge,y)||!onGrass(x+edge,y)||!onGrass(x,y-edge*.65)||!onGrass(x,y+edge*.65))continue;
+      if(plots.some(p=>Math.abs(x-p.x)<p.footprint*30+edge&&Math.abs(y-p.y)<p.footprint*14+edge))continue;
+      if(plants.some(p=>Math.hypot(x-p[2],(y-p[3])*1.5)<edge+4))continue;
+      plants.push([type,1+(i+seed)%3,x,y,mag,y]);
+    }
+    details.push(...plants);
+    details.sort((a,b)=>a[5]-b[5]);
+    for(const [type,level,x,y,mag] of details)sprite(ctx,type,level,x,y,mag,enemy,Math.max(3,Math.ceil(density*mag)),kind==='resource'&&type==='hq');
+  }
+
+  // Match raster density to actual screen pixels at distant zoom to keep the entire view in the same bounded cache.
+  const movingIslandDensity=.375;
+  const islandDensities=[movingIslandDensity,.5,.75,1,1.5,2,3,4,6,8];
+  function islandImage(site,density,hq,level,cacheOnly=false){
     const camp=state.archipelago.camps[site.id]?.owned,enemy=enemyBase(site);
-    const key=site.id+(camp?':camp':enemy?':enemy':'');
+    const tier=site.kind==='home'?hq:site.kind==='rival'?site.tier:!camp&&(site.kind==='ai'||site.kind==='resource')?archipelagoEncounter(site,hq,level).tier:0;
+    const key=site.id+':'+density+(camp?':camp':enemy?':enemy':'')+':'+tier+
+      (site.kind==='resource'?':'+towerLevel(site,tier):'');
     let image=islandCache.get(key);
     if(image)islandCache.delete(key);
     else{
+      if(cacheOnly)return null;
       const {rx,ry}=islandSize(site);
       const halfWidth=Math.ceil(rx*1.32+9),above=Math.ceil(ry*1.18+49),below=Math.ceil(ry*1.32+9);
       const canvas=document.createElement('canvas');
-      canvas.width=2*halfWidth;canvas.height=above+below;
+      const width=2*halfWidth,height=above+below;
+      canvas.width=Math.ceil(width*density);canvas.height=Math.ceil(height*density);
       const ctx=canvas.getContext('2d');
-      ctx.translate(halfWidth,above);
-      paintIsland(ctx,site,camp,enemy);
-      image={canvas,left:site.x-halfWidth,top:site.y-above};
+      ctx.setTransform(density,0,0,density,halfWidth*density,above*density);
+      paintIsland(ctx,site,camp,enemy,density,tier);
+      image={canvas,width,height,left:site.x-halfWidth,top:site.y-above};
+      islandPixels+=canvas.width*canvas.height;
     }
     islandCache.set(key,image);
-    if(islandCache.size>256)islandCache.delete(islandCache.keys().next().value);
+    while(islandPixels>islandPixelBudget&&islandCache.size>1){
+      const [oldest,previous]=islandCache.entries().next().value;
+      islandPixels-=previous.canvas.width*previous.canvas.height;
+      islandCache.delete(oldest);
+    }
     return image;
   }
 
-  const cloudContours=new Map();
+  const cloudContours=new Map(),cloudPoints=new Map();
+  function traceCloud(target,sector,scaleX=1,scaleY=1,offsetX=0,offsetY=0){
+    if(!cloudPoints.has(sector)){
+      const points=[];
+      for(const [i,[a,b]] of sector.boundary.entries()){
+        const [c,d]=sector.boundary[(i+1)%sector.boundary.length];
+        const steps=Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/13));
+        // Keep the cloud contour irregular at the rim, where the map's placement warp fades out.
+        for(let j=0;j<steps;j++)points.push(chartWarp(a+(c-a)*j/steps,b+(d-b)*j/steps,.9));
+      }
+      cloudPoints.set(sector,points);
+    }
+    const points=cloudPoints.get(sector);
+    for(const [i,[x,y]] of points.entries()){
+      const px=x*scaleX+offsetX,py=y*scaleY+offsetY;
+      if(i===0)target.moveTo(px,py);
+      else target.lineTo(px,py);
+    }
+    target.closePath();
+  }
   function cloudContour(sector){
     if(cloudContours.has(sector))return cloudContours.get(sector);
     const path=new Path2D();
-    const corners=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
-    for(const [i,[a,b]] of corners.entries()){
-      const [c,d]=corners[(i+1)%4];
-      for(let j=0;j<32;j++){
-        const x=(sector.col+a+(c-a)*j/32)*chartSectorWidth;
-        const y=(sector.row+b+(d-b)*j/32)*chartSectorHeight;
-        const px=x+30*Math.sin(y*.028+x*.007)+13*Math.sin(y*.066-x*.009);
-        const py=y+31*Math.sin(x*.024-y*.007)+14*Math.cos(x*.057+y*.014);
-        if(i===0&&j===0)path.moveTo(px,py);
-        else path.lineTo(px,py);
-      }
-    }
-    path.closePath();
+    traceCloud(path,sector);
     cloudContours.set(sector,path);
     return path;
   }
 
   let cloudTexture,fogAtlas,chartSignature='';
   let revealed=[chartHomeSector];
-  const cloudDensity=.38;
-  const {left,right,top,bottom}=chartBounds;
+  const cloudDensity=.26,cloudPadding=128,cloudOverlap=16;
+  const left=chartBounds.left-cloudPadding,right=chartBounds.right+cloudPadding;
+  const top=chartBounds.top-cloudPadding,bottom=chartBounds.bottom+cloudPadding;
+  const cloudPatterns=new WeakMap();
   function cloudTile(){
     if(cloudTexture)return cloudTexture;
     const tile=document.createElement('canvas');
@@ -270,6 +401,11 @@ const ArchipelagoArt=(()=>{
     }
     cloudTexture=tile;
     return tile;
+  }
+  function cloudPattern(ctx){
+    let pattern=cloudPatterns.get(ctx);
+    if(!pattern){pattern=ctx.createPattern(cloudTile(),'repeat');cloudPatterns.set(ctx,pattern);}
+    return pattern;
   }
 
   function paintTravelCloud(canvas,seed){
@@ -306,47 +442,51 @@ const ArchipelagoArt=(()=>{
     const signature=state.archipelago.opened.join('|');
     if(fogAtlas&&signature===chartSignature)return fogAtlas;
     chartSignature=signature;
-    revealed=[chartHomeSector,...state.archipelago.opened.map(id=>chartRegions.get(id)).filter(Boolean)];
+    revealed=[chartHomeSector,...state.archipelago.opened.map(id=>chartRegions.get(id)).filter(region=>region&&!region.retired)];
     if(!fogAtlas){
       fogAtlas=document.createElement('canvas');
       fogAtlas.width=Math.ceil((right-left)*cloudDensity);
       fogAtlas.height=Math.ceil((bottom-top)*cloudDensity);
     }
     const ctx=fogAtlas.getContext('2d');
-    ctx.globalCompositeOperation='copy';
-    ctx.fillStyle=ctx.createPattern(cloudTile(),'repeat');
+    const sx=fogAtlas.width/(right-left),sy=fogAtlas.height/(bottom-top);
+    ctx.clearRect(0,0,fogAtlas.width,fogAtlas.height);
+    ctx.fillStyle=cloudPattern(ctx);
     ctx.fillRect(0,0,fogAtlas.width,fogAtlas.height);
-    const opening=new Path2D();
-    for(const sector of revealed)opening.addPath(cloudContour(sector));
     ctx.save();
-    ctx.setTransform(fogAtlas.width/(right-left),0,0,fogAtlas.height/(bottom-top),-left*fogAtlas.width/(right-left),-top*fogAtlas.height/(bottom-top));
     ctx.globalCompositeOperation='destination-out';
     ctx.fillStyle='#fff';
     ctx.shadowColor='#fff9';ctx.shadowBlur=8;
-    ctx.fill(opening);
+    ctx.beginPath();
+    for(const sector of revealed)traceCloud(ctx,sector,sx,sy,-left*sx,-top*sy);
+    ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.lineWidth=1.35;
+    ctx.strokeStyle='#fff';
+    ctx.stroke();
     ctx.restore();
     return fogAtlas;
   }
 
   function captureCloudCover(region){
     // Cache just the old cloud cover over this region so each fade is a single image draw.
-    const fog=chartFog(),sx=fog.width/(right-left),sy=fog.height/(bottom-top),padding=80;
-    const halfWidth=chartSectorWidth/2+padding,halfHeight=chartSectorHeight/2+padding;
-    const x=Math.max(0,Math.floor((region.x-halfWidth-left)*sx));
-    const y=Math.max(0,Math.floor((region.y-halfHeight-top)*sy));
+    const fog=chartFog(),sx=fog.width/(right-left),sy=fog.height/(bottom-top),padding=90;
+    const xs=region.boundary.map(point=>point[0]),ys=region.boundary.map(point=>point[1]);
+    const x=Math.max(0,Math.floor((Math.min(...xs)-padding-left)*sx));
+    const y=Math.max(0,Math.floor((Math.min(...ys)-padding-top)*sy));
     const canvas=document.createElement('canvas');
-    canvas.width=Math.min(fog.width,Math.ceil((region.x+halfWidth-left)*sx))-x;
-    canvas.height=Math.min(fog.height,Math.ceil((region.y+halfHeight-top)*sy))-y;
+    canvas.width=Math.min(fog.width,Math.ceil((Math.max(...xs)+padding-left)*sx))-x;
+    canvas.height=Math.min(fog.height,Math.ceil((Math.max(...ys)+padding-top)*sy))-y;
     const brush=canvas.getContext('2d');
-    brush.setTransform(sx,0,0,sy,-left*sx-x,-top*sy-y);
     brush.fillStyle='#fff';
     brush.shadowColor='#fff9';brush.shadowBlur=8;
-    brush.fill(cloudContour(region));
-    brush.setTransform(1,0,0,1,0,0);
+    brush.beginPath();
+    traceCloud(brush,region,sx,sy,-left*sx-x,-top*sy-y);
+    brush.fill();
     brush.shadowBlur=0;
     brush.globalCompositeOperation='source-in';
     brush.drawImage(fog,x,y,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
-    return {canvas,x:left+x/sx,y:top+y/sy,width:canvas.width/sx,height:canvas.height/sy};
+    return {canvas,region:region.id,x:left+x/sx,y:top+y/sy,width:canvas.width/sx,height:canvas.height/sy};
   }
 
   function drawSelectedIsland(ctx,site,image,zoom,progress){
@@ -363,30 +503,74 @@ const ArchipelagoArt=(()=>{
     ctx.beginPath();ctx.ellipse(0,1,rx*1.13,ry*1.12,-.06,0,Math.PI*2);
     ctx.strokeStyle='#ffe2a0ba';ctx.lineWidth=1.6/zoom;ctx.stroke();
     ctx.translate(0,-Math.min(13,7/zoom)*spring);ctx.scale(swell,swell);
-    ctx.drawImage(image.canvas,image.left-site.x,image.top-site.y);
+    ctx.drawImage(image.canvas,image.left-site.x,image.top-site.y,image.width,image.height);
     ctx.restore();
   }
-  function drawChart(ctx,w,h,cam,highlight,discoveries=[],islandSelection=null){
+  // Only the mast and lantern break through the fog. These are paint, never map pins.
+  const hiddenTowers=archipelagoSites.filter(s=>s.kind==='resource'&&!s.savedOutpostOnly&&!s.legacyOnly&&!s.mapRegion);
+  const mistSprites=new WeakMap();
+  function mistTower(level){
+    const m=modelSprite('hq',level,'full',3,{outpost:true,enemy:true});
+    if(mistSprites.has(m))return mistSprites.get(m);
+    const cv=document.createElement('canvas');
+    cv.width=m.cv.width;cv.height=m.cv.height;
+    const brush=cv.getContext('2d'),veil=brush.createLinearGradient(0,0,0,cv.height);
+    veil.addColorStop(0,'rgba(255,255,255,.97)');
+    veil.addColorStop(.41,'rgba(255,255,255,.86)');
+    veil.addColorStop(.70,'rgba(255,255,255,0)');
+    brush.drawImage(m.cv,0,0);
+    brush.globalCompositeOperation='destination-in';
+    brush.fillStyle=veil;brush.fillRect(0,0,cv.width,cv.height);
+    const sprite={cv,x:m.x,y:m.y,w:m.w,h:m.h};
+    mistSprites.set(m,sprite);
+    return sprite;
+  }
+  function drawChart(ctx,w,h,cam,highlight,discoveries=[],islandSelection=null,rival=null,moving=false){
     const {x,y,zoom}=cam,offsetX=w/2-x*zoom,offsetY=h/2-y*zoom;
     const vx=x-w/(2*zoom),vy=y-h/(2*zoom),vr=x+w/(2*zoom),vb=y+h/(2*zoom);
     const fog=chartFog();
+    const required=zoom*ctx.canvas.width/w*1.06;
+    const density=islandDensities.find(value=>value>=required)??islandDensities.at(-1);
+    const hq=headquartersProgress(),level=playerLevel();
+    let refinement=false,remaining=6;
+    const workUntil=performance.now()+5;
     ctx.save();ctx.translate(offsetX,offsetY);ctx.scale(zoom,zoom);
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality=moving?'medium':'high';
     for(const sector of revealed){
-      if(sector.x<vx-415||sector.x>vr+415||sector.y<vy-265||sector.y>vb+265)continue;
-      for(const site of sitesBySector.get(sector.id)){
-        if(site.x<vx-146||site.x>vr+146||site.y<vy-90||site.y>vb+115)continue;
-        if(!archipelagoSiteCharted(site))continue;
-        if(site.kind==='home'){
-          const {rx,ry}=islandSize(site);
-          ctx.beginPath();ctx.ellipse(site.x,site.y+2,rx*1.12,ry*1.14,-.07,0,Math.PI*2);
-          ctx.strokeStyle='#e0f7f4dd';ctx.lineWidth=3/zoom;ctx.stroke();
+      if(sector.x<vx-470||sector.x>vr+470||sector.y<vy-350||sector.y>vb+350)continue;
+      const sites=sitesBySector.get(sector.id);
+      const rivalHere=rival&&(rival.mapRegion??rival.region??'home')===sector.id;
+      for(const original of rivalHere&&!rival.slotId?[...sites,rival]:sites){
+        const site=rivalHere&&original.id===rival.slotId?rival:original;
+        if(site.x<vx-150||site.x>vr+150||site.y<vy-105||site.y>vb+150)continue;
+        if(site.kind==='shoreChest')continue;
+        if(site.kind==='driftChest'){
+          if(zoom>=.25&&chartChestAvailable(site)){
+            ctx.strokeStyle='#a9e8d29c';ctx.lineWidth=Math.min(3,1.3/zoom);
+            ctx.beginPath();ctx.ellipse(site.x,site.y,17,5,-.12,.25,Math.PI*.83);ctx.stroke();
+            ctx.beginPath();ctx.ellipse(site.x,site.y+5,22,6,-.12,.21,Math.PI*.80);ctx.stroke();
+          }
+          continue;
         }
-        const image=islandImage(site);
+        if(!archipelagoSiteVisible(site))continue;
+        // Reuse one lightweight sprite across zoom steps instead of rebuilding
+        // the whole visible chart every time we cross a raster density.
+        let image=islandImage(site,density,hq,level,true);
+        if(!image&&!moving&&density!==movingIslandDensity&&remaining>0&&performance.now()<workUntil){
+          remaining--;image=islandImage(site,density,hq,level);
+        }
+        if(!image){
+          image=islandImage(site,movingIslandDensity,hq,level);
+          refinement||=!moving&&density!==movingIslandDensity;
+        }
         if(islandSelection?.id===site.id)drawSelectedIsland(ctx,site,image,zoom,islandSelection.progress);
-        else ctx.drawImage(image.canvas,image.left,image.top);
+        else ctx.drawImage(image.canvas,image.left,image.top,image.width,image.height);
       }
     }
+    let clearing;
     for(const {cloud,opacity} of discoveries){
+      (clearing??=new Map()).set(cloud.region,opacity);
       ctx.globalAlpha=opacity;
       ctx.drawImage(cloud.canvas,cloud.x,cloud.y,cloud.width,cloud.height);
     }
@@ -394,19 +578,30 @@ const ArchipelagoArt=(()=>{
     // Clip the fog blit to the viewport to avoid resampling the entire map while panning.
     const l=Math.max(vx,left),t=Math.max(vy,top),r=Math.min(vr,right),b=Math.min(vb,bottom);
     const sx=fog.width/(right-left),sy=fog.height/(bottom-top);
+    if(vx<left||vy<top||vr>right||vb>bottom){
+      // Continue the same texture beyond the atlas, with an overlap to cover fractional pixels.
+      ctx.save();ctx.translate(left,top);ctx.scale(1/sx,1/sy);
+      ctx.fillStyle=cloudPattern(ctx);
+      ctx.beginPath();
+      ctx.rect((vx-left)*sx,(vy-top)*sy,(vr-vx)*sx,(vb-vy)*sy);
+      ctx.rect(cloudOverlap*sx,cloudOverlap*sy,fog.width-2*cloudOverlap*sx,fog.height-2*cloudOverlap*sy);
+      ctx.fill('evenodd');
+      ctx.restore();
+    }
     if(r>l&&b>t){
       ctx.drawImage(fog,(l-left)*sx,(t-top)*sy,(r-l)*sx,(b-t)*sy,l,t,r-l,b-t);
     }
-    if(vx<left||vy<top||vr>right||vb>bottom){
-      ctx.save();
-      ctx.translate(left,top);ctx.scale(1/sx,1/sy);
-      const area=new Path2D();
-      area.rect((vx-left)*sx,(vy-top)*sy,(vr-vx)*sx,(vb-vy)*sy);
-      if(r>l&&b>t)area.rect((l-left)*sx,(t-top)*sy,(r-l)*sx,(b-t)*sy);
-      ctx.fillStyle=ctx.createPattern(cloudTile(),'repeat');
-      ctx.fill(area,'evenodd');
-      ctx.restore();
+    for(const site of hiddenTowers){
+      if(site.x<vx-80||site.x>vr+80||site.y<vy-40||site.y>vb+100)continue;
+      const opacity=clearing?.get(site.region)??(archipelagoSiteCharted(site)?0:1);
+      if(!opacity)continue;
+      const {rx,ry}=islandSize(site),flank=wave(site.seed,55)<.5?-1:1;
+      const m=mistTower(towerLevel(site,archipelagoEncounter(site,hq,level).tier));
+      const s=mapTowerScale;
+      ctx.globalAlpha=opacity;
+      ctx.drawImage(m.cv,site.x-rx*.31*flank+m.x*s,site.y-ry*.16+(m.y-types.hq.size*16)*s,m.w*s,m.h*s);
     }
+    ctx.globalAlpha=1;
     if(highlight&&!state.archipelago.opened.includes(highlight.region.id)){
       const region=cloudContour(highlight.region);
       ctx.globalAlpha=highlight.opacity;
@@ -414,6 +609,7 @@ const ArchipelagoArt=(()=>{
       ctx.strokeStyle='#b62f3d';ctx.lineWidth=3/zoom;ctx.stroke(region);
     }
     ctx.restore();
+    return refinement;
   }
 
 
@@ -423,24 +619,49 @@ const ArchipelagoArt=(()=>{
   }
   const scoutPoint=raidProject;
   const buildingDepth=b=>scoutPoint(b.x,b.y)[1]+(b.size??types[b.type].size)*16;
-  const scoutBuildingSprite=(site,b)=>modelSprite(b.type,b.l,'full',3,{enemy:enemyBase(site)&&b.type==='hq',rotation:b.r});
-  const scoutBuildingTop=(site,b)=>scoutPoint(b.x,b.y)[1]+scoutBuildingSprite(site,b).y*(b.mag??1);
-  const raidTurretHeading={rocketlauncher:1.31,emplauncher:.98,flamethrower:.14};
+  const legacyStorage=b=>types[b.type]?.size===1&&b.size>1.5*(b.mag??1);
+  const scoutBuildingSprite=(site,b)=>modelSprite(b.type,b.l,'full',3,
+    {enemy:enemyBase(site)&&b.type==='hq',outpost:site.kind==='resource'&&b.type==='hq',rotation:b.r,legacyStorage:legacyStorage(b)});
+  function scoutVisual(b){
+    const factor=b.type==='raidSupplies'||types[b.type]?.plot===false||b.type==='wall'?1:b.type==='hq'?.78:.84;
+    return raidBuildingTransform(b,factor);
+  }
+  function scoutBuildingTop(site,b){
+    const {y,mag}=scoutVisual(b);
+    return y+scoutBuildingSprite(site,b).y*mag;
+  }
+  const raidTurretHeading={rocketlauncher:rocketLauncherHeading,emplauncher:.98,flamethrower:.14};
+  const raidTurretIncrement=Math.PI/16;
+  const raidSceneryScale=.75;
   const raidDefenseSprites=new Map(),scoutSprites=new WeakMap();
   function raidIdleHeading(b,now){
     const forward=raidTurretHeading[b.type]??Math.PI/2;
     return now?forward+Math.sin(now*.00145+b.x*1.37-b.y*.9)*.65:forward;
   }
-  function drawRaidBuilding(ctx,b,enemy,now,heading,recoil=0){
-    const [x,y]=scoutPoint(b.x,b.y),mag=b.mag??1;
+  function raidBuildingTransform(b,factor=1){
+    const size=b.size??types[b.type].size*(b.mag??1);
+    const inset=size*(1-factor)/2;
+    const [x,y]=scoutPoint(b.x+inset,b.y+inset);
+    return {x,y,mag:(b.mag??1)*factor,inset,factor};
+  }
+  function drawFoundation(ctx,b,visual,site){
+    drawFittedFoundation(ctx,b.type,b.l,visual.x,visual.y,visual.mag,site?.kind==='resource'&&b.type==='hq');
+  }
+  function drawRaidBuilding(ctx,b,enemy,now,heading,recoil=0,visual=scoutVisual(b),site=null){
+    const {x,y,mag,factor}=visual;
+    if(b.upgrade){
+      const work={type:b.type,l:b.l,building:{upgradeTo:b.upgrade.target,r:b.r},options:{rotation:b.r}};
+      const m=constructionSprite(work,constructionStep(b.upgrade.progress));
+      drawMapStructureSprite(ctx,b.type,m,x,y,mag);
+      return m;
+    }
     const angle=(heading??raidIdleHeading(b,now))-raidIdleHeading(b,0);
     const turn=b.defense&&b.type!=='tower';
-    const increment=Math.PI/16;
-    const yaw=turn?Math.round(angle/increment)*increment:0,kick=turn&&recoil>.35?.075:0;
-    const m=modelSprite(b.type,b.l,'full',3,{enemy:b.type==='hq'&&enemy,rotation:b.r,yaw,kick},
+    const yaw=turn?Math.round(angle/raidTurretIncrement)*raidTurretIncrement:0,kick=turn&&recoil>.35?.075:0;
+    const m=modelSprite(b.type,b.l,'full',3,{enemy:b.type==='hq'&&enemy,outpost:b.type==='hq'&&site?.kind==='resource',rotation:b.r,yaw,kick,legacyStorage:legacyStorage(b)},
       yaw||kick?raidDefenseSprites:undefined);
     if(raidDefenseSprites.size>128)raidDefenseSprites.delete(raidDefenseSprites.keys().next().value);
-    ctx.drawImage(m.cv,x+m.x*mag,y+m.y*mag,m.w*mag,m.h*mag);
+    drawMapStructureSprite(ctx,b.type,m,x,y,mag);
     if(b.type==='tower'){
       const cover=modelSprite('tower',b.l,'watch-cover',3,{rotation:b.r});
       const pose=heading===undefined?watchtowerPose(now,b.x,b.y):
@@ -450,18 +671,49 @@ const ArchipelagoArt=(()=>{
       ctx.restore();
     }
     if(recoil){
-      const [mx,my]=raidMuzzle(b,heading??raidIdleHeading(b,now));
+      const [mx,my]=raidMuzzle(b,heading??raidIdleHeading(b,now),b.firedAt,kick,factor);
       ctx.save();ctx.globalAlpha=Math.min(1,recoil);
-      ctx.fillStyle='#ffb44f';ctx.beginPath();ctx.arc(mx,my,4+3*recoil,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#fff8ce';ctx.beginPath();ctx.arc(mx,my,2+2*recoil,0,Math.PI*2);ctx.fill();ctx.restore();
+      ctx.fillStyle='#ffb44f';ctx.beginPath();ctx.arc(mx,my,(4+3*recoil)*Math.min(1,b.mag),0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff8ce';ctx.beginPath();ctx.arc(mx,my,(2+2*recoil)*Math.min(1,b.mag),0,Math.PI*2);ctx.fill();ctx.restore();
     }
     return m;
+  }
+  function setBuildingLabel(label,building,site){
+    label.hidden=!building;
+    label.replaceChildren();
+    if(!building)return;
+    const name=document.createElement('strong');
+    name.textContent=building.type==='hq'&&site?.kind==='resource'?'Outpost':building.type==='raidSupplies'?'Supplies':types[building.type].name;
+    label.appendChild(name);
+    if(building.type!=='raidSupplies'){
+      const level=document.createElement('span');
+      level.textContent='Level '+building.l+(building.upgrade?' · Upgrading ('+Math.floor(building.upgrade.progress*100)+'%)':'');
+      label.appendChild(level);
+    }
+  }
+  function placeBuildingLabel(label,view,w,h,x,y,top){
+    const zoomY=view.zoomY??view.zoom;
+    const sx=view.x+x*view.zoom,sy=view.y+y*zoomY,roof=view.y+top*zoomY;
+    const offscreen=sx<0||sx>w||sy<0||roof>h;
+    label.style.visibility=offscreen?'hidden':'visible';
+    if(offscreen)return;
+    const width=label.offsetWidth,height=label.offsetHeight;
+    const left=Math.max(6,Math.min(w-width-6,sx-width/2));
+    const above=roof-height-11;
+    // Keep the caption near the building when its roof passes behind the HUD.
+    const inset=sx<w*.32||sx>w*.68?76:label.id==='battleBuildingLabel'?62:8;
+    const pos=above<inset&&sy+height+22<h?sy+16:above;
+    label.style.translate=Math.round(left)+'px '+Math.round(Math.max(6,Math.min(h-height-6,pos)))+'px';
   }
   function drawRaidRange(ctx,b,zoom){
     const trigger=b?.mine?raidDefenseRange(b):0;
     const range=raidMineBlastRadius(b)||raidDefenseRange(b),minimum=raidDefenseMinimum(b),inner=trigger||minimum;
     if(!range)return;
-    const [x,y]=scoutPoint(b.cx,b.cy);
+    drawDefenseRange(ctx,...scoutPoint(b.cx,b.cy),zoom,range,minimum,inner);
+  }
+  // Same projected outline for the home island, scouts and battles.
+  function drawDefenseRange(ctx,x,y,zoom,range,minimum=0,inner=minimum){
+    if(!range)return;
     const ellipse=radius=>ctx.ellipse(x,y,radius*Math.SQRT2*32,radius*Math.SQRT2*16,0,0,Math.PI*2);
     ctx.save();ctx.beginPath();ellipse(range);
     if(minimum){ctx.moveTo(x+minimum*Math.SQRT2*32,y);ellipse(minimum);}
@@ -485,11 +737,39 @@ const ArchipelagoArt=(()=>{
     ctx.lineTo(16,-24+wave);ctx.lineTo(20,-19+wave);ctx.quadraticCurveTo(11,-26+wave,0,-22);ctx.closePath();ctx.fill();ctx.stroke();
     ctx.restore();
   }
-  function raidMuzzle(b,heading){
-    const radius=b.radius*(b.type==='tower'?.64:1.28);
+  function raidFlameNozzles(b, heading, factor=1){
+    const mag=(b.mag??1)*factor*buildingVisualFactor(b.type);
+    const yaw=-1.43+Math.round((heading-raidIdleHeading(b,0))/raidTurretIncrement)*raidTurretIncrement;
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    return flameNozzlePoints(buildingModelLevel(b.type,b.l)).map(([x,y,z])=>{
+      const dx=x-.5,dy=y-.5;
+      const [sx,sy]=scoutPoint(b.cx+(dx*c-dy*s)*mag,b.cy+(dx*s+dy*c)*mag);
+      return [sx,sy-z*40*mag];
+    });
+  }
+  function raidMuzzle(b,heading,shotTick=b.firedAt,kick=0,factor=1){
+    const mag=(b.mag??1)*factor,modelMag=mag*buildingVisualFactor(b.type);
+    if(b.type==='rocketlauncher'){
+      const {tubes}=rocketLauncherRefit(buildingModelLevel(b.type,b.l));
+      const [side,reach,height]=tubes[Math.max(0,shotTick??0)%tubes.length];
+      const aim=heading??raidIdleHeading(b,0);
+      const yaw=Math.round((aim-rocketLauncherHeading)/raidTurretIncrement)*raidTurretIncrement+rocketLauncherHeading;
+      const distance=(reach-1-kick)*modelMag;
+      const [x,y]=scoutPoint(b.cx+Math.cos(yaw)*distance+Math.sin(yaw)*side*modelMag,
+        b.cy+Math.sin(yaw)*distance-Math.cos(yaw)*side*modelMag);
+      return [x,y-height*40*modelMag];
+    }
+    if(b.type==='machinegun'){
+      const {height,reach,spread=0}=machineGunRefit(buildingModelLevel(b.type,b.l));
+      const side=spread*(b.firedAt%2?-1:1)*modelMag,distance=(reach-.5)*modelMag;
+      const [x,y]=scoutPoint(b.cx+Math.cos(heading)*distance+Math.sin(heading)*side,
+        b.cy+Math.sin(heading)*distance-Math.cos(heading)*side);
+      return [x,y-(height+.009)*40*modelMag];
+    }
+    const radius=b.radius*(b.type==='tower'?.64:1.28)*buildingVisualScale*factor;
     const [x,y]=scoutPoint(b.cx+Math.cos(heading)*radius,b.cy+Math.sin(heading)*radius);
-    return [x,y-(b.mag??1)*(b.type==='tower'?watchtowerDeckHeight(b.l)*40+14:
-      b.type==='rocketlauncher'?39:b.type==='mortar'?32:25)];
+    const height=b.type==='tower'?watchtowerDeckHeight(b.l)*40:b.type==='mortar'?32:25;
+    return [x,y-mag*(height*buildingVisualScale+(b.type==='tower'?14:0))];
   }
   function drawRaidTracer(ctx,x,y,ex,ey,progress,color,width){
     if(progress<0||progress>1)return;
@@ -498,46 +778,43 @@ const ArchipelagoArt=(()=>{
     ctx.beginPath();ctx.moveTo(x+(ex-x)*tail,y+(ey-y)*tail);
     ctx.lineTo(x+(ex-x)*progress,y+(ey-y)*progress);ctx.stroke();
   }
-  function drawRaidShell(ctx,x,y,ex,ey,progress,lift,color){
-    const tail=Math.max(0,progress-.1),dx=ex-x,dy=ey-y;
-    const px=x+dx*progress,py=y+dy*progress-Math.sin(progress*Math.PI)*lift;
-    ctx.strokeStyle='#fff0cccf';ctx.lineWidth=2.3;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(x+dx*tail,y+dy*tail-Math.sin(tail*Math.PI)*lift);ctx.lineTo(px,py);ctx.stroke();
-    ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,3.6,0,Math.PI*2);ctx.fill();
-  }
   function scoutBuildingAt(site,layout,x,y){
     const frontFirst=layout.slice().sort((a,b)=>buildingDepth(b)-buildingDepth(a));
     return frontFirst.find(b=>{
-      const [anchorX,anchorY]=scoutPoint(b.x,b.y);
-      return spriteHit(scoutSprites.get(b)??scoutBuildingSprite(site,b),(x-anchorX)/(b.mag??1),(y-anchorY)/(b.mag??1));
+      const visual=scoutVisual(b);
+      return spriteHit(scoutSprites.get(b)??scoutBuildingSprite(site,b),(x-visual.x)/visual.mag,(y-visual.y)/visual.mag);
     })||frontFirst.find(b=>{
       const tileX=(y/16+12+x/32)/2,tileY=(y/16+12-x/32)/2,size=b.size??types[b.type].size;
       return tileX>=b.x&&tileX<b.x+size&&tileY>=b.y&&tileY<b.y+size;
     });
   }
   let scoutScene;
-  function raidShoreline(seed,inset=0){
+  function raidShoreline(seed,inset,straight){
     const outline=[];
+    const profile=seed%4,phase=wave(seed,81)*Math.PI*2;
+    const crown=profile===0?1.35:profile===1?-.25:.69;
+    const headland=(t,phase)=>Math.sin(Math.PI*t)**2*(.32+.93*(.5+Math.sin(t*9.5+phase)*.5));
     for(let i=0;i<=24;i++){
       const x=-.9+i*.575;
-      outline.push([x, -.84+inset*.37+Math.sin(i*.48+seed)*.32]);
+      const y=-.89-crown*headland(i/24,phase)+inset*.37+Math.sin(i*.48+seed)*.21;
+      outline.push([x,y]);
     }
     for(let i=1;i<=17;i++){
-      const t=i/17,y=-.84+t*(raidBeachEdge(12.9,seed)+.84);
-      outline.push([12.9-inset*.44+Math.sin(t*8+seed)*Math.sin(t*Math.PI)*.52,y-inset*t]);
+      const t=i/17,y=-.84+t*(raidBeachEdge(12.9,seed,straight)+.84);
+      outline.push([12.9-inset*.44+(profile===1||profile===3?1.36:.48)*headland(t,phase),y-inset*t]);
     }
     for(let i=23;i>=0;i--){
-      const x=-.9+i*.575;
-      outline.push([x,raidBeachEdge(x,seed)-inset]);
+      const x=straight?-.9+inset*.4+(13.8-inset*.84)*i/24:-.9+i*.575;
+      outline.push([x,raidBeachEdge(x,seed,straight)-inset]);
     }
     for(let i=1;i<17;i++){
-      const t=1-i/17,y=-.84+t*(raidBeachEdge(-.9,seed)+.84);
-      outline.push([-.9+inset*.4+Math.sin(t*9+seed*.7)*Math.sin(t*Math.PI)*.5,y-inset*t]);
+      const t=1-i/17,y=-.84+t*(raidBeachEdge(-.9,seed,straight)+.84);
+      outline.push([-.9+inset*.4-(profile===2||profile===3?1.20:.42)*headland(t,phase+2),y-inset*t]);
     }
     return outline.map(([x,y])=>scoutPoint(x,y));
   }
-  function raidCoast(ctx,seed){
-    const shore=raidShoreline(seed);
+  function raidCoast(ctx,seed,terrain,straight){
+    const shore=raidShoreline(seed,0,straight);
     function trace(points){
       ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
     }
@@ -545,33 +822,34 @@ const ArchipelagoArt=(()=>{
     for(const [width,color] of [[43,'#46c8bc32'],[23,'#84dac54c'],[6,'#dff8d4a6']]){
       trace(shore);ctx.lineJoin='round';ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
     }
-    const cliffColors=['#b39565','#a4885a','#8e754b','#947c56'];
+    const cliffColors=terrain.cliff;
     for(let i=0;i<shore.length;i++){
       const a=shore[i],b=shore[(i+1)%shore.length];
       if(a[0]>b[0])continue;
       poly(ctx,[a,b,[b[0],b[1]+11],[a[0],a[1]+11]],cliffColors[i%cliffColors.length]);
     }
-    trace(shore);ctx.fillStyle='#f1d18f';ctx.fill();
-    const grass=raidShoreline(seed,1.72);
+    trace(shore);ctx.fillStyle=terrain.sand;ctx.fill();
+    const grass=raidShoreline(seed,straight?chartBeach.inland:1.72,straight);
     trace(grass);
     const turf=ctx.createLinearGradient(0,-205,0,193);
-    turf.addColorStop(0,seed%3===0?'#609751':'#73a44a');turf.addColorStop(1,'#94bc51');
+    turf.addColorStop(0,terrain.grass[2]);turf.addColorStop(.58,terrain.grass[1]);turf.addColorStop(1,terrain.grass[0]);
     ctx.fillStyle=turf;ctx.fill();
     ctx.save();trace(grass);ctx.clip();
     for(let i=0;i<90;i++){
       const x=wave(seed,i,44)*820-410,y=wave(seed,i,45)*440-220;
-      ctx.fillStyle=i%2?'#c2d87139':'#537e3542';
+      ctx.fillStyle=i%2?terrain.grass[0]+'48':terrain.grass[2]+'37';
       ctx.beginPath();ctx.ellipse(x,y,3+wave(seed,i,46)*29,2+wave(seed,i,47)*12,0,0,Math.PI*2);ctx.fill();
     }
     ctx.restore();
     for(let i=0;i<38;i++){
-      const x=-.5+wave(seed,i,67)*13,y=raidBeachEdge(x,seed)-.2-wave(seed,i,68)*1.2;
+      const x=-.5+wave(seed,i,67)*13,y=raidBeachEdge(x,seed,straight)-.2-wave(seed,i,68)*1.2;
       const [px,py]=scoutPoint(x,y);
-      ctx.fillStyle=i%3?'#b59d6d85':'#fbe5b8';
+      ctx.fillStyle=i%3?terrain.shade+'85':terrain.sand;
       ctx.beginPath();ctx.ellipse(px,py,1.3+wave(seed,i,69)*3,1.2,.2,0,Math.PI*2);ctx.fill();
     }
   }
-  function raidCliff(ctx,x,y,seed,scale){
+  function raidCliff(ctx,x,y,seed,scale,terrain){
+    scale*=buildingVisualScale;
     const base=[[-.76,-.36],[-.20,-.70],[.55,-.51],[.77,.04],[.36,.65],[-.55,.54]];
     const points=base.map(([dx,dy])=>scoutPoint(x+dx*scale,y+dy*scale));
     const [px,py]=scoutPoint(x,y);
@@ -579,40 +857,42 @@ const ArchipelagoArt=(()=>{
     const top=points.map(([x,y],i)=>[x*.88+px*.12,y-height*(.75+wave(seed,i,27)*.27)]);
     ctx.fillStyle='#53613958';
     ctx.beginPath();ctx.ellipse(px+8,py+3,32*scale,13*scale,0,0,Math.PI*2);ctx.fill();
-    const stone=['#a78958','#947346','#aa8957','#99794c','#c7a46b','#b79661'];
+    const stone=terrain.cliff;
     for(let i=0;i<points.length;i++){
       const j=(i+1)%points.length;
       if(points[i][0]<points[j][0])continue;
       const a=points[i],b=points[j],c=top[j],d=top[i];
-      poly(ctx,[a,b,c,d],stone[i]);
+      poly(ctx,[a,b,c,d],stone[i%stone.length]);
       const seam=(p,q)=>[p[0]+(q[0]-p[0])*.39,p[1]+(q[1]-p[1])*.39];
       poly(ctx,[a,b,seam(b,c),seam(a,d)],'#533f2f2b');
     }
-    poly(ctx,top,seed%3===0?'#89a04c':'#a0b55c');
-    poly(ctx,[top[0],top[1],top[2],[(top[0][0]+top[3][0])*.5,(top[0][1]+top[3][1])*.5]],'#bdca765e');
+    poly(ctx,top,seed%3===0?terrain.grass[1]:terrain.grass[0]);
+    poly(ctx,[top[0],top[1],top[2],[(top[0][0]+top[3][0])*.5,(top[0][1]+top[3][1])*.5]],terrain.cliff[2]+'73');
   }
-  function scoutScenery(site){
-    if(scoutScene?.id===site.id)return scoutScene;
+  function scoutScenery(site,sceneryScale=1,straight=site.kind==='ai'||site.kind==='resource'){
+    if(scoutScene?.id===site.id&&scoutScene.scale===sceneryScale&&scoutScene.straight===straight)return scoutScene;
     const land=document.createElement('canvas'),density=1.5;
     land.width=1000*density;land.height=600*density;
     const brush=land.getContext('2d');
     brush.setTransform(density,0,0,density,land.width/2,land.height/2);
-    raidCoast(brush,site.seed);
+    const terrain=terrainFor(site),rocky=terrain===islandTerrains.shelf||terrain===islandTerrains.basalt||terrain===islandTerrains.frost;
+    raidCoast(brush,site.seed,terrain,straight);
     const actors=[];
-    for(let i=0;i<7;i++){
-      const along=1.05+i*1.55;
-      const width=.7+wave(site.seed,i,79)*.42;
-      raidCliff(brush,along,.09+wave(site.seed,i,80)*.21,site.seed+i,width);
+    for(let i=0;i<(rocky?8:4+site.seed%4);i++){
+      const along=.72+wave(site.seed,i,83)*10.55;
+      const width=(rocky?.83:.48)+wave(site.seed,i,79)*.58;
+      raidCliff(brush,along,-.29+wave(site.seed,i,80)*.59,site.seed+i,width*sceneryScale,terrain);
     }
-    for(let i=0;i<4;i++){
-      const side=site.seed%2===0?.08:12.02,along=2.7+i*1.68;
-      raidCliff(brush,side,along,site.seed+i*7,.88+wave(site.seed,i,81)*.33);
+    for(let i=0;i<(rocky?7:3);i++){
+      const side=(site.seed+i)%3===0?-.19:12.20,along=1.16+wave(site.seed,i,84)*7.8;
+      raidCliff(brush,side,along,site.seed+i*7,(.58+wave(site.seed,i,81)*.63)*sceneryScale,terrain);
     }
-    for(let i=0;i<46;i++){
-      const offset=.12+wave(site.seed,i,84)*.57,along=.25+wave(site.seed,i,87)*11.6;
+    for(let i=0;i<(rocky?30:48);i++){
+      const offset=.12+wave(site.seed,i,84)*.57,along=.25+wave(site.seed,i,87)*(straight&&i>=19&&i<32?10.45:11.6);
       const [x,y]=scoutPoint(...(i<19?[along,offset]:i<32?[offset,along]:[11.98-offset,along*.86]));
-      const type=i%7===0?'palm':i%5===0?'rock':i%3===0?'shrub':'tree';
-      actors.push({type,l:1+i%3,x,y,mag:.57+wave(site.seed,i,89)*.35,depth:y,scenery:true,phase:i*1.17});
+      const type=rocky?(i%4===0?'tree':i%3===0?'shrub':'rock'):
+        i%7===0?'palm':i%5===0?'rock':i%3===0?'shrub':terrain.plant;
+      actors.push({type,l:1+i%3,x,y,mag:(.57+wave(site.seed,i,89)*.35)*sceneryScale,depth:y,scenery:true,phase:i*1.17});
     }
     for(let i=0;i<24;i++){
       const x=.4+wave(site.seed,i,93)*11.5,y=.75+wave(site.seed,i,96)*9.4;
@@ -620,9 +900,9 @@ const ArchipelagoArt=(()=>{
       actors.push({type:i%7?'grass':'flowers',l:1+i%3,x:px,y:py,mag:.58+wave(site.seed,i,98)*.34,
         depth:py,scenery:true,phase:i*.89});
     }
-    return scoutScene={id:site.id,land,actors};
+    return scoutScene={id:site.id,scale:sceneryScale,straight,land,actors};
   }
-  const raidScenery=site=>scoutScenery(site).actors;
+  const raidScenery=(site,straight)=>scoutScenery(site,raidSceneryScale,straight).actors;
   function paintRaidScenery(ctx,actor,now){
     const {type,l,x,y,mag,phase}=actor;
     if(!now||type==='rock'){sprite(ctx,type,l,x,y,mag,false);return;}
@@ -630,12 +910,12 @@ const ArchipelagoArt=(()=>{
     ctx.save();ctx.translate(x,y);ctx.transform(1,0,bend,1,0,0);
     sprite(ctx,type,l,0,0,mag,false);ctx.restore();
   }
-  function drawRaidTerrain(ctx,site,view){
+  function drawRaidTerrain(ctx,site,view,straight){
     ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.zoom,view.zoom);
-    ctx.drawImage(scoutScenery(site).land,-500,-300,1000,600);
+    ctx.drawImage(scoutScenery(site,raidSceneryScale,straight).land,-500,-300,1000,600);
     ctx.restore();
   }
-  function drawScout(ctx,w,h,site,layout,selected,editing,camera,view=scoutTransform(w,h,camera),now=0){
+  function drawScout(ctx,w,h,site,layout,selected,editing,camera,view=scoutTransform(w,h,camera),now=0,picking=false){
     const enemy=enemyBase(site),scenery=scoutScenery(site);
     ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.zoom,view.zoom);
     ctx.drawImage(scenery.land,-500,-300,1000,600);
@@ -651,20 +931,33 @@ const ArchipelagoArt=(()=>{
     }
     for(const b of layout){
       const size=b.size??types[b.type].size*(b.mag??1);
-      if(b.type!=='raidSupplies'||b.id===selected)plot(b.x,b.y,size,b.id===selected?'#ffdb62ef':'#4e783456');
+      if(b.id===selected&&!editing)plot(b.x,b.y,size,picking?(canImproveDefense(b)?'#61e6b6':'#ff746b'):'#ffdb62ef');
+      if(editing&&b.id===selected)continue;
+      drawFoundation(ctx,b,scoutVisual(b),site);
     }
     const actors=[...scenery.actors,...layout].sort((a,b)=>(a.depth??buildingDepth(a))-(b.depth??buildingDepth(b)));
     for(const actor of actors){
       if(actor.scenery){paintRaidScenery(ctx,actor,now);continue;}
-      scoutSprites.set(actor,drawRaidBuilding(ctx,actor,enemy,now));
+      if(editing&&actor.id===selected)continue;
+      scoutSprites.set(actor,drawRaidBuilding(ctx,actor,enemy,now,undefined,0,undefined,site));
+    }
+    if(editing){
+      const b=layout.find(plot=>plot.id===selected);
+      const valid=outpostPlacement(layout,b,b.x,b.y);
+      if(valid)drawFoundation(ctx,b,scoutVisual(b),site);
+      plot(b.x,b.y,b.size,valid?'#59d94d91':'#e74b3e9c');
+      scoutSprites.set(b,drawRaidBuilding(ctx,b,enemy,now,undefined,0,undefined,site));
     }
     const command=layout.find(b=>b.type==='hq');
-    if(command){
-      const [x,y]=scoutPoint(command.x+2.6*(command.mag??1),command.y+2.55*(command.mag??1));
-      drawRaidFlag(ctx,x,y,enemy?'#e37654':'#52bfa0',now);
+    if(command&&site.kind!=='resource'){
+      const [localX,localY]=buildingVisualPoint('hq',[2.6,2.55,0]);
+      const {mag,inset}=scoutVisual(command);
+      const [x,y]=scoutPoint(command.x+inset+localX*mag,command.y+inset+localY*mag);
+      ctx.save();ctx.translate(x,y);ctx.scale(mag,mag);
+      drawRaidFlag(ctx,0,0,enemy?'#e37654':'#52bfa0',now);ctx.restore();
     }
     ctx.restore();
   }
-  return {drawChart,drawScout,drawWater,scoutTransform,scoutBuildingAt,scoutBuildingTop,islandSize,captureCloudCover,paintTravelCloud,
-    drawRaidTerrain,raidScenery,paintRaidScenery,raidIdleHeading,drawRaidBuilding,drawRaidRange,drawRaidFlag,raidMuzzle,drawRaidTracer,drawRaidShell};
+  return {setBuildingLabel,placeBuildingLabel,drawChart,drawScout,drawWater,scoutTransform,scoutBuildingAt,scoutBuildingTop,islandSize,captureCloudCover,paintTravelCloud,
+    drawRaidTerrain,drawFoundation,raidScenery,paintRaidScenery,raidIdleHeading,raidBuildingTransform,drawRaidBuilding,drawRaidRange,drawDefenseRange,drawRaidFlag,raidMuzzle,raidFlameNozzles,drawRaidTracer};
 })();

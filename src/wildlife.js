@@ -12,7 +12,7 @@ const swimmingWildlife=[
   {type:'turtle',gx:63.9,gy:39.2,rx:1.75,ry:1.65,period:39,seed:3,count:1,scale:1.37},
   {type:'turtle',gx:33.35,gy:65.05,rx:2.25,ry:1.70,period:47,seed:12,count:1,scale:1.28},
   {type:'fish',gx:62.78,gy:37.68,rx:1.65,ry:3.00,period:26,seed:4,count:5,scale:1.08},
-  {type:'fish',gx:46.80,gy:58.91,rx:2.30,ry:1.43,period:31,seed:8,count:5,scale:1.14},
+  {type:'fish',gx:49.20,gy:61.70,rx:2.30,ry:1.43,period:31,seed:8,count:5,scale:1.14},
   {type:'fish',gx:4.60,gy:15.20,rx:1.55,ry:2.40,period:29,seed:13,count:4,scale:1.11},
   {type:'fish',gx:58.30,gy:9.47,rx:2.60,ry:1.90,period:34,seed:15,count:5,scale:1.06}
 ];

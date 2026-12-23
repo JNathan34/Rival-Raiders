@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.use_as_origin"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "sha256_cert_fingerprints": [
+        "06:F0:B3:D2:82:FB:76:FE:70:99:E1:54:36:FE:0C:FF:56:08:66:E7:BA:14:68:A3:50:1D:CB:F6:49:E7:99:B8"
+      ],
+      "package_name": "uk.plexpoint.rivalraiders"
+    }
+  }
+]

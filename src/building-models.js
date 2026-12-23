@@ -2,13 +2,58 @@
    Units: one tile. Buildings have actual layered faces, never screen cut-outs.
    Lighting is deliberately baked into the palette for the fixed isometric sun. */
 const importedMeshCache=new Map();
+const buildingDoorsteps=new Map();
+const buildingVisualScale=.8;
+const buildingVisualFactor=type=>type==='rocketlauncher'?.51:type==='outpost'?.57:buildingVisualScale;
+function buildingVisualPoint(type,[x,y,z],size=types[type]?.size??1){
+  const scale=buildingVisualFactor(type),inset=size*(1-scale)/2;
+  return [x*scale+inset,y*scale+inset,z*scale];
+}
+function buildingVisualFaces(type,faces,options={}){
+  // Wall runs need to reach the adjacent tile to stay connected.
+  if(types[type]?.wall||type==='stonewall')return faces;
+  const size=options.legacyStorage?2:types[type]?.size??1;
+  if(options.outpost)type='outpost';
+  return faces.map(face=>({...face,
+    p:face.p.map(point=>buildingVisualPoint(type,point,size)),
+    bias:(face.bias||0)*buildingVisualFactor(type)
+  }));
+}
+function buildingDoorstep(type,level){
+  // Scenic placements use vegetation models and do not have doorsteps.
+  if(types[type]?.storableTree)return null;
+  const key=type+':'+buildingModelLevel(type,level);
+  if(!buildingDoorsteps.has(key))buildingMesh(type,level);
+  const door=buildingDoorsteps.get(key);
+  if(!door)return door;
+  const [x,y]=buildingVisualPoint(type,[door.x,door.y,0]);
+  return {x,y,width:door.width*buildingVisualScale};
+}
 const buildingStyleLevels=[1,5,10,15,20];
 const wallHeightScale=.55,wallThicknessScale=.65;
 function buildingStyleTier(level){return level<5?0:level<10?1:level<15?2:level<20?3:4;}
+// Fit the footing to the model at ground level, excluding roofs and moving parts.
+// Each row gives the first wood, stone and steel levels, then the plot scale.
+const defenseFootings={
+  tower:         [7, 9,13,.88],
+  machinegun:    [7,10,13,.74],
+  cannon:        [7,10,13,.76],
+  mortar:        [7,10,13,.85],
+  flamethrower:  [6, 9,12,.76],
+  rocketlauncher:[7,10,13,.36],
+  emplauncher:   [5, 7, 9,.70]
+};
+function foundationMaterial(type,level,outpost=false){
+  if(outpost)return null;
+  if(type==='hq')return level>=23?'metal':null;
+  const stages=defenseFootings[type];
+  if(!stages||level<stages[0])return null;
+  return level>=stages[2]?'metal':level>=stages[1]?'stone':'wood';
+}
+function foundationScale(type){return type==='hq'?.69:defenseFootings[type][3];}
 function buildingPlotKind(type,level){
-  const spec=types[type];
-  if(!spec?.category||spec.category==='decor'||spec.wall||spec.retired||spec.replacedBy||spec.plot===false)return null;
-  return buildingModelLevel(type,level)>20&&type!=='quarry'?'plate':'earth';
+  if(type==='quarry'||type==='farm')return 'earth';
+  return foundationMaterial(type,level)?'plate':null;
 }
 
 // The old plot heights are the datum for the models' doors, feet and fixtures.
@@ -58,37 +103,24 @@ function cottageDoorway(level){
   return [.28+w*.177+cottageDoorWidth/2,.278+d,.221-floor];
 }
 
-// Structure, deck height and width, roof profile, and the lookout fittings.
-const watchtowerLayouts=[
-  ['oak',    1.256,.789,'open',  'pennant'],
-  ['oak',    1.292,.835,'open',  'sacks'],
-  ['oak',    1.356,.853,'open',  'screen'],
-  ['oak',    1.401,.893,'awning','lantern'],
-  ['timber', 1.365,.865,'shed',  'cargo'],
-  ['timber', 1.439,.854,'gable', 'pennant'],
-  ['timber', 1.421,.912,'hip',   'screen'],
-  ['timber', 1.478,.879,'split', 'landing'],
-  ['timber', 1.514,.907,'shed',  'signal'],
-  ['masonry',1.468,.864,'hip',   'lantern'],
-  ['masonry',1.527,.892,'gable', 'landing'],
-  ['masonry',1.500,.915,'shed',  'shutters'],
-  ['masonry',1.564,.869,'split', 'beacon'],
-  ['masonry',1.583,.911,'hip',   'landing'],
-  ['masonry',1.548,.924,'offset','signal'],
-  ['marine', 1.588,.892,'gable', 'shutters'],
-  ['marine', 1.622,.913,'crown', 'beacon'],
-  ['marine', 1.582,.926,'offset','antenna'],
-  ['marine', 1.672,.901,'hip',   'optic'],
-  ['marine', 1.637,.927,'split', 'signal'],
-  ['alloy',  1.662,.909,'offset','beacon'],
-  ['alloy',  1.619,.932,'crown', 'optic'],
-  ['alloy',  1.698,.921,'split', 'antenna'],
-  ['alloy',  1.667,.937,'hip',   'landing'],
-  ['alloy',  1.721,.925,'crown', 'dispatch']
+// Model ranks follow the defense's existing compact playable progression.
+const watchtowerRefits=[
+  [1,  1.246,.755,'#96623c','#bd874e'],
+  [2,  1.286,.812,'#8e623f','#c39458'],
+  [3,  1.346,.851,'#8b5e37','#b78048'],
+  [6,  1.412,.852,'#846145','#53636a'],
+  [8,  1.468,.879,'#7e6547','#40816e'],
+  [11, 1.530,.866,'#656f6c','#438d78'],
+  [14, 1.578,.905,'#778477','#477f69'],
+  [18, 1.641,.914,'#3f595f','#39888f'],
+  [22, 1.733,.942,'#364e5b','#307e77'],
 ];
+function watchtowerRefit(level){
+  const model=buildingModelLevel('tower',level);
+  return watchtowerRefits.findLast(([rank])=>model>=rank)??watchtowerRefits[0];
+}
 function watchtowerDeckHeight(level){
-  level=buildingModelLevel('tower',level);
-  return watchtowerLayouts[level-1][1]+(level>20?.024:0);
+  return watchtowerRefit(level)[1];
 }
 
 // Mount, paint, barrel profile, radius, reach, barrel height and fittings.
@@ -149,34 +181,25 @@ const mortarLayouts=[
   ['armor', 'crown',   .283,.895,.183,'shroud']
 ];
 
-// Mount, armour profile, width, roof height, muzzle reach and fittings.
-const machineGunLayouts=[
-  ['tripod','open',    .252,.550,.855,'box'],
-  ['tripod','open',    .285,.604,.882,'loops'],
-  ['sand',  'open',    .308,.580,.895,'rail'],
-  ['sand',  'half',    .396,.658,.869,'box'],
-  ['sand',  'wings',   .448,.701,.899,'louvers'],
-  ['sand',  'mantlet', .476,.743,.894,'rail'],
-  ['sand',  'wings',   .499,.767,.918,'rack'],
-  ['ring',  'arch',    .482,.781,.905,'vent'],
-  ['ring',  'mantlet', .527,.811,.902,'hatch'],
-  ['ring',  'casemate',.549,.852,.886,'rack'],
-  ['stone', 'casemate',.574,.875,.901,'hatch'],
-  ['stone', 'brow',    .592,.856,.923,'port'],
-  ['stone', 'casemate',.591,.908,.897,'vent'],
-  ['stone', 'brow',    .617,.878,.918,'cupola'],
-  ['ringed','cowl',    .644,.764,.908,'rack'],
-  ['ringed','cowl',    .655,.799,.917,'vent'],
-  ['ringed','split',   .674,.773,.891,'box'],
-  ['ringed','cowl',    .663,.817,.904,'cupola'],
-  ['braced','split',   .694,.782,.914,'louvers'],
-  ['braced','brow',    .700,.820,.915,'signal'],
-  ['forged','twin',    .685,.859,.907,'rack'],
-  ['forged','cluster', .729,.809,.909,'port'],
-  ['forged','cluster', .706,.903,.901,'shields'],
-  ['forged','cluster', .749,.855,.883,'signal'],
-  ['forged','cluster', .757,.897,.912,'visor']
+// Receiver, mount, bore height and muzzle reach at the start of each visual refit.
+const machineGunRefits=[
+  {level:1,kind:'field',mount:'tripod',height:.414,reach:.892},
+  {level:2,kind:'finned',mount:'tripod',height:.429,reach:.910},
+  {level:3,kind:'cheeks',mount:'tripod',height:.439,reach:.907},
+  {level:4,kind:'arch',mount:'tripod',height:.443,reach:.897},
+  {level:7,kind:'mantlet',mount:'tripod',height:.474,reach:.911},
+  {level:8,kind:'vented',mount:'tripod',height:.491,reach:.916},
+  {level:10,kind:'sentry',mount:'plinth',height:.57,reach:.905},
+  {level:12,kind:'casemate',mount:'plinth',height:.57,reach:.912},
+  {level:14,kind:'cupola',mount:'plinth',height:.57,reach:.912},
+  {level:15,kind:'duplex',mount:'ring',height:.58,reach:.915,spread:.104},
+  {level:21,kind:'pods',mount:'ring',height:.58,reach:.898,spread:.204},
+  {level:23,kind:'rotary',mount:'ring',height:.60,reach:.898,spread:.203}
 ];
+function machineGunRefit(level){
+  const stage=machineGunRefits.findLast(item=>level>=item.level)??machineGunRefits[0];
+  return {...stage,rank:level-stage.level};
+}
 
 // Mount, casing, canisters, width, crown height, reach and fittings.
 const flamethrowerLayouts=[
@@ -207,34 +230,32 @@ const flamethrowerLayouts=[
   ['alloy','vault', 'crossbar',.747,.725,.843,'crown']
 ];
 
-// Foundation, enclosure, pod layout, width, reach, height and fittings.
-const rocketLauncherLayouts=[
-  ['skids', 'open',  'triad',  .91,1.493,.766,'holding bars'],
-  ['skids', 'open',  'triad',  .99,1.551,.804,'counterweight'],
-  ['tripod','wedge', 'offset',1.04,1.527,.851,'strap saddle'],
-  ['tripod','wedge', 'four',  1.08,1.626,.883,'hood'],
-  ['stone', 'rack',  'four',  1.13,1.608,.923,'struts'],
-  ['stone', 'rack',  'rise',  1.19,1.641,.965,'louvers'],
-  ['stone', 'rack',  'drop',  1.26,1.594,1.01,'scope'],
-  ['ring',  'shell', 'rise',  1.28,1.650,.984,'hatch'],
-  ['ring',  'shell', 'six',   1.33,1.662,1.04,'twin grilles'],
-  ['ring',  'shell', 'six',   1.38,1.631,1.09,'signal'],
-  ['ring',  'split', 'banks', 1.37,1.653,1.03,'bridge'],
-  ['deck',  'split', 'banks', 1.44,1.689,1.10,'shields'],
-  ['deck',  'split', 'eight', 1.45,1.643,1.15,'clamps'],
-  ['deck',  'split', 'eight', 1.50,1.675,1.18,'twin optics'],
-  ['deck',  'split', 'eight', 1.46,1.704,1.22,'crown']
+// Tier, tube pattern, casing radius, muzzle reach and elevation.
+const rocketLauncherRefits=[
+  [1, 'triad',  .136, 1.601, .821],
+  [2, 'triad',  .145, 1.687, .859],
+  [3, 'diamond',.139, 1.669, .894],
+  [5, 'rack',   .127, 1.673, .991],
+  [6, 'rack',   .127, 1.660, 1.025],
+  [7, 'rack',   .127, 1.680, 1.056],
+  [13,'drum',   .121, 1.652, 1.172],
+  [14,'drum',   .121, 1.676, 1.188],
 ];
-const rocketPodPatterns={
-  triad:[[-.24,-.11],[.24,-.11],[0,.21]],
-  offset:[[-.26,-.13],[.20,-.13],[.13,.22]],
-  four:[[-.23,-.15],[.23,-.15],[-.23,.17],[.23,.17]],
-  rise:[[-.17,-.16],[.17,-.16],[-.33,.17],[0,.22],[.33,.17]],
-  drop:[[-.32,-.18],[0,-.21],[.32,-.18],[-.19,.15],[.19,.15]],
-  six:[[-.32,-.16],[0,-.16],[.32,-.16],[-.32,.16],[0,.16],[.32,.16]],
-  banks:[[-.38,-.12],[-.16,-.12],[-.27,.19],[.16,-.12],[.38,-.12],[.27,.19]],
-  eight:[[-.40,-.17],[-.21,-.17],[-.40,.15],[-.21,.15],[.21,-.17],[.40,-.17],[.21,.15],[.40,.15]]
+const rocketLauncherPatterns={
+  triad:[[-.156,-.077],[.156,-.077],[0,.192]],
+  diamond:[[0,-.226],[-.227,0],[.227,0],[0,.226]],
+  rack:[[-.154,-.164],[.154,-.164],[0,.076],[-.306,.162],[.306,.162]],
+  drum:[[0,-.282],[-.247,-.141],[.247,-.141],[-.247,.141],[.247,.141],[0,.282]]
 };
+const rocketLauncherHeading=Math.PI/2-.26;
+function rocketLauncherRefit(level){
+  const [tier,pattern,radius,reach,elevation]=rocketLauncherRefits.findLast(([start])=>level>=start)??rocketLauncherRefits[0];
+  const offset=level-tier;
+  const tubes=rocketLauncherPatterns[pattern].map(([x,z])=>[
+    x,reach+offset*.006-z*.19,elevation+offset*.011+z
+  ]);
+  return {tier,tubes,radius};
+}
 
 // Lens radius, emitter height, mount, power cells and housing.
 const empLauncherLayouts=[
@@ -260,8 +281,9 @@ function roundedRing(x,y,z,w,d,radius){
 }
 
 const plateMeshes=new Map();
-function buildingPlateFaces(size){
-  if(plateMeshes.has(size))return plateMeshes.get(size);
+function buildingPlateFaces(size,material='metal'){
+  const key=size+':'+material;
+  if(plateMeshes.has(key))return plateMeshes.get(key);
   const faces=[],inset=size===1?.038:.054,radius=size===1?.106:.157;
   const ring=(offset,z)=>{
     const edge=inset+offset,span=size-edge*2;
@@ -288,7 +310,32 @@ function buildingPlateFaces(size){
     faces.push({p:bolt(r,.020),color:'#53767a'});
     faces.push({p:bolt(r*.64,.023),color:'#94afab'});
   }
-  plateMeshes.set(size,faces);
+  if(material==='metal'){
+    // Four inset steel panels, with the exposed rail and corner bolts above them.
+    const start=inset+.09,w=size/2-start-.008;
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+      const x=i?size/2+.008:start,y=j?size/2+.008:start;
+      faces.push({p:roundedRing(x,y,.019,w,w,.035),color:i===j?'#849da9':'#758f9e'});
+    }
+  }else{
+    // Rounded edge beams surround individual deck planks or staggered paving blocks.
+    const wood=material==='wood';
+    const colors=wood?['#724329','#b57942','#76472a','#87502d']:['#736e65','#bcb5a0','#787569','#857e71'];
+    faces.forEach((face,i)=>{face.color=colors[Math.min(3,Math.floor(i/16))];});
+    const start=inset+.085,span=size-2*start,rows=Math.round(size*(wood?4:2.5)),pitch=span/rows;
+    const tones=wood?['#ca9154','#d6a060','#bd8048']:['#aaa796','#c0bead','#b5b2a2'];
+    for(let row=0;row<rows;row++){
+      const step=wood?span:1.52*pitch;
+      for(let col=0;col*step<span+step/2;col++){
+        const left=col*step-(!wood&&row%2?step/2:0),x=Math.max(0,left);
+        const w=Math.min(span,left+step)-x;
+        if(w<.05)continue;
+        faces.push({p:roundedRing(start+x+.009,start+row*pitch+.009,.019,w-.018,pitch-.018,.033),
+          color:tones[(row+col*2)%3]});
+      }
+    }
+  }
+  plateMeshes.set(key,faces);
   return faces;
 }
 
@@ -335,9 +382,22 @@ function importedMesh(type,level,library=coastalModels){
   importedMeshCache.set(key,faces);
   return faces;
 }
+function flameNozzlePoints(level){
+  const row=flamethrowerLayouts[level-1]??flamethrowerLayouts[0];
+  const [mount,,,,height,reach]=row,grade=level>20?.024:0;
+  const low=grade+(mount==='alloy'?.214:.176)+.062,top=grade+height;
+  return (level>=22?[.399,.593]:[.483]).map(x=>[x,reach-.018,low+(top-low)*.42-.044]);
+}
 const newBuildingModels=new Set(['hq','lumber','cottage','mine','ironmine','quarry','barracks','armycamp','radar','forge','tower','cannon','mortar','machinegun','flamethrower','rocketlauncher','emplauncher','landmine','antitankmine','empmine','wall','goldstorage','woodstorage','stonestorage','ironstorage','bunker','market','builderhut']);
+const outpostStages=[1,2,6,9];
+const outpostStyleLevel=level=>level>=9?9:level>=6?6:level>=2?2:1;
 function buildingMesh(type, level = 1, options = {}) {
-  const lv=type==='raidSupplies'?level:buildingModelLevel(type,level);
+  const lv=type==='raidSupplies'||type==='raidRubble'?level:buildingModelLevel(type,level);
+  const doorstepKey=type+':'+lv;
+  if(!options.legacyStorage&&!buildingDoorsteps.has(doorstepKey))buildingDoorsteps.set(doorstepKey,null);
+  function doorstep(x,y,width){
+    if(!options.legacyStorage)buildingDoorsteps.set(doorstepKey,{x,y,width});
+  }
   const imported=!newBuildingModels.has(type)&&typeof coastalModels!=='undefined'&&Object.hasOwn(coastalModels,type)?coastalModels[type].length:0;
   if(imported&&lv===1)return importedMesh(type,lv);
   const F=imported?importedMesh(type,Math.min(lv,imported)).map(face=>({...face})):[],PI=Math.PI;
@@ -533,6 +593,46 @@ function buildingMesh(type, level = 1, options = {}) {
   }
   function sack(x,y,z=0,s=.15,col='#d7bd86') {
     ellipsoid(x,y,z+s*.85,s*.83,s*.70,s*.88,col,10,6,.1);cyl(x,y,z+s*1.48,s*.34,s*.23,tint(col,.86),9,s*.27);cyl(x,y,z+s*1.60,s*.32,s*.05,'#846543',9);}
+  if(type==='raidRubble'){
+    const material=options.material;
+    const [cap,base,accent]={
+      timber:['#bb9b6e','#8c7259','#6e5341'],
+      stone:['#b1afa1','#777b72','#8b9a91'],
+      metal:['#8f9895','#4f6265',options.accent||'#697f82'],
+      roof:['#cdbb9b','#a78162','#b94d37'],
+      supplies:['#c39b64','#886448','#698679']
+    }[material];
+    function shard(x,y,w,d,h,angle,color){
+      const cos=Math.cos(angle),sin=Math.sin(angle);
+      const at=([a,b,c])=>[x+a*cos-b*sin,y+a*sin+b*cos,.018+c];
+      const foot=clippedRing(-w*.5,-d*.5,0,w,d,.022).map(at);
+      const top=clippedRing(-w*.37,-d*.39,h,w*.79,d*.70,.014)
+        .map(([a,b,c])=>at([a,b,c+a*.09]));
+      shellCourse(foot,top,color,1);
+      face(top,tint(color,1.20));
+    }
+    for(let i=0;i<8;i++){
+      const angle=(i+.31)*2.39996323+lv*.51,dist=.11+rnd(i,lv)*.26;
+      const x=.53+Math.cos(angle)*dist,y=.46+Math.sin(angle)*dist*.90;
+      shard(x,y,.052+rnd(i,19)*.082,.036+rnd(i,56)*.079,
+        .012+rnd(i,4)*.022,angle+.28,[cap,base,cap,accent][i%4]);
+    }
+    const angle=lv*.48;
+    if(material==='metal'){
+      ring(.43,.43,.022,.119,.075,.024,base,9);
+      beam([.48,.48,.039],[.67,.34,.037],.027,cap,7);
+      shard(.63,.57,.207,.108,.032,angle,accent);
+    }else if(material==='stone'||material==='roof'){
+      shard(.36,.46,.197,.146,.035,-.7+angle,cap);
+      shard(.59,.61,.231,material==='roof'?.13:.097,.018,.96+angle,accent);
+      shard(.68,.42,.119,.103,.026,-.25,base);
+    }else{
+      shard(.37,.48,.246,.067,.022,-.64+angle,base);
+      shard(.56,.55,.197,.057,.026,.66+angle,cap);
+      shard(.65,.40,.145,.114,.023,-.14,accent);
+    }
+    return F;
+  }
   if(type==='raidSupplies'){
     const drum=(x,y,col)=>{
       cyl(x,y,.016,.163,.334,col,12);
@@ -540,11 +640,7 @@ function buildingMesh(type, level = 1, options = {}) {
       cyl(x,y,.353,.142,.017,tint(col,1.18),12);
       cyl(x+.046,y-.044,.371,.032,.014,'#b9b098',8);
     };
-    if(level===4){
-      for(const [x,y,w,h] of [[.15,.24,.45,.075],[.52,.64,.39,.059],[.19,.79,.32,.08],[.54,.34,.24,.084]])
-        bevel(x,y,.012,w,h,.043,'#977346',.012);
-      bevel(.36,.37,.022,.24,.27,.085,'#675d50',.015);
-    }else if(level===2){
+    if(level===2){
       drum(.32,.31,'#647a58');drum(.64,.47,'#587485');drum(.34,.72,'#a4674d');
       sack(.72,.78,.016,.14,'#b8a478');
     }else{
@@ -875,6 +971,7 @@ function buildingMesh(type, level = 1, options = {}) {
       bevel(xx,yy,.018,w+.210+i*.046,.129,.232-i*.074,timber?'#b98654':'#c1b298',.024);
       beam([xx+.045,yy+.110,.250-i*.074],[xx+w+.157+i*.046,yy+.110,.250-i*.074],.009,timber?'#d7a36b':'#e0cfac',5);
     }
+    doorstep(x+w*.5,y+.453,w+.210);
   }
 
   function hqAwning(x,y,z,w,d,rise,paint,timber){
@@ -1675,6 +1772,7 @@ function buildingMesh(type, level = 1, options = {}) {
     }
     for(let i=0;i<2;i++)bevel(doorX-.051,front+.063+i*.093,.101,doorWidth+.137,.115,.121-i*.061,'#bca078',.018);
     if(lv>=6&&lv!==15)bevel(doorX+.044,front+.310,.101,.228,.126,.036,'#b0ae9a',.022);
+    doorstep(doorCenter,front+(lv>=6&&lv!==15?.436:.271),doorWidth+.137);
     if(lv<12){
       windowAt('y',x+w*.64,front+.023,.369,w*.205,.173,lv>=6&&lv<=8);
       windowAt('x',right+.023,y+d*.288,.361,d*.257,.188,lv===7);
@@ -1695,6 +1793,7 @@ function buildingMesh(type, level = 1, options = {}) {
       plank(x+.037,start+.061,.114,w-.053,depth+.116,.088,'#987449');
       plank(x+.308,front+.115,.102,.425,.23,.049,'#a67f53');
     }
+    doorstep(ridge,front+(raised?.345:.026),raised?.425:.33);
     for(const [edge,tone] of [[x,'#4d8d8d'],[end,'#417e90']]){
       const point=(u,v)=>{
         const stretch=.036*Math.sin(PI*u)*Math.sin(PI*v);
@@ -2726,356 +2825,135 @@ function buildingMesh(type, level = 1, options = {}) {
     }
   }
   function barracksProgression(){
-    // The 2×2 plot leaves a clear front entrance and a narrow equipment bay.
-    // Each level has a separate shell, accent colour and piece of training equipment.
-    const levels=[
-      ['peak',   1.02,1.08,.31,.57,'canvas', 'bench'],
-      ['lean',   1.11,1.02,.57,.31,'canvas', 'rack'],
-      ['loft',   1.12,1.11,.52,.40,'timber', 'porch'],
-      ['peak',   1.19,1.15,.63,.41,'timber', 'chimney'],
-      ['gambrel',1.25,1.12,.61,.44,'timber', 'cupola'],
-      ['lean',   1.17,1.26,.85,.29,'painted','awning'],
-      ['loft',   1.30,1.13,.69,.49,'painted','clerestory'],
-      ['gambrel',1.26,1.25,.78,.40,'painted','extension'],
-      ['vault',  1.32,1.27,.57,.61,'painted','toolpit'],
-      ['vault',  1.28,1.31,.68,.60,'steel',  'blower'],
-      ['vault',  1.38,1.23,.71,.50,'steel',  'skylight'],
-      ['loft',   1.38,1.28,.79,.55,'steel',  'tower'],
-      ['vault',  1.33,1.30,.76,.56,'metal',  'sidebay'],
-      ['gambrel',1.39,1.22,.81,.60,'metal',  'monitor'],
-      ['vault',  1.39,1.32,.78,.64,'metal',  'landing'],
-      ['arch',   1.43,1.21,.80,.67,'metal',  'crane'],
-      ['arch',   1.38,1.25,.83,.65,'slate',  'generator'],
-      ['vault',  1.37,1.30,.84,.65,'slate',  'raisedbay'],
-      ['gambrel',1.45,1.20,.90,.59,'slate',  'scaffold'],
-      ['arch',   1.39,1.33,.86,.68,'slate',  'bridge'],
-      ['vault',  1.41,1.25,.88,.73,'armour', 'intakes'],
-      ['loft',   1.44,1.28,.93,.72,'armour', 'overlook'],
-      ['arch',   1.36,1.33,.91,.69,'armour', 'loading'],
-      ['gambrel',1.43,1.28,.99,.63,'armour', 'duct'],
-      ['arch',   1.42,1.30,.99,.74,'armour', 'command']
+    // Keep the same entrance and roof silhouette as the workshop grows into a research depot.
+    const tier=buildingModelLevels.barracks.indexOf(lv)+1;
+    const designs=[
+      {eave:.83,rise:.30,roof:'#376a85',wall:'#b08a61',frame:'#72583f',wing:.44,wingHeight:.55},
+      {eave:.89,rise:.32,roof:'#39768b',wall:'#b9a384',frame:'#716455',wing:.49,wingHeight:.62},
+      {eave:.96,rise:.33,roof:'#3a7b90',wall:'#bfbaa1',frame:'#627278',wing:.54,wingHeight:.68},
+      {eave:1.02,rise:.35,roof:'#2e7392',wall:'#aebbb0',frame:'#4a6677',wing:.57,wingHeight:.77},
+      {eave:1.08,rise:.35,roof:'#286988',wall:'#a2b5b2',frame:'#466779',wing:.59,wingHeight:.84},
+      {eave:1.16,rise:.35,roof:'#286987',wall:'#a1b4bc',frame:'#3d5e77',wing:.62,wingHeight:.94},
+      {eave:1.21,rise:.36,roof:'#225d80',wall:'#95aab6',frame:'#375874',wing:.65,wingHeight:1.01}
     ];
-    const [profile,w,d,eave,rise,material,fitting]=levels[lv-1];
-    const palettes={
-      canvas:['#477d84','#5d8b89','#c3a478','#886344'],
-      timber:['#7d845a','#bbc297','#ac865b','#a57a52'],
-      painted:['#337f9b','#94b7a9','#bebea1','#a48b68'],
-      steel:['#2d7394','#8ca8ab','#aeb5ac','#a9b3a9'],
-      metal:['#2a749d','#acc5c7','#a6babe','#9aacae'],
-      slate:['#456d8b','#a6b6be','#9faab3','#8b9ca6'],
-      armour:['#246887','#9bb9c3','#a9bdc3','#a3afb3']
-    };
-    const [paint,rim,wall,frame]=palettes[material];
-    const x=.214,y=.162,front=y+d,right=x+w,crest=eave+rise;
-    const timber=lv<=8,fabric=lv<=2;
-    if(!fabric){
-      bevel(x,y,.114,w,d,eave-.112,wall,.035);
-      bevel(x-.025,y-.018,.120,w+.050,d+.047,.145,lv<=8?'#786c57':'#65787d',.025);
-      const side=facade('x',right,.237);
-      for(let i=0;i<(timber?4:3);i++){
-        const yy=.032+i*(d-.11)/(timber?4:3);
-        side.slab(yy,.264,.032,eave-.278,.024,frame);
-      }
-      if(timber){
-        for(let n=0;n<4;n++){
-          const z=.267+n*(eave-.256)*.23;
-          side.slab(.031,z,d-.122,.011,.015,'#80694e');
-        }
-      }
-      const sill=eave-.253;
-      glassBand('x',right+.008,.383,sill,.407,.143,2);
+    const {eave,rise,roof,wall,frame,wing,wingHeight}=designs[tier-1];
+    const x=.16,y=.19,w=1.11,d=1.33,front=y+d,right=x+w,top=eave+rise;
+    const trim=tier<=2?'#cfac72':tier<=5?'#aac4c0':'#a1c7d2';
+    const amber=tier<=2?'#dcad69':'#e9b463';
+
+    bevel(x-.043,y-.038,.114,w+.086,d+.076,.138,frame,.031);
+    bevel(x,y,.218,w,d,eave-.198,wall,.038);
+    const side=facade('x',right,y);
+    if(tier<=2)for(let i=0;i<6;i++)side.quad(.025,.259+i*.085,d-.050,.013,tint(wall,.72),.007);
+    if(tier>=3)for(const offset of [.105,.56,1.13])side.slab(offset,.236,.075,eave-.263,.045,frame);
+    if(tier>=4)side.slab(.055,eave-.26,d-.110,.048,.045,trim);
+    glassBand('x',right+.013,y+.145,eave-.259,.603,.145,3);
+
+    // Separate roof planes, raised seams and substantial trim read from the normal village zoom.
+    const eaves=clippedRing(x-.063,y-.063,eave,w+.126,d+.126,.093);
+    const crown=clippedRing(x+.152,y+.105,top,w-.304,d-.210,.106);
+    const fascia=eaves.map(([px,py,pz])=>[px,py,pz-.067]);
+    shellCourse(fascia,eaves,tint(frame,.76),1);
+    shellCourse(eaves,crown,roof,1);
+    face(crown,tint(roof,1.25));
+    const roofRib='#6695a5';
+    for(const yy of [y+.28,y+.59,y+.90,y+1.15]){
+      beam([x-.063,yy,eave+.009],[x+.152,yy,top+.011],.013,roofRib,4);
+      beam([right+.063,yy,eave+.009],[right-.152,yy,top+.011],.015,trim,4);
+      beam([x+.152,yy,top+.010],[right-.152,yy,top+.010],.012,roofRib,4);
+    }
+    beam([x+.043,front+.053,eave+.012],[right-.043,front+.053,eave+.012],.026,trim,5);
+
+    barracksPortal(x+w*.5,front,eave,roof,frame,amber,tier);
+    barracksWorkBay(right-.055,y+.18,wing,wingHeight,roof,wall,frame,trim,tier);
+    if(tier<=3){
+      fieldSandbag(.230,1.784,.117,.29,'#b8a27b',8,4);
+      crate(1.596,1.716,.117,.165);
     }else{
-      for(const xx of [x+.047,right-.047])for(const yy of [y+.043,front-.042]){
-        beam([xx,yy,.12],[xx,yy,eave+.021],.028,'#a48051',6);
-        bevel(xx-.037,yy-.037,.119,.074,.074,.037,'#6f7057',.012);
-      }
-      box(x+.016,y+.038,.121,w-.032,.055,eave-.120,'#4b6360');
-      box(right-.06,y+.040,.124,.038,d-.081,eave-.123,'#63847e');
-      plank(x+.028,y+.050,.123,w-.059,d-.085,.036,'#ae8859','y');
+      bevel(1.460,1.678,.114,.333,.180,.185,frame,.034);
+      const locker=facade('y',1.490,1.853);
+      locker.quad(.018,.172,.221,.074,'#688a91',.007);
+      locker.slab(.100,.208,.065,.019,.018,amber);
     }
-    barracksRoof(x,y,w,d,eave,rise,profile,paint,rim,wall,fabric);
-    const openingWidth=(lv<5?.46:lv<13?.54:.63),door=x+w*.46-openingWidth*.5;
-    barracksEntry(door,front+.024,openingWidth,Math.max(.402,eave-.185),paint,frame,timber,fabric);
-    if(lv<=2){
-      flag(.255,front+.229,.120,'#b8744a',.68);
-      fieldSandbag(.466,1.690,.121,.32,'#c6ad7b');
-    }
-    if(lv>=5){
-      for(const xx of [x+.088,x+w-.101]){
-        lamp(xx,front+.038,eave-.066,.041);
-        if(lv>=13){
-          const height=lv>=21?.372:.249;
-          slopedCourse(xx-.078,front-.002,.120,.156,.267,height,.046,frame);
-          for(const u of [-.037,.037])beam([xx+u,front+.228,.186],[xx+u*.71,front+.148,.138+height],.015,'#6e8790',6);
-        }
+    if(tier===3||tier===4){
+      vent(.588,.582,top,.409,.405);
+      cyl(.506,.413,top,.060,.194,frame,8,.052);
+      cyl(.506,.413,top+.190,.077,.034,trim,8);
+      if(tier===4){
+        beam([.540,.541,top+.02],[.540,.541,top+.191],.030,frame,6);
+        beam([.540,.541,top+.191],[.718,.541,top+.191],.030,frame,6);
       }
     }
-    if(lv<=15){
-      crate(1.635,1.659,.120,.216);
-      if(lv>=7)crate(1.685,1.680,.335,.142);
-    }
-    if(lv>=9)barracksGable(x,front,w,eave,rise,paint,rim);
-    barracksEquipment(fitting,{right,front,eave,crest,paint,rim});
-  }
-
-  function barracksGable(x,y,w,eave,rise,paint,rim){
-    const width=w*(lv<13?.34:.51),center=x+w*.46,left=center-width*.5;
-    const z=eave+rise*.19,height=rise*.40;
-    const frame=facade('y',left,y+.012);
-    bevel(left-.037,y+.011,z-.018,width+.074,.066,height+.045,rim,.026);
-    frame.quad(.013,z+.016,width-.026,height-.020,'#405b65',.069);
-    for(let i=0;i<4;i++){
-      frame.slab(.043,z+.031+i*(height-.045)*.24,width-.086,.018,.071,tint(paint,1.16));
-    }
-    if(lv>=13){
-      for(const xx of [center-w*.378,center+w*.378]){
-        const foot=[xx,y+.019,eave-.164],cap=[xx+(center-xx)*.33,y+.032,eave+rise*.31];
-        beam(foot,cap,.027,tint(rim,.75),6);
-        ellipsoid(foot[0],foot[1]+.024,foot[2]+.030,.015,.013,.015,tint(rim,1.22),8,4);
+    if(tier>=5){
+      const monitorHeight=tier===5?.274:tier===6?.382:.486;
+      commandPod(.357,.429,top-.053,.716,.711,monitorHeight,roof,wall,tier>=6?'canopy':'bridge');
+      const monitorTop=top-.053+monitorHeight;
+      if(tier>=6)signalMast(.489,.625,monitorTop+.111,tier===7?.438:.290);
+      if(tier===7){
+        for(const xx of [.835,1.000])lamp(xx,1.205,monitorTop-.016,.027);
+        vent(1.366,.644,wingHeight+.201,.424,.287);
+        roofLadder(1.882,1.270,.150,wingHeight+.185,trim);
       }
     }
   }
 
-  function barracksRoof(x,y,w,d,eave,rise,profile,paint,rim,wall,fabric){
-    const profiles={
-      peak:[[0,0],[.50,1],[1,0]],
-      lean:[[0,.12],[.69,1],[1,.69]],
-      loft:[[0,0],[.33,1],[.68,.98],[1,.12]],
-      gambrel:[[0,0],[.11,.47],[.30,.86],[.46,1],[.62,.97],[.85,.61],[1,0]]
-    };
-    const arc=Array.from({length:17},(_,i)=>{
-      const a=i*PI/16;
-      return [(1-Math.cos(a))*.5,Math.sin(a)**(profile==='arch'?.68:1)];
-    });
-    const section=profiles[profile]||arc;
-    const p=([u,v],yy,offset=0)=>[x-.044+u*(w+.088),yy,eave+v*rise+offset];
-    const near=y-.041,far=y+d+.049;
-    const ribOffsets=fabric?[.07,.54,.95]:lv<9?[.023,.37,.69,.98]:[.027,.33,.67,.976];
-    for(let i=0;i<section.length-1;i++){
-      const a=section[i],b=section[i+1];
-      const width=(b[0]-a[0])*(w+.088),slope=(b[1]-a[1])*rise;
-      const facing=slope/Math.hypot(width,slope);
-      const light=1.07-facing*.20;
-      if(!fabric||profile==='lean'){
-        face([[p(a,y)[0],y,eave-.008],[p(b,y)[0],y,eave-.008],p(b,y),p(a,y)],tint(wall,.71));
-        const fill=fabric?'#5b7c75':tint(wall,1.02);
-        face([[p(a,y+d)[0],y+d,eave-.008],[p(b,y+d)[0],y+d,eave-.008],p(b,y+d),p(a,y+d)],fill);
-      }
-      const panels=lv<9?7:4;
-      for(let j=0;j<panels;j++){
-        const back=near+(far-near)*j/panels,front=near+(far-near)*(j+1)/panels;
-        const shade=light*(.94+rnd(j,profile==='vault'?2:7)*.11);
-        face([p(a,back),p(b,back),p(b,front-.006),p(a,front-.006)],tint(paint,shade));
-        face([p(a,front-.006),p(b,front-.006),p(b,front),p(a,front)],tint(paint,shade*.74));
-      }
-      for(const t of ribOffsets){
-        const yy=near+(far-near)*t,half=fabric?.009:lv<9?.015:.033;
-        const rimColor=t<.1||t>.9?rim:tint(paint,lv<9?1.20:1.28);
-        face([p(a,yy-half),p(b,yy-half),p(b,yy-half,.026),p(a,yy-half,.026)],tint(rimColor,light*.70));
-        face([p(a,yy-half,.026),p(b,yy-half,.026),p(b,yy+half,.026),p(a,yy+half,.026)],tint(rimColor,light*1.14));
-        face([p(a,yy+half,.026),p(b,yy+half,.026),p(b,yy+half),p(a,yy+half)],tint(rimColor,light*.90));
-        if(!fabric&&(section.length<7||i%3===0)){
-          const center=[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
-          const rivet=p(center,yy,.034);
-          ellipsoid(...rivet,.014,.014,.012,tint(rim,1.12),7,4);
-        }
-      }
-    }
-    for(const end of [section[0],section.at(-1)])
-      beam(p(end,near,-.014),p(end,far,-.014),fabric?.024:.033,tint(paint,.73),7);
-  }
-
-  function barracksEntry(x,y,w,h,paint,frame,timber,fabric){
-    const gate=facade('y',x,y);
-    const entrance=timber?'#463e35':'#263a43';
-    const level=.139;
-    gate.slab(-.025,level,w+.05,h,.022,entrance);
-    if(!fabric){
-      const count=timber?4:6;
-      for(let i=0;i<count;i++){
-        if(timber)gate.slab(.019+i*(w-.034)/count,level+.018,(w-.039)/count-.007,h-.031,.029,tint(frame,.72+rnd(i,4)*.32));
-        else gate.slab(.018,level+.023+i*(h-.028)/count,w-.036,(h-.031)/count-.013,.036,tint('#86999e',.77+i*.045));
-      }
-    }
-    for(const u of [-.087,w+.017]){
-      bevel(x+u,y-.025,level,.072,.097,h+.043,frame,.021);
-      if(lv>=12)for(const z of [level+.049,level+h-.042])
-        ellipsoid(...gate.p(u+.038,z,.075),.015,.011,.015,'#bdccc6',7,4);
-    }
-    bevel(x-.113,y-.019,level+h,w+.226,.116,lv<9?.073:.104,paint,.023);
-    for(const u of [.11,w-.11])gate.slab(u-.026,level+h+.023,.052,.023,.103,'#bfc0a3');
-    if(timber){
-      for(let i=0;i<2;i++)bevel(x-.041,y+.043+i*.087,.118,w+.082,.103,.084-i*.041,'#b99662',.015);
+  function barracksPortal(center,front,eave,roof,frame,amber,tier){
+    const width=tier<=2?.60:.68,base=.188,height=eave-.255,left=center-width*.5;
+    const entry=facade('y',left,front);
+    doorstep(center,front+.365,width+.142);
+    bevel(left-.077,front-.027,.114,width+.154,.383,.077,frame,.027);
+    bevel(left-.062,front-.010,.162,width+.124,.236,.071,tier<=2?'#c29a69':'#99a8a5',.021);
+    entry.slab(-.018,base,width+.036,height,.023,'#263b47');
+    if(tier<=2){
+      for(const u of [.055,width-.084])entry.slab(u,base+.057,.041,height-.077,.032,'#785139');
+      entry.quad(.112,base+.103,width-.224,height*.53,'#705546',.027);
     }else{
-      const a=[x-.071,y+.036,.236],b=[x+w+.071,y+.036,.236];
-      const c=[x+w+.102,y+.271,.123],d=[x-.102,y+.271,.123];
-      face([a,b,c,d],'#a5aca4');
-      for(const [u,v] of [[a,d],[b,c]])beam(u,v,.026,'#61777e',6);
-      for(let i=0;i<2;i++){
-        const yy=y+.120+i*.059,z=.199-i*.028;
-        beam([x+.039,yy,z],[x+w-.039,yy,z],.010,'#657b81',5);
-      }
-      if(lv>=13){
-        const q=(u,v)=>[x+w*u,y+.042+.064*v,.236-.031*v];
-        face([q(0,0),q(1,0),q(1,1),q(0,1)],'#374b53');
-        for(let i=0;i<5;i++){
-          const u=i*.18+.015;
-          face([q(u,0),q(u+.082,0),q(u+.163,1),q(u+.081,1)],'#e3b66b',.003);
-        }
-      }
+      const shutter=height*.33;
+      entry.slab(.027,base+height-shutter-.012,width-.054,shutter,.041,'#73929b');
+      for(let i=1;i<4;i++)entry.quad(.045,base+height-shutter+i*shutter/4,width-.09,.013,'#496b7d',.044);
+      entry.slab(.032,base+.061,width-.064,.073,.051,'#455f6a');
     }
+    entry.quad(width*.31,base+height*.26,width*.38,height*.32,'#426169',.029);
+    entry.quad(width*.35,base+height*.42,width*.30,.019,'#84beb6',.031);
+    entry.slab(width*.47,base+height*.21,.019,height*.35,.015,frame,.048);
+    entry.slab(width*.54,base+height*.29,.023,.056,.015,amber,.052);
+    for(const u of [-.073,width+.016])
+      bevel(left+u,front-.046,base-.015,.065,.164,height+.125,frame,.015);
+    bevel(left-.105,front-.052,base+height-.010,width+.210,.240,.127,roof,.027);
+    entry.slab(-.077,base+height+.088,width+.154,.023,.016,amber,.179);
+    const sign=facade('y',center,front+.197),markZ=base+height+.041;
+    face([sign.p(0,markZ+.077),sign.p(.069,markZ+.017),sign.p(0,markZ-.043),sign.p(-.069,markZ+.017)],'#274b59',.010);
+    face([sign.p(0,markZ+.054,.011),sign.p(.045,markZ+.017,.011),sign.p(0,markZ-.021,.011),sign.p(-.045,markZ+.017,.011)],amber,.012);
+    for(const offset of [-.050,width+.050])lamp(left+offset,front+.098,base+height-.090,.031);
   }
 
-  function barracksEquipment(kind,{right,front,eave,crest,paint,rim}){
-    const steel='#6f8790',charcoal='#405760',timber='#a47a4e',amber='#d0a164';
-    const sideVent=(yy,top)=>{
-      const wallTop=top+.061;
-      bevel(1.43,yy,.121,.36,.43,top-.116,steel,.059);
-      slopedCourse(1.403,yy-.022,top-.020,.414,.472,.118,.045,paint);
-      const side=facade('x',1.791,yy);
-      for(let j=0;j<3;j++)side.slab(.072,wallTop-.113-j*.058,.282,.026,.025,charcoal);
-      for(const a of [.093,.303])cyl(1.608,yy+a,top+.089,.041,.160,steel,8,.033);
-    };
-    const shed=(yy,length,top)=>{
-      bevel(1.35,yy,.124,.489,length,top-.124,'#809193',.048);
-      rollingDoor(1.446,yy+length+.015,.192,.277,top-.233,'#78929b');
-      ribbedRoof(1.372,yy-.005,top,.437,length,.180,paint);
-      for(const k of [.15,.36])lamp(1.35+k,yy+length+.015,top-.080,.029);
-      const service=facade('x',1.837,yy);
-      service.slab(.114,top-.373,length-.228,.224,.029,'#536f7c');
-      for(let k=0;k<4;k++)
-        service.slab(.148+k*(length-.282)/4,top-.324,(length-.282)*.16,.12,.044,rim);
-      beam([1.854,yy+.061,.209],[1.854,yy+length-.061,.209],.024,steel,7);
-    };
-    const rooftopBox=(xx,yy,top,width,depth,metal)=>{
-      const collar=roundedRing(xx-.031,yy-.027,top,width+.062,depth+.054,.082);
-      const lid=roundedRing(xx,yy,top+.167,width,depth,.068);
-      shellCourse(collar,lid,metal);
-      face(lid,tint(metal,1.16));
-      for(let i=0;i<4;i++){
-        bevel(xx+.058+i*(width-.10)/4,yy+.050,top+.169,(width-.117)/5,depth-.100,.012,charcoal,.004);
+  function barracksWorkBay(x,y,w,h,roof,wall,frame,trim,tier){
+    const depth=1.052,front=y+depth,right=x+w;
+    bevel(x-.015,y-.016,.114,w+.065,depth+.064,.090,frame,.022);
+    if(tier===1){
+      for(const yy of [y+.060,front-.095])bevel(right-.075,yy,.173,.066,.066,h-.120,frame,.013);
+      beam([right-.040,y+.092,h-.035],[right-.040,front-.059,h-.035],.032,frame,4);
+      plank(x+.045,y+.250,.352,w-.083,.611,.055,'#bd915b','x');
+      for(const yy of [y+.280,y+.790])box(right-.125,yy,.190,.049,.062,.181,frame);
+      toolbox(x+.105,y+.630,.402,'#4a7583');
+    }else{
+      bevel(x,y,.179,w,depth,h-.165,wall,.026);
+      glassBand('x',right+.010,y+.168,h-.224,depth-.350,.136,tier<4?2:3);
+      const wallFace=facade('x',right+.011,y);
+      for(const u of [.066,depth-.101])wallFace.slab(u,.183,.051,h-.174,.034,frame);
+      const doorWidth=w-.148;
+      rollingDoor(x+.074,front+.008,.231,doorWidth,h-.333,tier<=3?'#8b9b8f':'#718f9a');
+      lamp(x+w*.5,front+.038,h-.069,.027);
+      if(tier>=4){
+        wallFace.slab(.157,.260,depth-.314,.059,.020,frame);
+        for(const u of [.186,depth-.252])wallFace.slab(u,.267,.066,.044,.023,'#d5a250');
       }
-    };
-    switch(kind){
-      case 'bench':
-        for(const yy of [.66,1.074])bevel(1.486,yy,.123,.303,.059,.236,timber,.013);
-        plank(1.461,.616,.326,.362,.565,.061,'#b99058');
-        toolbox(1.534,.789,.387,'#557a82');
-        tube([1.631,.650,.426],[1.754,.650,.426],.023,.023,steel,6);
-        break;
-      case 'rack':
-        truss(1.493,.494,.122,.281,.671,.381,timber);
-        bevel(1.446,.457,.470,.361,.754,.057,'#839677',.018);
-        crate(1.516,.695,.134,.190);
-        break;
-      case 'porch':
-        truss(.282,front+.156,.121,.854,.065,.542,timber);
-        ribbedRoof(.245,front-.062,.653,.935,.275,.111,paint);
-        break;
-      case 'chimney':
-        chimney(.390,.39,eave+.172,.189,.44);
-        toolbox(1.572,.892,.122);
-        break;
-      case 'cupola':
-        bevel(.569,.385,crest-.154,.537,.416,.347,'#bdac82',.044);
-        glassBand('y',.641,.815,crest+.039,.384,.117,2);
-        slopedCourse(.520,.339,crest+.181,.637,.508,.127,.087,paint);
-        break;
-      case 'awning':
-        truss(1.508,.40,.113,.277,.580,.562,timber);
-        ribbedRoof(1.458,.364,.701,.358,.677,.167,paint);
-        crate(1.537,.899,.126,.216);
-        break;
-      case 'clerestory':
-        bevel(.591,.324,crest-.146,.52,.894,.282,'#9bafa5',.059);
-        glassBand('x',1.125,.411,crest-.004,.637,.112,3);
-        slopedCourse(.541,.299,crest+.110,.621,.949,.129,.069,paint);
-        break;
-      case 'extension':
-        shed(.66,.748,.655);
-        break;
-      case 'toolpit':
-        toolbox(1.597,.799,.125);
-        for(const yy of [.628,.954])
-          beam([right-.032,yy,.290],[1.860,yy,.498],.026,steel,6);
-        break;
-      case 'blower':
-        sideVent(.67,.469);
-        break;
-      case 'skylight':
-        rooftopBox(.766,.574,crest-.080,.492,.511,'#929fa0');
-        rail([.829,1.157,crest-.022],[1.226,1.157,crest-.022],rim,.139);
-        break;
-      case 'tower':
-        sideVent(.317,1.031);
-        break;
-      case 'sidebay':
-        shed(.635,.827,.823);
-        break;
-      case 'monitor':
-        rooftopBox(.549,.357,crest-.063,.602,.781,steel);
-        sideVent(.456,.438);
-        break;
-      case 'landing':
-        bevel(.263,front+.036,.122,.39,.320,.159,steel,.028);
-        rail([.288,front+.31,.275],[.603,front+.31,.275],rim,.206);
-        rail([.288,front+.31,.275],[.288,front+.065,.275],rim,.206);
-        signalMast(.584,.455,crest-.051,.328);
-        break;
-      case 'crane':
-        truss(1.560,.548,.124,.226,.596,.896,steel);
-        beam([1.675,.536,1.048],[1.675,1.457,1.048],.051,amber,6);
-        beam([1.675,1.397,1.034],[1.675,1.397,.621],.014,charcoal,6);
-        ring(1.675,1.397,.587,.059,.035,.025,steel,10);
-        break;
-      case 'generator':
-        sideVent(.754,.777);
-        for(const yy of [.831,1.019])
-          beam([1.478,yy,.609],[1.307,yy,eave+.181],.042,amber,8);
-        break;
-      case 'raisedbay':
-        shed(.42,.917,1.030);
-        break;
-      case 'scaffold':
-        truss(1.47,.337,.127,.321,.575,1.196,charcoal);
-        bevel(1.425,.296,1.287,.411,.660,.082,steel,.021);
-        rail([1.469,.891,1.369],[1.797,.891,1.369],amber,.209);
-        roofLadder(1.833,.727,.135,1.461,rim);
-        break;
-      case 'bridge':
-        commandPod(.681,.607,crest-.109,.697,.694,.358,paint,'#a4bab8','bridge');
-        break;
-      case 'intakes':
-        rooftopBox(.495,.289,crest-.112,.476,.381,steel);
-        rooftopBox(.747,.729,crest-.049,.496,.372,rim);
-        break;
-      case 'overlook':
-        bevel(.421,.325,crest-.315,.784,.662,.579,steel,.059);
-        commandPod(.418,.335,crest+.213,.796,.610,.356,paint,'#a8bcb9','armour');
-        break;
-      case 'loading':
-        shed(.603,.805,1.067);
-        rail([1.823,1.562,.195],[1.823,1.814,.195],amber,.214);
-        rooftopBox(.617,.393,crest-.137,.595,.404,steel);
-        break;
-      case 'duct':
-        sideVent(.365,1.100);
-        tube([1.618,.555,1.205],[1.615,.555,crest+.120],.079,.069,steel,12);
-        tube([1.615,.555,crest+.120],[1.044,.555,crest+.120],.068,.068,rim,12);
-        rooftopBox(.652,.357,crest-.076,.428,.450,paint);
-        break;
-      case 'command':
-        shed(.46,.957,.937);
-        commandPod(.418,.298,crest-.118,.807,.804,.514,paint,'#afc1bd','bridge');
-        signalMast(.725,.548,crest+.523,.381);
-        rail([1.118,1.24,crest-.226],[1.449,1.24,crest-.226],rim,.179);
-        for(const yy of [.562,.926]){
-          const foot=roundedRing(1.695,yy,.122,.219,.231,.039);
-          const head=roundedRing(1.735,yy+.041,1.021,.169,.149,.031);
-          shellCourse(foot,head,paint);
-          face(head,tint(paint,1.28));
-        }
-        break;
+    }
+    ribbedRoof(x+.010,y+.015,h,w-.016,depth-.019,.104,tier<3?tint(roof,.94):roof);
+    if(tier>=4){
+      bevel(x+w*.27,y+.303,h+.122,w*.51,.331,.082,frame,.021);
+      const housing=facade('y',x+w*.29,y+.637);
+      for(let row=0;row<3;row++)housing.slab(.018,h+.137+row*.019,w*.42,.010,.011,trim);
     }
   }
 
@@ -3088,6 +2966,7 @@ function buildingMesh(type, level = 1, options = {}) {
       face([[1,y,z],[b,y,.14],[b,y+d,.14],[1,y+d,z]],'#a0a574');
       face([[a,y+d,.14],[b,y+d,.14],[1.00,y+d,z]],'#7d8758');
       face([[.72,y+d+.008,.15],[1.24,y+d+.008,.15],[1.00,y+d+.008,z*.77]],'#3f4a36');
+      doorstep(1,y+d+.008,.52);
       for(const x of [.23,1.76])beam([1,1.01,z],[x,1.37,.11],.012,'#e2c6a1');
     }else{
       const h=.74+tier*.10+stage*.024,col=tier>=2?plaster:'#aa9974';
@@ -3111,6 +2990,7 @@ function buildingMesh(type, level = 1, options = {}) {
       glassBand('y',.31,.212+d,.45,.43,.22,2);
       glassBand('x',.187+width,.41,.45,.43,.19,2);
       rollingDoor(.89,.22+d,.16,.50,.52,'#798173');
+      doorstep(1.14,.26+d,.50);
       if(tier>=2)lamp(1.48,.21+d,.69);
     }
     const x=.36,y=1.50;
@@ -3177,217 +3057,190 @@ function buildingMesh(type, level = 1, options = {}) {
     if(tier===4)vent(1.11,.53,h+.18,.46,.28);
   }
   function watchtowerProgression(){
-    const [material,,span,profile,detail]=watchtowerLayouts[lv-1];
-    const [frame,wall,deckPaint,coverPaint,trim]={
-      oak:['#976746','#ad8b69','#cba16c','#658b76','#d3b789'],
-      timber:['#866749','#989b7a','#bf9b70','#4d827b','#b6b09a'],
-      masonry:['#65706a','#a5a596','#aca083','#46877e','#c0c1aa'],
-      marine:['#3e5a63','#537b7d','#8ca49e','#3a8488','#caa071'],
-      alloy:['#374c62','#416b7a','#94b3af','#28858e','#c3a579']
-    }[material];
-    const roof=lv===5?'#667575':lv===6?'#689174':coverPaint;
-    const deck=watchtowerDeckHeight(level),ground=lv>20?.024:0,edge=(1-span)/2,front=1-edge;
-    if(lv<10)towerScaffold(ground,deck,frame,trim);
-    else towerPier(ground,deck,wall,frame,trim);
+    const [tier,deck,width,frame,paint]=watchtowerRefit(level);
+    const wood=tier<11,roof=tier>=6,command=tier===22;
+    const edge=(1-width)/2,far=1-edge;
+    const collar=tier>=18?'#c17a51':tier>=8?paint:'#bd986c';
+    const floor=wood?'#bb8c51':'#64706c';
+    const ladderX=command?.631:.662,ladderSpan=.159;
+    if(wood)towerTimberFoundation(tier,deck,frame);
+    else towerMasonryFoundation(tier,deck,frame,paint,collar);
 
-    const runner=lv<10?'#9b7850':trim,ladderX=lv<6?.343:lv<13?.586:.636;
-    for(const x of [ladderX,ladderX+.161])beam([x,.910,ground+.061],[x,front-.036,deck-.015],.022,frame,6);
-    const rungs=Math.floor(deck/.137);
-    for(let i=0;i<rungs;i++){
-      const t=(i+.62)/rungs,y=.910+(front-.946)*t,z=ground+.061+(deck-ground-.077)*t;
-      beam([ladderX,y,z],[ladderX+.161,y,z],.015,runner,6);
+    const ladderTop=far-.042;
+    for(const x of [ladderX,ladderX+ladderSpan])
+      beam([x,.962,.051],[x,ladderTop,deck+.072],.022,wood?frame:'#565e5a',6);
+    for(let z=.142;z<deck;z+=.137){
+      const t=(z-.051)/(deck+.021),y=.962+(ladderTop-.962)*t;
+      beam([ladderX,y,z],[ladderX+ladderSpan,y,z],.015,wood?'#af8459':'#87908a',6);
     }
-    slopedCourse(edge+.028,edge+.028,deck-.172,span-.056,span-.056,.083,.021,frame);
-    bevel(edge,edge,deck-.091,span,span,.091,deckPaint,.020);
-    for(let i=1;i<=5;i++){
-      const x=edge+span*i/6;
-      box(x,edge+.025,deck,lv<10?.009:.006,span-.050,.004,tint(frame,.81));
+    slopedCourse(edge+.028,edge+.028,deck-.191,width-.056,width-.056,.107,.022,frame);
+    bevel(edge,edge,deck-.104,width,width,.104,collar,.021);
+    for(let i=0;i<5;i++){
+      const plankWidth=(width-.036)/5;
+      bevel(edge+.018+i*plankWidth,edge+.019,deck-.027,plankWidth-.007,width-.038,.027,tint(floor,.92+i%3*.045),.010);
     }
-    const railInset=edge+.040,far=front-.041,railZ=lv<5?.184:lv<16?.223:.250;
-    if(detail==='screen'||detail==='shutters'){
-      const screen=facade('y',railInset+.034,railInset);
-      for(let i=0;i<4;i++)screen.slab(.034,deck+.076+i*.067,span-.211,.052,.057,i%2?roof:frame);
-    }else if(detail==='sacks'){
-      fieldSandbag(.326,.211,deck,-.10,'#c9ad7c');
-      fieldSandbag(.646,.201,deck+.006,.042,'#ccb589');
-    }else if(detail==='cargo'){
-      crate(railInset+.068,railInset+.083,deck,.207);
-    }
-    if(lv>=16){
-      const rear=facade('y',railInset+.025,railInset);
-      rear.slab(0,deck+.038,span-.142,.339,.063,wall);
-      rear.slab(.022,deck+.306,span-.184,.062,.079,frame);
-      for(const at of [.049,span-.229])rear.slab(at,deck+.082,.060,.222,.076,trim);
-    }
-    if(profile==='open'&&detail==='pennant')flag(.198,.209,deck+.058,'#428c87',.58);
-    if(lv<10)rail([railInset,railInset,deck],[railInset,far,deck],frame,railZ);
-    // The near rail, posts and roof form the guard's occlusion mask.
-    const coverStart=F.length;
-    rail([far,railInset,deck],[far,far,deck],frame,railZ);
-    rail([railInset,far,deck],[ladderX-.030,far,deck],frame,railZ);
-    if(ladderX+.191<far)rail([ladderX+.191,far,deck],[far,far,deck],frame,railZ);
-    if(lv>=7){
-      bevel(far-.041,railInset+.053,deck+.077,.058,span-.206,.097,roof,.015);
-      bevel(railInset+.061,far-.043,deck+.055,ladderX-railInset-.091,.063,.108,roof,.014);
-    }
-    if(lv>=16){
-      const side=facade('x',far-.025,railInset+.051),length=span-.185,armor=lv>=21?.181:.143;
-      side.slab(0,deck+.039,length,armor,.071,wall);
-      side.slab(.013,deck+armor+.021,length-.021,.054,.084,frame);
-      side.slab(.024,deck+armor+.062,length*.388,.247,.049,frame);
-      side.slab(.047,deck+armor+.102,length*.316,.131,.061,roof);
-      const frontFace=facade('y',railInset,far-.030),width=ladderX-railInset-.032;
-      frontFace.slab(.016,deck+.046,width-.024,armor*.90,.066,wall);
-      for(const u of [.036,width-.071])frontFace.slab(u,deck+.074,.038,armor*.56,.077,trim);
-    }
-    if(detail==='landing'){
-      const lip=Math.min(.974,front+.044);
-      plank(lip-.128,.318,deck-.075,.128,.355,.075,deckPaint);
-      rail([lip-.013,.358,deck],[lip-.013,.653,deck],trim,railZ);
-    }
-    if(detail==='lantern')lantern(front-.126,far-.018,deck+railZ,.59);
-    if(profile!=='open'){
-      const eave=deck+.587+(lv%3)*.025+(lv>=16?.025:0),hoodDepth=profile==='awning'?.477:span+.030;
-      const roofWidth=Math.min(.949,span+.029),roofX=(1-roofWidth)*.5,roofY=edge-.017,hoodFront=roofY+hoodDepth;
-      for(const x of [railInset+.011,far-.021])for(const y of [railInset+.008,hoodFront-.063]){
-        beam([x,y,deck+.046],[x,y,eave+.017],lv<10?.027:.034,frame,6);
-        bevel(x-.036,y-.037,deck+.117,.072,.074,.099,trim,.009);
-        beam([x,y,eave-.155],[x,y+(y<.5?.109:-.105),eave+.008],.021,trim,6);
+
+    const inset=edge+.065,side=1-inset,railHeight=tier===1?.133:.188;
+    rail([inset,inset,deck],[inset,side,deck],frame,railHeight);
+    if(tier===2||tier===3){
+      for(const x of [.317,.668])fieldSandbag(x,.210,deck,x===.317?.085:-.05,'#d9bb84',10,5);
+      if(tier===3){
+        fieldSandbag(.216,.502,deck,PI*.48,'#c8a674',10,5);
+        fieldSandbag(.222,.281,deck+.082,PI*.43,'#dab884',10,5);
       }
-      const mount=towerRoof(profile,roofX,roofY,roofWidth,hoodDepth,eave,roof,frame,trim);
-      towerLookoutFittings(detail,mount,frame,trim);
+    }
+
+    // The foreground rail, sandbags and canopy are also the guard's mask.
+    const coverStart=F.length;
+    rail([side,inset,deck],[side,side,deck],frame,railHeight);
+    rail([inset,side,deck],[ladderX-.044,side,deck],frame,railHeight);
+    if(tier===3)fieldSandbag(.321,side-.018,deck,-.08,'#c9a575',10,5);
+    if(roof){
+      bevel(inset-.019,side-.048,deck+.028,ladderX-inset-.027,.078,.144,paint,.016);
+      bevel(side-.033,inset+.036,deck+.028,.072,side-inset-.046,.154,paint,.016);
+      if(tier>=14){
+        for(const y of [.277,.516,.726])bevel(side+.016,y,deck+.031,.027,.044,.122,collar,.008);
+      }
+      const eave=deck+.602+(command?.037:0);
+      for(const x of [inset+.011,side-.011])for(const y of [inset-.009,side-.033]){
+        beam([x,y,deck+.082],[x,y,eave+.009],wood?.029:.034,frame,6);
+        if(tier>=11)beam([x,y,eave-.152],[x+(x<.5?.099:-.099),y,eave+.015],.022,frame,5);
+      }
+      towerShelter(tier,eave,paint,frame,collar);
     }
     for(let i=coverStart;i<F.length;i++)F[i].part='watch-cover';
   }
 
-  function towerScaffold(ground,deck,frame,trim){
-    const fortified=lv>=5,foot=fortified?.209:.173,top=deck-.13;
+  function towerTimberFoundation(tier,deck,frame){
+    const foot=tier>=6?.186:.216,top=deck-.144;
+    const pads=tier>=8?'#b2ae97':'#a79c7f',trim='#ba8b59';
+    const peak=x=>.5+(x-.5)*.84;
     for(const x of [foot,1-foot])for(const y of [foot,1-foot]){
-      const cap=fortified?.111:.071;
-      bevel(x-.086,y-.084,ground,.172,.168,cap,'#a39d84',.024);
-      beam([x,y,ground+cap],[.5+(x-.5)*.84,.5+(y-.5)*.84,top],fortified?.062:.052,frame);
-      bevel(x-.065,y-.068,ground+cap+.005,.130,.135,fortified?.171:.073,tint(trim,.83),.012);
-      if(lv>=2)nail(x+.061,y+.055,ground+cap+.077,.014,trim);
+      const pad=tier>=8?.213:.157;
+      bevel(x-pad/2,y-pad/2,0,pad,pad,tier>=8?.159:.094,pads,.029);
+      beam([x,y,.065],[peak(x),peak(y),top],tier>=3?.070:.056,frame,4);
+      if(tier>=3){
+        bevel(x-.080,y-.080,.097,.160,.160,.102,tier>=6?'#697273':trim,.016);
+        cyl(x+.046,y+.046,.200,.016,.012,'#ac9c85',7);
+      }
     }
     for(const y of [foot,1-foot]){
-      beam([foot,y,ground+.275],[.77,y,top-.044],.034,tint(frame,1.18));
-      if(lv>=3)beam([1-foot,y,ground+.315],[.225,y,top-.028],.027,tint(frame,.87));
+      beam([foot,y,.245],[peak(1-foot),peak(y),top-.050],.034,trim,5);
+      if(tier>=3)beam([1-foot,y,.288],[peak(foot),peak(y),top-.056],.028,frame,5);
     }
     for(const x of [foot,1-foot]){
-      beam([x,foot,ground+.287],[x,.774,top-.023],.032,tint(frame,.93));
-      if(lv>=6)beam([x,.780,ground+.341],[x,.229,top-.026],.032,tint(frame,1.13));
+      beam([x,foot,.236],[peak(x),peak(1-foot),top-.050],.033,frame,5);
+      if(tier>=6)beam([x,1-foot,.302],[peak(x),peak(foot),top-.052],.027,tint(frame,1.14),5);
     }
-    if(fortified){
-      for(const z of [ground+.244,deck-.433]){
-        beam([.169,.786,z],[.827,.786,z],.032,trim,5);
-        beam([.821,.221,z],[.821,.788,z],.032,trim,5);
-      }
+    if(tier>=6){
+      for(const z of [.332,deck-.414])beam([.173,.836,z],[.829,.836,z],.035,trim,5);
     }
-    if(lv===7||lv===9){
-      for(let i=0;i<3;i++)bevel(.214+i*.185,.168,ground+.139,.168,.133,.486-i*.036,frame,.020);
-    }
-    if(lv===4||lv===6)rock(.228,.768,ground+.016,.109,'#aeab93');
+    fieldSandbag(.272,.818,.005,.11,'#c2ac7f',9,5);
+    if(tier>=2)fieldSandbag(.143,.625,.006,PI*.47,'#cfb98a',9,5);
+    if(tier===6)fieldSandbag(.781,.271,.005,PI*.46,'#c8ad7a',9,5);
   }
 
-  function towerPier(ground,deck,wall,frame,trim){
-    const stoneBuilt=lv<16,wide=lv>=21?.868:.797;
-    const at=(z,w,cut)=>clippedRing(.5-w/2,.5-w/2,z,w,w,cut);
-    const pads=at(ground,wide,.107),foot=at(ground+.167,wide-.046,.090),
-      lower=at(ground+.260,wide-.112,.084),upper=at(deck-.349,stoneBuilt?.543:.638,.061),
-      ring=at(deck-.181,stoneBuilt?.646:.718,.075);
-    shellCourse(pads,foot,frame);
-    shellCourse(foot,lower,trim);
-    shellCourse(lower,upper,wall);
-    shellCourse(upper,ring,frame);
-    face(ring,tint(frame,1.12));
-    const sections=stoneBuilt?4:3,rows=stoneBuilt?4:2;
-    for(const side of [2,4]){
-      const j=(side+1)%8;
-      const P=(u,v,inset=.012)=>{
-        const lo=lower[side].map((n,i)=>n+(lower[j][i]-n)*u);
-        const hi=upper[side].map((n,i)=>n+(upper[j][i]-n)*u);
-        return add(lo.map((n,i)=>n+(hi[i]-n)*v),side===2?[inset,0,0]:[0,inset,0]);
+  function towerMasonryFoundation(tier,deck,frame,paint,trim){
+    const steel=tier>=18,command=tier===22;
+    const stone=tier===11?'#a6a590':'#b8b398';
+    const width=command?.951:steel?.897:.850;
+    const at=(z,w,c)=>clippedRing(.5-w/2,.5-w/2,z,w,w,c);
+    const base=at(.006,width,.113),top=at(.128,width-.018,.094);
+    const bottom=at(.188,width-.071,.089),neck=at(deck-.293,command?.693:.602,.071);
+    const rim=at(deck-.173,command?.824:.745,.086);
+    shellCourse(base,top,steel?trim:frame);
+    shellCourse(top,bottom,steel?frame:stone);
+    shellCourse(bottom,neck,tier>=14?paint:stone);
+    shellCourse(neck,rim,tier>=14?trim:frame);
+    face(rim,frame);
+    for(const side of [0,2,4,6]){
+      const p=(u,v)=>{
+        const j=(side+1)%8;
+        const lower=add(bottom[side],mul(sub(bottom[j],bottom[side]),u));
+        const upper=add(neck[side],mul(sub(neck[j],neck[side]),u));
+        const outside=[[0,-.011,0],[.011,0,0],[0,.011,0],[-.011,0,0]][side/2];
+        return add(add(lower,mul(sub(upper,lower),v)),outside);
       };
-      for(let row=0;row<rows;row++)for(let col=0;col<sections;col++){
-        const a=col/sections+.014,b=(col+1)/sections-.014,c=row/rows+.010,d=(row+1)/rows-.014;
-        face([P(a,c),P(b,c),P(b,d),P(a,d)],tint(wall,.88+rnd(col+side,row+lv)*.23));
-        if(!stoneBuilt)nail(...P(b-.035,d-.056,.019),.013,trim);
+      const rows=tier===11?5:steel?3:4;
+      for(let row=0;row<rows;row++){
+        const a=row/rows+.014,b=(row+1)/rows-.014;
+        const start=steel?.108:.054,end=1-start,mid=.44+(row%2)*.177;
+        const panels=tier===11?[[start,mid-.013],[mid+.013,end]]:[[start,end]];
+        for(const [u,v] of panels){
+          face([p(u,a),p(v,a),p(v,b),p(u,b)],tint(tier===11?stone:paint,1.04+rnd(side,row)*.19));
+          if(steel)for(const x of [.163,.837])beam(p(x,a+.036),p(x,a+.057),.017,trim,6);
+        }
       }
-      if(!stoneBuilt)for(const [u,v] of [[.18,.59],[.48,.73],[.71,.61]])
-        beam(P(u,v),P(u+.10,v-.042),.015,frame,6);
     }
-    if(stoneBuilt){
-      bevel(.305,.787,ground+.055,.308,.114,.112,trim,.020);
-      door('y',.352,.795,ground+.160,.244,.463,lv%2===0);
-    }else{
-      const plate=facade('y',.349,.783);
-      plate.slab(0,ground+.244,.258,.403,.048,frame);
-      for(let i=0;i<4;i++)plate.slab(.037,ground+.303+i*.069,.181,.034,.060,tint(wall,1.17));
+    for(const [x,y] of [[.190,.196],[.813,.196],[.812,.803],[.188,.802]]){
+      const toe=steel?.145:.127;
+      bevel(x-toe/2,y-toe/2,.010,toe,toe,steel?.179:.207,steel?frame:stone,.020);
+      beam([x,y,.153],[.5+(x-.5)*.68,.5+(y-.5)*.68,deck-.344],command?.043:.029,
+        steel?tint(frame,1.18):stone,6);
     }
-    for(const [x,y] of [[.157,.252],[.788,.252],[.784,.733]]){
-      bevel(x-.037,y-.039,ground,.105,.104,.131,trim,.020);
-      beam([x,y,ground+.103],[.5+(x-.5)*.69,.5+(y-.5)*.72,deck-.436],.033,frame,6);
+    if(tier===14){
+      for(const x of [.099,.801]){
+        slopedCourse(x,.764,.019,.115,.184,.346,.024,stone);
+      }
     }
-    if(lv>=21)for(const x of [.157,.829]){
-      bevel(x-.057,.815,ground,.114,.111,.123,frame,.026);
-      beam([x,.875,ground+.105],[.5+(x-.5)*.74,.789,ground+.482],.033,trim,6);
+    if(command){
+      for(const y of [.268,.715]){
+        const foot=[.911,y,.202],shoulder=[.843,y,.360],inlet=[.821,y,1.190];
+        beam(foot,shoulder,.039,trim,7);
+        beam(shoulder,inlet,.036,tint(frame,1.43),7);
+        tube(add(inlet,[0,0,-.075]),inlet,.053,.051,frame,9);
+      }
+      const sill=at(deck-.353,.738,.073);
+      shellCourse(at(deck-.430,.733,.073),sill,trim);
+      shellCourse(sill,neck,frame);
     }
   }
 
-  function towerRoof(profile,x,y,w,d,eave,roof,frame,trim){
-    const h=lv<7?.157:lv<15?.216:.251;
-    if(profile==='hip'||profile==='crown'){
-      const low=clippedRing(x,y,eave,w,d,.142);
-      const brim=clippedRing(x+.023,y+.023,eave+.055,w-.046,d-.046,.121);
-      const inset=profile==='hip'?.161:.122;
-      const slab=clippedRing(x+inset+.069,y+inset-.021,eave+h,w-2*inset,d-2*inset,.086);
-      shellCourse(low,brim,frame);shellCourse(brim,slab,roof);face(slab,tint(roof,1.18));
-      for(const i of [2,4,6])beam(brim[i],slab[i],.016,tint(trim,1.08),6);
-      bevel(.354,.304,eave+h,.324,.375,.057,tint(roof,1.15),.025);
-      return [.502,.477,eave+h+.055];
-    }
-    const peak=profile==='offset'?.625:.5;
-    const slope=(u,v)=>{
-      if(profile==='awning'||profile==='shed')return 1-v;
-      const ridge=u<=peak?u/peak:(1-u)/(1-peak);
-      return profile==='split'?ridge*(v>.55?.71:1):ridge;
-    };
-    const P=(u,v)=>[x+w*u,y+d*v,eave+h*slope(u,v)];
-    const panels=[0,peak*.333,peak*.667,peak,peak+(1-peak)*.333,peak+(1-peak)*.667,1];
-    for(let i=0;i<panels.length-1;i++){
-      const a=panels[i],b=panels[i+1],shade=tint(roof,.93+rnd(i,lv)*.19);
-      const sections=profile==='split'?[0,.54,.56,1]:[0,.51,1];
-      for(let j=0;j<sections.length-1;j++)roofTile(P,a,b,sections[j],sections[j+1],shade);
-      if(lv>=7)beam(add(P(a,.025),[0,0,.047]),add(P(a,.520),[0,0,.047]),.012,trim,5);
-    }
-    if(profile!=='awning'&&profile!=='shed')
-      beam(add(P(peak,.040),[0,0,.048]),add(P(peak,.961),[0,0,.048]),.024,frame,6);
-    for(const u of [0,1])
-      beam(add(P(u,.029),[0,0,.013]),add(P(u,.941),[0,0,.013]),.021,frame,6);
-    return [x+w*peak,y+d*.155,eave+h*(profile==='shed'||profile==='awning'?.847:1)+.036];
-  }
-
-  function towerLookoutFittings(kind,[x,y,z],frame,trim){
-    if(kind==='pennant'){
-      flag(x-.163,y+.052,z,'#499486',.398);
-    }else if(kind==='signal'||kind==='antenna'){
-      signalMast(x-.030,y+.116,z-.040,kind==='antenna'?.378:.280);
-      if(kind==='antenna')beam([x+.212,y+.037,z-.038],[x+.212,y+.017,z+.246],.019,trim,6);
-    }else if(kind==='beacon'){
-      cyl(x,y,z-.024,.077,.081,frame,10);
-      ellipsoid(x,y,z+.099,.062,.055,.056,'#edb063',10,5);
-      for(const zBand of [z+.068,z+.128])ring(x,y,zBand,.071,.055,.019,trim,10);
-    }else if(kind==='optic'||kind==='dispatch'){
-      bevel(x-.146,y-.132,z-.048,.300,.252,.096,frame,.024);
-      const back=[x-.040,y-.037,z+.093],window=[x+.102,y+.055,z+.134];
-      tube(back,window,.062,.083,frame,10);
-      tube(window,add(window,[.029,.019,.008]),.086,.083,trim,10);
-      tube(add(window,[.029,.019,.008]),add(window,[.033,.023,.009]),.060,.058,'#8bc3bd',10);
-      if(kind==='dispatch'){
-        cyl(x-.197,y+.154,z-.023,.050,.186,frame,10);
-        cyl(x-.197,y+.154,z+.159,.052,.039,'#e7b776',10);
-        for(const at of [x-.026,x+.138])beam([at,y+.148,z+.017],[at,y+.254,z+.017],.016,trim,6);
+  function towerShelter(tier,eave,paint,frame,trim){
+    if(tier===6||tier===8){
+      const start=.039,width=.922;
+      for(let rib=0;rib<7;rib++){
+        const x=start+rib*width/7,y=.087,d=.804+(rib%3)*.019,w=width/7+.010;
+        const p=(u,v)=>[x+u*w,y+v*d,eave+.043+(1-v)*.128+Math.sin(u*PI)*.039];
+        for(const [a,b] of [[0,.28],[.28,.71],[.71,1]])roofTile(p,a,b,0,1,tint(paint,.90+(rib%3)*.071));
+        if(tier===8)for(const v of [.218,.719]){
+          const [px,py,pz]=p(.52,v);
+          nail(px,py,pz+.016,.015,trim);
+        }
       }
+      return;
+    }
+    const cap=tier>=18,command=tier===22,width=command?.969:.935,d=width-.019;
+    const base=clippedRing((1-width)/2,(1-d)/2,eave,width,d,command?.193:.082);
+    const lip=base.map(([x,y,z])=>[.5+(x-.5)*.989,.5+(y-.5)*.989,z+.047]);
+    shellCourse(base,lip,trim);
+    if(!cap){
+      const flatten=lip.map(([x,y,z])=>[.5+(x-.5)*.926,.5+(y-.5)*.926,z+.027+(1-y)*.058]);
+      shellCourse(lip,flatten,paint);
+      face(flatten,tint(paint,1.20));
+      if(tier===14){
+        bevel(.187,.185,eave+.121,.345,.262,.051,'#305e62',.018);
+        for(let rib=0;rib<4;rib++)bevel(.217+rib*.073,.219,eave+.171,.036,.181,.015,paint,.005);
+      }
+      return;
+    }
+    const peak=clippedRing(.388,.359,eave+(command?.332:.251),.224,.236,command?.048:.028);
+    shellCourse(lip,peak,paint,1.04);
+    face(peak,tint(paint,1.18));
+    for(const i of [2,4,6])beam(lip[i],peak[i],.013,tint(paint,1.30),5);
+
+    const z=peak[0][2],mount=[.555,.507,z+.094],lens=[.619,.618,z+.142];
+    cyl(.555,.507,z,.085,.090,trim,10);
+    tube(mount,lens,command?.088:.074,command?.098:.078,frame,12);
+    tube(lens,add(lens,[.010,.022,.008]),command?.071:.055,command?.071:.053,command?'#f08057':'#ffdb9d',12);
+    if(command){
+      for(const [x,y,h] of [[.215,.274,.537],[.339,.214,.628],[.433,.225,.500]]){
+        beam([x,y,eave+.102],[x,y,eave+h],.015,frame,6);
+        cyl(x,y,eave+h-.058,.025,.056,trim,8);
+        cyl(x,y,eave+h,.019,.024,'#716f65',8);
+      }
+      beam([.805,.420,eave-.280],[.953,.418,eave-.411],.036,trim,7);
+      beam([.940,.418,eave-.399],[.969,.418,eave-.425],.032,frame,7);
     }
   }
   function barrelMouth(from,tip,radius,wall,col,depth=.075,sides=16){
@@ -3467,71 +3320,140 @@ function buildingMesh(type, level = 1, options = {}) {
     if(lv===3)cyl(.5,.5,cap+.03,.33,.065,'#d1af67',12);
   }
   function radarStation(){
-    const [roof,radius,roofPaint,rim]=[
-      [.68,.63,'#508c83','#bd814c'],
-      [.75,.66,'#427c80','#c6814b'],
-      [.84,.71,'#3d7780','#cf9353'],
-      [.94,.74,'#346479','#df9d59'],
-      [1.12,.78,'#305e73','#e2a460']
+    // The station grows from a timber radio hut into a two-storey coast
+    // observatory. The landing and door stay put so existing paths still fit.
+    const [roof,radius,paint,trim]=[
+      [.81,.59,'#32888a','#d59a50'], [.86,.62,'#288183','#df9c51'],
+      [.90,.66,'#267988','#db9046'], [.97,.69,'#286983','#e49743'],
+      [1.15,.72,'#226f82','#e7ae54'], [1.21,.75,'#246380','#ef9d48'],
+      [1.27,.78,'#225675','#f19e4c'], [1.34,.80,'#226177','#dfa658'],
+      [1.42,.83,'#174f68','#f8b244']
     ][lv-1];
-    const steel='#4b626b',light='#9fb3b5',trim='#dbcab0';
-    const x=.30,y=.32,w=1.4,d=1.18,front=y+d,right=x+w;
-    bevel(x-.045,y-.035,0,w+.09,d+.090,.135,'#a8a08e',.035);
-    bevel(x,y,.111,w,d,roof-.115,lv<3?'#c3b6a1':'#b5c4bf',.052);
-    glassBand('y',x+.14,front,.34,.44,.188,2);
-    glassBand('x',right,y+.25,.36,.53,.17,2);
-    door('y',x+.82,front+.008,.121,.316,.427);
-    bevel(x+.77,front,.014,.425,.246,.096,trim,.027);
-    bevel(x+.78,front-.036,.572,.415,.145,.067,rim,.021);
-    slopedCourse(x-.041,y-.044,roof-.033,w+.082,d+.09,.153,.072,roofPaint);
-    bevel(.721,.714,roof+.106,.558,.572,.085,steel,.044);
-    cyl(1,1,roof+.189,.218,.076,light,15,.187);
-    for(const xx of [.49,1.53])cyl(xx,.50,roof+.101,.049,.035,trim,8);
+    const steel='#395366',light='#9fb7bd',ivory='#eee4c8',frame=lv<3?'#855a38':steel;
+    const x=.26,y=.265,w=1.43,d=1.235,front=y+d,right=x+w;
+    const lower=lv<5?roof:.749;
+    slopedCourse(.16,.18,0,1.64,1.42,.164,.076,lv>=6?'#758992':'#a59a84');
+    bevel(x-.038,y-.022,.137,w+.081,d+.055,.091,frame,.025);
+    bevel(x,y,.209,w,d,lower-.185,lv<3?'#c9965f':lv<7?'#d9d2b7':'#7f9ca1',.04);
+    for(const [xx,yy] of [[x,y],[right-.072,y],[x,front-.065],[right-.072,front-.065]]){
+      bevel(xx-.026,yy-.024,.155,.124,.12,lower-.126,frame,.018);
+      bevel(xx-.045,yy-.043,.15,.162,.156,.142,lv<3?'#b78951':light,.023);
+    }
+    if(lv<3){
+      for(let i=0;i<4;i++){
+        const z=.266+i*.118;
+        box(.36,front,z,.627,.016,.018,'#a07446');
+        box(right,.374,z,.015,.998,.018,'#a07446');
+      }
+    }
+    glassBand('y',.423,front+.021,.393,.492,.258,2);
+    glassBand('x',right+.023,.492,.415,.74,.206,3);
+    box(.383,front+.031,.655,.575,.108,.038,frame);
+    door('y',1.076,front+.008,.172,.334,.493);
+    bevel(.988,1.502,0,.503,.283,.085,'#ac977d',.019);
+    bevel(1.021,1.492,.082,.447,.186,.087,ivory,.018);
+    doorstep(1.24,1.785,.447);
+    bevel(.986,1.467,.681,.514,.223,.062,trim,.016);
     if(lv>=2){
-      const z=.096,h=lv>=4?.39:.27;
-      bevel(1.67,.46,z,.254,.60,h,roofPaint,.035);
-      const casing=facade('x',1.922,.46);
-      for(let i=0;i<4;i++)casing.slab(.11,z+.062+i*h*.16,.36,.017,.016,steel);
-      beam([1.82,.58,z+h],[1.66,.58,roof+.11],.018,light,6);
+      const h=lv>=4?.45:.33;
+      bevel(1.663,.585,.117,.295,.632,h,paint,.032);
+      const panel=facade('x',1.958,.585);
+      panel.slab(.077,.157,.479,h-.081,.012,steel);
+      for(let i=0;i<4;i++)panel.slab(.098,.175+i*(h-.1)*.235,.438,.026,.021,light);
+      bevel(1.66,.566,.111+h,.311,.67,.058,lv>=7?trim:light,.014);
+      beam([1.835,.535,.162],[1.835,.535,lower],.033,frame,6);
+      beam([1.835,.535,lower],[1.67,.535,lower+.035],.033,steel,6);
     }
+    if(lv>=4){
+      const f=facade('y',.4,front);
+      f.slab(0,.257,.535,.076,.039,paint);
+      for(let i=0;i<3;i++)f.quad(.076+i*.117,.273,.065,.031,i?'#67dfc1':trim,.046);
+    }
+    if(lv>=5){
+      bevel(.175,.206,lower-.027,1.61,1.38,.106,paint,.03);
+      bevel(.213,.232,lower+.068,1.536,1.325,.055,trim,.011);
+      bevel(.316,.303,lower+.11,1.336,1.136,roof-lower-.092,steel,.042);
+      const band=roof-lower-.154;
+      glassBand('y',.365,1.443,lower+.127,1.212,band,lv>=8?6:4);
+      glassBand('x',1.653,.352,lower+.127,1.035,band,4);
+      if(lv>=7){
+        for(const xx of [.29,1.519])bevel(xx,1.408,.818,.15,.118,roof-.78,paint,.02);
+        rail([.3,1.613,.831],[.888,1.613,.831],light,.155);
+      }
+    }
+    bevel(.16,.168,roof-.042,1.64,1.42,.091,steel,.023);
+    slopedCourse(.107,.124,roof+.031,1.735,1.531,.128,.104,paint);
+    bevel(.23,.244,roof+.152,1.483,1.29,.038,lv>=4?light:'#82afa4',.01);
+    if(lv>=6){
+      for(const dir of [-1,1])for(let i=0;i<3;i++)
+        bevel(.963+dir*.578,.606+i*.166,roof+.189,.133,.089,.032,steel,.008);
+    }
+    cyl(1,1,roof+.18,.375,.095,steel,16,.336);
+    cyl(1,1,roof+.273,.329,.058,trim,16);
+    cyl(1,1,roof+.33,.273,.09,paint,16,.211);
     if(lv>=3){
-      rail([.337,.411,roof+.093],[.337,1.184,roof+.093],trim,.158);
-      const antenna=[1.51,.51,roof+.54];
-      beam([1.51,.51,roof+.113],antenna,.024,steel,7);
-      beam([1.37,.51,roof+.431],[1.62,.51,roof+.431],.012,light,6);
-      ellipsoid(...antenna,.036,.036,.043,'#ec9972',7,4);
-    }
-    if(lv===5){
-      bevel(.34,.41,.561,1.32,1.05,.165,steel,.038);
-      glassBand('y',.45,front,.802,1.07,.175,4);
-      glassBand('x',right,.52,.80,.77,.176,3);
+      const start=F.length;
+      const mast=(cx,cy,h)=>{
+        const z=roof+.18;
+        cyl(cx,cy,z,.082,.174,steel,8,.061);
+        beam([cx,cy,z+.155],[cx,cy,z+h],.021,light,7);
+        for(let i=0;i<(lv>=6?2:1);i++){
+          const a=z+h-.115-i*.136;
+          beam([cx-.125,cy,a],[cx+.125,cy,a],.017,steel,5);
+        }
+        cyl(cx,cy,z+h-.043,.047,.059,steel,7);
+        ellipsoid(cx,cy,z+h+.031,.045,.045,.065,'#fa6b42',7,3);
+      };
+      mast(1.739,.235,.799+(lv-3)*.084);
+      if(lv>=8)mast(.197,1.548,lv===9?.81:.62);
+      for(let i=start;i<F.length;i++)F[i].part='radar-antenna';
     }
 
-    // These parts turn together on the roof bearing, including the dish feed.
-    const head=F.length,center=[1,1,roof+.67];
-    const axis=norm([.48,.65,.59]),u=norm(cross(axis,[0,0,1])),v=cross(u,axis);
+    // A continuous pivot, ribs, bowl, trim and feed horn share the same yaw.
+    const head=F.length,center=[1,1,roof+.49+radius*.65];
+    const axis=norm([.12,.87,.54]),u=norm(cross(axis,[0,0,1])),v=cross(u,axis);
     const focus=offset=>add(center,mul(axis,offset));
-    const back=focus(-.08);
-    cyl(1,1,roof+.246,.166,.292,roofPaint,14,.126);
-    tube([1,1,roof+.469],back,.111,.117,steel,10);
-    const segments=18,depth=radius*.34;
+    cyl(1,1,roof+.418,.18,.192,steel,14,.144);
+    const hub=focus(-.105);
+    for(const sign of [-1,1]){
+      const lower=[1+u[0]*sign*.136,1+u[1]*sign*.136,roof+.52];
+      const upper=add(hub,mul(u,sign*.175));
+      tube(lower,upper,.069,.083,paint,6);
+      tube(upper,add(upper,mul(u,sign*.055)),.092,.09,trim,8);
+    }
+    tube(hub,center,.138,.18,steel,12);
+    const segments=24,depth=radius*.344;
     const ringPoint=(r,i,shift=0)=>{
-      const angle=i*2*PI/segments;
-      return add(focus(depth*r*r+shift),add(mul(u,radius*r*Math.cos(angle)),mul(v,radius*r*Math.sin(angle))));
+      const a=i*2*PI/segments;
+      return add(focus(depth*r*r+shift),add(mul(u,radius*r*Math.cos(a)),mul(v,radius*r*Math.sin(a))));
     };
     for(let i=0;i<segments;i++){
-      const dark=.88+.12*Math.sin(i*2*PI/segments);
-      const a=ringPoint(.54,i),b=ringPoint(.54,i+1),c=ringPoint(1,i),d=ringPoint(1,i+1);
-      face([center,a,b],tint('#a9bcbc',dark));
-      face([a,c,d,b],tint('#d9e3d9',dark));
-      face([ringPoint(0,i,-.064),ringPoint(.56,i,-.057),ringPoint(.56,i+1,-.057)],tint(steel,dark));
-      face([ringPoint(.56,i,-.057),ringPoint(1,i,-.034),ringPoint(1,i+1,-.034),ringPoint(.56,i+1,-.057)],tint(roofPaint,dark));
-      tube(c,d,.024,.024,i%6===0?trim:rim,5);
+      const light=.92+.074*Math.sin(i*2*PI/segments)-.036*Math.cos(i*2*PI/segments);
+      const start=F.length,edge=i%6===0?trim:lv<4?ivory:paint;
+      const segment=(r1,r2,color,z1=0,z2=0)=>{
+        const points=[ringPoint(r2,i,z2),ringPoint(r2,i+1,z2),ringPoint(r1,i+1,z1)];
+        if(r1)points.push(ringPoint(r1,i,z1));
+        face(points,tint(color,light));
+      };
+      segment(0,.33,'#7da1ab');
+      segment(.33,.66,i%3?'#c5d9d5':'#aecbcb');
+      segment(.66,.935,i%3?'#f0f0dc':'#d9e6df');
+      segment(.935,1,edge,.005,.013);
+      segment(1,1,lv<4?paint:steel,.013,-.077);
+      for(let j=start;j<F.length;j++)F[j].part='radar-panel';
+      const back=F.length;
+      segment(1,.48,paint,-.077,-.088);
+      segment(0,.48,steel,-.11,-.088);
+      if(i%6===0)beam(ringPoint(.45,i,-.083),ringPoint(1,i,-.055),.026,trim,4);
+      for(let j=back;j<F.length;j++)F[j].part='radar-back';
     }
-    const receiver=focus(radius*.92);
-    for(const i of [2,8,14])beam(ringPoint(.87,i),receiver,.018,steel,6);
-    tube(add(receiver,mul(axis,-.066)),receiver,.059,.059,steel,10);
-    tube(receiver,add(receiver,mul(axis,.057)),.061,.043,'#8eddd0',10);
+    const feed=F.length;
+    const receiver=focus(radius*.925);
+    for(const i of [2,10,18])beam(ringPoint(.877,i),receiver,.02,steel,5);
+    tube(focus(radius*.799),receiver,.096,.065,steel,9);
+    tube(receiver,focus(radius*1.014),.075,.068,lv>=5?trim:'#db7544',10);
+    tube(focus(radius*1.015),focus(radius*1.053),.049,.042,'#b0fff2',8);
+    for(let i=head;i<F.length;i++)F[i].part??=i<feed?'radar-dish':'radar-feed';
     turnBuildingTop(head);
   }
   function cannonProgression(){
@@ -3935,270 +3857,173 @@ function buildingMesh(type, level = 1, options = {}) {
     }
   }
   function machineGunProgression(){
-    const [mount,profile,span,height,reach,fitting]=machineGunLayouts[lv-1];
-    const [foot,steel,paint,trim]={
-      tripod:['#586065','#4a5a5d','#848c55','#c7bc87'],
-      sand:  ['#737064','#515f62','#778853','#c2bd88'],
-      ring:  ['#7d8176','#4a5b61','#74865d','#c6c89a'],
-      stone: ['#898c7e','#4f6269','#628068','#bec8a8'],
-      ringed:['#4b616c','#526870','#557e68','#acc7ae'],
-      braced:['#415966','#526874','#4c7962','#a7c6af'],
-      forged:['#435d69','#5b727b','#488471','#bad2bb']
-    }[mount];
-    const grade=lv>20?.024:0,top=grade+height;
-    const deck=machineGunMount(mount,grade,foot,steel,paint);
-    const head=F.length;
-    const open=lv<10,pods=lv>=21;
-    const gunZ=top-(lv<4?.108:open?.229:pods?.264:.313);
-    const pivotR=open?.106:lv<15?.188:.219;
-    const skirt=deck+(pods?.078:.091);
-    const pivotTop=open?gunZ-.052:skirt+.009;
-    cyl(.5,.5,deck,pivotR,Math.max(.05,pivotTop-deck),steel,14,pivotR*.90);
-    cyl(.5,.5,deck+.009,pivotR+.015,.032,paint,14,pivotR+.009);
-    if(open){
-      const receiver=lv<4?span:.285+((lv-4)*.012);
-      const y=lv===3?.224:.249;
-      const roof=gunZ+.088;
-      machineGunShell('open',receiver,y,.359,roof,gunZ-.086,paint,steel,trim);
-      if(profile!=='open')machineGunShields(profile,span,top,gunZ,steel,trim);
-      machineGunTube(.5,gunZ,reach,steel,paint,trim,lv>=5);
-      machineGunFittings(fitting,roof,receiver,.581,steel,paint,trim);
-    }else{
-      const width=pods?span*.64:span;
-      const front=profile==='brow'?.633:profile==='split'?.626:.655;
-      machineGunShell(profile,width,pods?.205:.229,front-(pods?.205:.229),top,skirt,paint,steel,trim);
-      if(pods){
-        const offset=span*.297;
-        machineGunPod(.5-offset,gunZ,reach-.023,profile,steel,paint,trim);
-        machineGunPod(.5+offset,gunZ+.012,reach,profile,steel,paint,trim);
-      }else{
-        const separation=lv>=17?.089:0;
-        const barrels=separation?[.5-separation,.5+separation]:[.50];
-        for(const x of barrels)machineGunTube(x,gunZ,reach,steel,paint,trim,!separation);
+    const {level,kind,mount,height:z,reach,spread,rank}=machineGunRefit(lv);
+    const [paint,light,steel,edge]=level<9?['#657341','#9aa660','#4a5454','#b4a079']:
+      level<15?['#546942','#899758','#566770','#b1ad80']:
+      ['#3f6a57','#729578','#516d77','#c8b580'];
+    const mountDark='#35434a';
+    const headBase=mount==='tripod'?.254:.33;
+    if(mount==='tripod'){
+      const footReach=.35;
+      for(const angle of [Math.PI/2,Math.PI/2+2*PI/3,Math.PI/2-2*PI/3]){
+        const x=.5+Math.cos(angle)*footReach,y=.5+Math.sin(angle)*footReach;
+        beam([.5,.5,.199],[x,y,.060],level<4?.035:.044,steel,6);
+        beam([.5,.5,.137],[(x+.5)*.5,(y+.5)*.5,.106],.026,mountDark,6);
+        bevel(x-.054,y-.045,0,.108,.090,.056,mountDark,.013);
+        cyl(x,y,.052,.021,.025,edge,6);
       }
-      machineGunFittings(fitting,top,width,front,steel,paint,trim);
+      cyl(.5,.5,.103,.067,.100,mountDark,10,.083);
+      cyl(.5,.5,.197,.108,.057,steel,10,.092);
+    }else{
+      const metal=mount==='ring';
+      if(metal){
+        cyl(.5,.5,0,.389,.058,mountDark,14,.400);
+        cyl(.5,.5,.055,.391,.076,steel,14,.360);
+      }else{
+        const bottom=clippedRing(.108,.108,0,.784,.784,.130);
+        const top=clippedRing(.127,.127,.118,.746,.746,.132);
+        shellCourse(bottom,top,'#828679',.92);
+        face(top,'#a3a497');
+      }
+      for(const angle of [.78,2.35,3.92,5.50]){
+        const x=.5+Math.cos(angle)*.339,y=.5+Math.sin(angle)*.339;
+        bevel(x-.045,y-.041,.059,.090,.082,.081,metal?paint:'#707a70',.012);
+        cyl(x,y,.138,.020,.017,edge,7);
+      }
+      cyl(.5,.5,.117,metal?.290:.259,.089,mountDark,14);
+      cyl(.5,.5,.189,metal?.284:.252,.077,steel,14);
+      cyl(.5,.5,.250,metal?.278:.242,.080,paint,14,.227);
+      if(metal)for(const a of [.58,1.11,1.64,4.45,5.09]){
+        const x=.5+Math.cos(a)*.273,y=.5+Math.sin(a)*.273;
+        cyl(x,y,.243,.025,.029,edge,6);
+      }
+    }
+    const head=F.length;
+    const body=(span,back,front,bottom,roof)=>{
+      const x=.5-span/2,d=front-back;
+      const a=clippedRing(x+.040,back+.041,bottom,span-.080,d-.083,.049);
+      const b=clippedRing(x,back,roof-.082,span,d,.068);
+      const c=clippedRing(x+.027,back+.021,roof,span-.054,d-.056,.055);
+      shellCourse(a,b,steel,.93);shellCourse(b,c,paint,1.10);face(c,light);
+    };
+    const ammo=(x,y,bottom,size)=>{
+      bevel(x-size/2,y,bottom,size,.182,size*.82,paint,.017);
+      bevel(x-size*.41,y+.012,bottom+size*.79,size*.82,.157,.032,light,.010);
+      box(x-size*.32,y+.011,bottom+size*.24,size*.64,.014,size*.31,edge);
+    };
+    const hatch=(y,roof,radius)=>{
+      cyl(.5,y,roof-.015,radius,.041,mountDark,12);
+      cyl(.5,y,roof+.023,radius*.89,.026,light,12,radius*.77);
+      beam([.5-radius*.4,y,roof+.058],[.5+radius*.32,y,roof+.058],.014,edge,6);
+    };
+    const muzzle=(x,back,tip,barrelRadius,vented)=>{
+      const from=[x,back,z],to=[x,tip,z+.009];
+      const at=t=>add(from,mul(sub(to,from),t));
+      const radius=barrelRadius;
+      tube(from,at(.22),radius*1.17,radius*1.10,light,12);
+      tube(at(.20),at(.82),radius,radius*.88,vented?paint:steel,12,false);
+      tube(at(.795),at(.94),radius*.96,radius*.71,edge,12,false);
+      tube(at(.92),to,radius*.65,radius*.62,steel,10,false);
+      barrelMouth(at(.92),to,radius*.62,radius*.22,light,.045,10);
+      if(vented){
+        for(const a of [.14,1.12,2.18,3.05]){
+          const radial=[Math.cos(a),0,Math.sin(a)],tangent=[-radial[2],0,radial[0]];
+          for(const t of [.34,.52,.70]){
+            const center=add(at(t),mul(radial,radius*(.995-.10*t)));
+            const p=Array.from({length:8},(_,i)=>add(add(center,mul(tangent,.014*Math.cos(i*PI/4))),[0,.018*Math.sin(i*PI/4),0]));
+            face(p,'#233137',.010);
+          }
+        }
+      }
+    };
+    if(mount==='tripod'){
+      const roof=z+.097+rank*.008+(kind==='vented'?.042:0);
+      const width=.252+Math.min(.105,(level-1)*.014);
+      tube([.5,.5,headBase],[.5,.5,z-.070],.093,.092,steel,10);
+      body(width,.151,.563,z-.105,roof);
+      // Bright receiver rib, exposed recoil rods and a scrub-painted side feed.
+      bevel(.463,.212,roof-.012,.075,.247,.028,paint,.008);
+      ammo(.5-width*.48,.267,z-.068,level<3?.120:.144);
+      for(const x of [.5-width*.31,.5+width*.31]){
+        beam([x,.199,z-.008],[x,.112,z+.057],.020,steel,6);
+        beam([x,.112,z+.057],[x,.161,z+.111],.018,edge,6);
+      }
+      if(level>=2){
+        bevel(.462,.320,roof+.009,.076,.093,.081,light,.012);
+        for(const x of [.444,.556])beam([x,.564,z+.040],[x,.726,z+.029],.011,light,5);
+      }
+      if(level>=3){
+        const half=level<5?.226:level<8?.245:.268;
+        const upper=roof+(level===3?.006:level===4?.060:.115);
+        for(const side of [-1,1]){
+          const sx=(w,y,h)=>[.5+side*w,y,z+h];
+          const shield=[sx(.091,.523,-.101),sx(half-.037,.474,-.131),sx(half,.422,-.025),
+            sx(half-.041,.425,upper-z-.041),sx(.115,.504,upper-z),sx(.088,.534,upper-z-.031)];
+          const backing=shield.map(([x,y,h])=>[x,y-.047,h-.007]);
+          shellCourse(backing,shield,level<5?paint:steel,.94);
+          face(backing,paint);face(shield,level<5?light:steel,.006);
+          beam(sx(half-.029,.478,-.085),sx(half-.041,.434,upper-z-.045),.013,edge,6);
+          cyl(.5+side*(half-.059),.444,upper-.071,.015,.031,light,6);
+        }
+        if(level===4||level>=6){
+          bevel(.351,.465,upper-.041,.299,.083,.078,level===4?paint:steel,.019);
+          box(.417,.520,upper-.022,.165,.019,.029,light);
+        }
+      }
+      muzzle(.5,.549,reach,level>=8?.091:level>=5?.071:.063,level>=8);
+    }else{
+      const pods=kind==='pods'||kind==='rotary';
+      const front=pods?.610:kind==='duplex'?.634:.652;
+      const roof=(pods?.839:kind==='duplex'?.783:kind==='sentry'?.841:.902)+rank*.009;
+      const span=pods?.447:kind==='duplex'?.628:kind==='sentry'?.456:.546;
+      body(span,.216,front,headBase,roof);
+      const brow=facade('y',.5,front-.036);
+      if(kind==='sentry'){
+        for(const side of [-1,1]){
+          const x=.5+side*.218;
+          bevel(x-.025,.459,roof-.130,.050,.178,.187,paint,.013);
+        }
+        beam([.367,.489,roof+.007],[.626,.489,roof+.007],.020,edge,6);
+        brow.slab(-.104,roof-.127,.208,.030,.033,'#192c35');
+        ammo(.704,.281,.461,.134);
+      }else{
+        hatch(.422,roof,pods?.101:kind==='duplex'?.147:kind==='cupola'?.150:.116);
+        brow.slab(-span*.34,roof-.127,span*.68,.047,.030,mountDark);
+        brow.slab(-span*.33,roof-.086,span*.66,.026,.040,edge);
+        for(const side of [-1,1]){
+          const x=.5+side*(span*.45);
+          bevel(x-.041,.272,.414,.082,.251,.118,paint,.017);
+          beam([x,.295,.537],[x,.499,.537],.014,light,5);
+          if(rank>=2&&rank%2===0)cyl(x,.338,.545,.024,.030,edge,7);
+        }
+      }
+      if(pods){
+        for(const side of [-1,1]){
+          const x=.5+side*spread;
+          ammo(x,.257,z+.010,.157);
+          tube([x,.414,z],[x,.724,z],.092,.094,paint,12);
+          beam([.5+side*.184,.321,z-.040],[x+side*.058,.502,z+.046],.026,mountDark,6);
+          if(kind==='pods'){
+            muzzle(x,.624,reach,.079,true);
+          }else{
+            tube([x,.686,z],[x,reach-.069,z],.096,.098,steel,14);
+            tube([x,reach-.081,z],[x,reach-.037,z],.106,.102,edge,14);
+            const outside=x+side*.051;
+            beam([outside,.405,z+.085],[outside,.657,z+.093],.022,light,6);
+            for(let i=0;i<5;i++){
+              const a=PI*.5+i*2*PI/5,xx=x+.057*Math.cos(a),zz=z+.057*Math.sin(a);
+              const back=[xx,reach-.050,zz],tip=[xx,reach,zz+.006];
+              tube(back,tip,.030,.029,steel,9,false);
+              barrelMouth(back,tip,.029,.010,light,.028,9);
+            }
+          }
+        }
+      }else{
+        const barrels=spread?[.5-spread,.5+spread]:[.5];
+        for(const x of barrels)muzzle(x,front-.052,reach,spread?.068:.089,true);
+      }
     }
     turnBuildingTop(head);
-  }
-  function machineGunMount(mount,z,foot,steel,paint){
-    if(mount==='tripod'){
-      const stem=lv===1?.241:.264;
-      cyl(.5,.5,z+.042,.058,stem-.021,steel,10,.071);
-      for(const angle of [.20,2.28,4.32]){
-        const span=lv===1?.316:.356,x=.5+Math.cos(angle)*span,y=.5+Math.sin(angle)*span;
-        beam([.5,.5,z+.200],[x,y,z+.044],.041,foot,6);
-        bevel(x-.059,y-.048,z+.003,.118,.104,.059,steel,.016);
-        if(lv===2){
-          beam([.5,.5,z+.092],[(x+.5)/2,(y+.5)/2,z+.124],.025,paint,5);
-          cyl(x,y,z+.057,.026,.025,'#a7a59a',7);
-        }
-      }
-      return z+stem;
-    }
-    if(mount==='sand'){
-      cyl(.5,.5,z,.257,.100,foot,10,.230);
-      cyl(.5,.5,z+.092,.176,.119,steel,12,.136);
-      const bags=[[.244,.638,2.04],[.441,.762,.05],[.673,.726,-.64],[.771,.519,1.56]];
-      const count=lv===3?3:4;
-      for(let i=0;i<count;i++){
-        const [x,y,angle]=bags[i];
-        fieldSandbag(x,y,z+.009,angle+(lv-3)*.045,i%2?'#cfb684':'#bea47c',10,4);
-      }
-      if(lv>=6)fieldSandbag(.680,.494,z+.078,1.98,'#d0ba8a',10,4);
-      return z+.207;
-    }
-    if(mount==='ring'||mount==='stone'){
-      const rubble=mount==='ring';
-      const span=rubble?.737:.800,edge=(1-span)/2,corner=rubble?.127:.167;
-      const low=clippedRing(edge,edge,z,span,span,corner);
-      const rim=clippedRing(edge+.012,edge+.012,z+.043,span-.024,span-.024,corner);
-      const top=clippedRing(edge+.052,edge+.052,z+.084,span-.104,span-.104,corner*.82);
-      shellCourse(low,rim,foot);shellCourse(rim,top,tint(foot,1.20));
-      face(top,tint(foot,1.05));
-      cyl(.5,.5,z+.079,rubble?.257:.290,.097,steel,14,.227);
-      const inset=rubble?.213:.177;
-      for(const [x,y] of [[inset,inset+.02],[1-inset-.065,1-inset-.041],[inset,1-inset-.052]]){
-        bevel(x,y,z+.045,rubble?.095:.112,.068,rubble?.055:.073,paint,.014);
-      }
-      if(lv>=12)bevel(.680,.719,z+.074,.119,.092,.075,steel,.017);
-      return z+.175;
-    }
-    const forged=mount==='forged',r=forged?.419:mount==='braced'?.410:.385;
-    cyl(.5,.5,z,r,.074,foot,16,r-.010);
-    cyl(.5,.5,z+.071,r-.013,.065,tint(steel,.93),16,r-.065);
-    cyl(.5,.5,z+.131,r-.076,.056,foot,16,r-.103);
-    ring(.5,.5,z+.142,r-.067,r-.104,.027,paint,16);
-    const anchors=forged?[.48,1.68,3.11,4.77]:[.82,2.34,4.0,5.50];
-    for(const a of anchors){
-      const x=.5+Math.cos(a)*(r-.040),y=.5+Math.sin(a)*(r-.040);
-      bevel(x-.062,y-.055,z+.017,.124,.110,forged?.114:.092,paint,.017);
-      cyl(x,y,z+(forged?.129:.106),.020,.022,'#acb8a9',7);
-    }
-    if(lv===20||lv===24)for(const x of [.216,.686]){
-      bevel(x,.749,z+.007,.098,.110,.086,foot,.013);
-      box(x+.019,.796,z+.090,.062,.020,.010,'#b3b99b');
-    }
-    return z+.183;
-  }
-  function machineGunShell(profile,w,y,d,top,bottom,paint,steel,trim){
-    const x=(1-w)/2,open=profile==='open',cowl=profile==='cowl'||profile==='split';
-    const tintBand=cowl?tint(paint,1.18):paint;
-    const middle=top-(open?.039:profile==='casemate'?.113:.093);
-    const eave=profile==='brow'?.054:profile==='cowl'?.041:.017;
-    const waist=profile==='brow'?.117:profile==='split'?.085:open?.037:.064;
-    const a=clippedRing(x+waist,y+.047,bottom,w-waist*2,d-.093,.073);
-    const b=clippedRing(x,y,middle-.046,w,d,open?.038:.100);
-    const c=clippedRing(x-.013,y-.011,middle,w+.026,d+eave,open?.035:.111);
-    const crown=clippedRing(x+.020,y+.019,top,w-.040,d+eave-.052,open?.024:.093);
-    shellCourse(a,b,open?paint:steel,.91);
-    shellCourse(b,c,tintBand,.94);
-    shellCourse(c,crown,tintBand,1.01);
-    face(crown,tint(tintBand,1.14));
-    if(open){
-      bevel(.459,y+.057,top-.016,.077,.196,.031,trim,.009);
-    }else{
-      const mouth=facade('y',.5,y+d-.002),visor=Math.min(.302,w*.60);
-      mouth.slab(-visor/2,middle-.119,visor,.071,.027,tint(steel,.51));
-      mouth.slab(-visor/2+.013,middle-.061,visor-.026,.016,.032,trim);
-      if(profile==='split')mouth.slab(-.014,middle-.118,.028,.072,.035,paint);
-      const faceX=x+w-.008;
-      for(let i=0;i<(profile==='cowl'?4:3);i++){
-        const yy=y+.081+i*.050;
-        bevel(faceX-.015,yy,middle-.161,.036,.029,.095,tint(steel,.76),.008);
-      }
-      if(profile==='casemate'||profile==='brow'){
-        const sweep=profile==='brow'?.143:.179;
-        const low=[faceX-.045,y+.108,bottom+.044],lip=[faceX+.010,y+.108,bottom+sweep];
-        const step=[0,d*.51,0],frontEdge=[-.030,.014,0];
-        face([low,add(low,step),add(lip,step),lip],tint(steel,1.11));
-        face([lip,add(lip,step),add(add(lip,step),frontEdge),add(lip,frontEdge)],tint(trim,.83));
-        if(profile==='brow'){
-          beam(add(low,[.014,0,.017]),add(lip,[.009,0,.017]),.016,trim,5);
-        }
-      }
-      if(cowl){
-        for(const edge of [x-.028,x+w-.079]){
-          bevel(edge,y+.084,bottom+.052,.107,d*.61,.178,steel,.020);
-          bevel(edge+.006,y+.061,bottom+.209,.101,d*.72,.059,paint,.018);
-          for(const f of [.15,.70])cyl(edge+.055,y+.083+d*.61*f,bottom+.267,.020,.026,trim,7);
-        }
-        const sill=facade('y',.5,y+d+.016);
-        sill.slab(-w*.31,bottom+.040,w*.62,.045,.023,tint(trim,.80));
-      }
-    }
-  }
-  function machineGunShields(profile,w,top,gunZ,steel,trim){
-    const inner=profile==='mantlet'?.078:.102;
-    for(const dir of [-1,1]){
-      const outer=w/2,h=top-(profile==='half'&&dir<0?.058:0);
-      const P=(u,z)=>[.5+u*dir,.636-(u-inner)*.43,z];
-      const shield=[P(inner,gunZ-.111),P(outer-.032,gunZ-.131),P(outer,gunZ-.057),
-        P(outer-.019,h-.079),P(inner+.031,h),P(inner,h-.036)];
-      const back=shield.map(([x,y,z])=>[x,y-.050,z-.010]);
-      shellCourse(back,shield,steel,.96);
-      face(back,tint(steel,.81));
-      face(shield,tint(steel,dir>0?1.00:1.16));
-      const bottom=P(outer-.024,gunZ-.067),side=P(outer-.030,h-.100);
-      beam(bottom,side,.012,trim,5);
-      for(const p of [P(inner+.041,h-.065),P(inner+.031,gunZ-.070)]){
-        tube(add(p,[0,-.009,0]),add(p,[0,.017,0]),.019,.016,trim,7);
-      }
-    }
-    if(profile==='arch'){
-      bevel(.366,.516,top-.045,.268,.103,.058,steel,.016);
-      box(.440,.572,top+.009,.118,.053,.014,trim);
-    }
-  }
-  function machineGunTube(x,z,reach,steel,paint,trim,vented){
-    const start=[x,.563,z-.021],tip=[x,reach,z+.031],at=t=>add(start,mul(sub(tip,start),t));
-    const r=vented?.067:.051;
-    tube(start,at(.21),r*1.15,r*1.06,paint,12);
-    tube(at(.21),at(.81),r,r*.83,steel,12,false);
-    tube(at(.77),at(.91),r*.87,r*.70,tint(steel,.87),12,false);
-    tube(at(.885),tip,r*.77,r*.76,trim,12,false);
-    barrelMouth(start,tip,r*.76,r*.28,trim,.047,12);
-    if(vented)for(const t of [.29,.46,.62]){
-      const p=add(at(t),[r*(1-.210*t),0,.015]);
-      tube(add(p,[-.008,0,0]),p,.014,.014,'#2e4248',8);
-    }
-  }
-  function machineGunPod(x,z,reach,profile,steel,paint,trim){
-    const cluster=profile==='cluster',r=cluster?.104:.084;
-    const front=reach-.068,center=[x,.291,z-.042],nose=[x,front,z];
-    tube(center,add(center,[0,.307,.033]),r*1.17,r*1.16,paint,12);
-    tube([x,.525,z-.012],nose,r*1.01,r,steel,12,true);
-    tube([x,front-.036,z-.004],nose,r*1.12,r*1.09,trim,12);
-    if(cluster){
-      tube(nose,[x,reach-.008,z+.012],r*1.045,r*1.005,steel,16);
-      for(const dx of [-.034,.034])for(const dz of [-.034,.034]){
-        const behind=[x+dx,reach-.010,z+dz+.011],lip=[x+dx,reach+.008,z+dz+.014];
-        tube(behind,lip,.029,.027,trim,8,false);
-        barrelMouth(behind,lip,.027,.009,trim,.009,8);
-      }
-    }else{
-      const cap=[x,reach,z+.011];
-      tube(nose,cap,r*.82,r*.69,steel,12,false);
-      barrelMouth(nose,cap,r*.69,r*.25,trim,.032,12);
-    }
-    if(lv>=23){
-      for(const yy of [.387,.464])cyl(x,yy,z+r*.88,.034,.039,trim,8,.026);
-    }
-    if(lv===23||lv===25){
-      const side=x<.5?-1:1;
-      const heel=[x+side*.041,.326,z+r*.61],cap=[x+side*.044,.561,z+r*.88];
-      beam(heel,cap,.037,paint,6);
-      beam(add(heel,[side*.020,0,.021]),add(cap,[side*.021,0,.025]),.013,trim,5);
-    }
-  }
-  function machineGunFittings(fitting,top,w,front,steel,paint,trim){
-    if(fitting==='box'||fitting==='louvers'){
-      const x=.50+w*.40,side=facade('x',x+.102,.347),base=top-(lv<10?.165:.252);
-      bevel(x,.321,base,.108,.188,.153,tint(steel,.93),.018);
-      if(fitting==='box'){
-        side.slab(.018,base+.112,.134,.035,.014,trim);
-        side.slab(.067,base+.058,.038,.050,.019,paint);
-      }else{
-        for(let i=0;i<4;i++)side.slab(i*.036,base+.028,.015,.086,.021,trim);
-      }
-      return;
-    }
-    if(fitting==='loops'||fitting==='rail'||fitting==='rack'){
-      const r=w*(fitting==='rack'?.295:.266),a=.5-r,b=.5+r,near=fitting==='loops'?.290:.362;
-      const h=top+(lv<10?.046:.065);
-      const loops=fitting==='loops'?[a,b]:[b];
-      for(const x of loops){
-        beam([x,near,top-.025],[x,near,h],.016,steel,6);
-        beam([x,near,h],[x,near+.163,h],.018,trim,6);
-        beam([x,near+.163,h],[x,near+.163,top-.020],.016,steel,6);
-      }
-      if(fitting==='rack')bevel(a-.039,near-.014,top-.008,.093,.182,.067,tint(paint,.93),.012);
-      return;
-    }
-    if(fitting==='vent'){
-      const y=lv<10?.336:.279;
-      bevel(.366,y,top-.011,.261,.151,.056,steel,.014);
-      for(let i=0;i<4;i++)box(.405+i*.050,y+.033,top+.041,.019,.082,.010,trim);
-      return;
-    }
-    if(fitting==='port'||fitting==='signal'){
-      bevel(.382,.309,top-.005,.225,.167,.051,steel,.018);
-      const blue=lv>=20?'#84b7ad':'#a1bcb0';
-      bevel(.423,.340,top+.041,.139,.089,.039,blue,.013);
-      if(fitting==='signal'){
-        beam([.654,.337,top-.052],[.643,.329,top+.123],.013,trim,7);
-        ellipsoid(.643,.329,top+.128,.028,.027,.033,'#eab96f',8,4);
-      }
-      return;
-    }
-    if(fitting==='shields'||fitting==='visor'){
-      bevel(.5-w*.53,front-.146,top-.051,w*1.06,.157,.107,paint,.023);
-      if(fitting==='visor')box(.390,front-.058,top+.014,.220,.065,.032,trim);
-      return;
-    }
-    const r=fitting==='cupola'?.130:.091,y=fitting==='cupola'?.427:.373;
-    cyl(.489,y,top-.006,r,.045,steel,12);
-    cyl(.489,y,top+.035,r*.87,.043,paint,12,r*.73);
-    beam([.489-r*.50,y,top+.073],[.489+r*.50,y,top+.073],.015,trim,5);
   }
   function flamethrowerProgression(){
     const [mount,profile,canisters,width,height,reach,detail]=flamethrowerLayouts[lv-1];
@@ -4387,171 +4212,144 @@ function buildingMesh(type, level = 1, options = {}) {
     tube(bulb,spark,r*.54,.007,light,10,true);
   }
   function rocketLauncherProgression(){
-    const level=Math.min(lv,rocketLauncherLayouts.length);
-    const [mount,enclosure,pattern,width,reach,height,fitting]=rocketLauncherLayouts[level-1];
-    const [foot,steel,paint,trim]={
-      skids: ['#9a8666','#505f62','#b9894a','#dec38e'],
-      tripod:['#7d8070','#4e6368','#b68d50','#d5bd86'],
-      stone: ['#918e79','#4b6871','#447d7a','#d8b372'],
-      ring:  ['#647779','#476068','#367b80','#d6a95d'],
-      deck:  ['#526b74','#415c69','#397787','#dfac68']
-    }[mount];
-    const deck=rocketLauncherMount(mount,foot,steel,trim),head=F.length;
-    const rear=.43+(level%3)*.020,packDepth=reach-rear-.29;
-    const hub=deck+.118,base=height-.254,top=height+.219;
-    cyl(1,1,deck,.265+width*.06,.086,steel,16,.248+width*.06);
-    ring(1,1,deck+.068,.284+width*.06,.232+width*.06,.029,level<8?trim:'#8faaa8',16);
-    for(const x of [1-width*.29,1+width*.29]){
-      beam([1+(x-1)*.58,1.07,hub-.025],[x,.91,base+.071],.086,steel,8);
-      tube([x-.069,.91,base+.056],[x+.071,.91,base+.056],.153,.139,paint,12);
-      tube([x+.066,.91,base+.056],[x+.090,.91,base+.056],.080,.063,trim,9);
-    }
-    if(enclosure==='open'){
-      bevel(1-width*.37,rear-.029,base-.037,width*.74,packDepth+.033,.172,steel,.035);
-      for(const x of [1-width*.38,1+width*.31]){
-        bevel(x,rear,base+.047,.083,packDepth,.109,trim,.019);
-      }
-    }else if(enclosure==='split'){
-      const gap=width*.30;
-      for(const x of [1-gap,1+gap])rocketPack(x,rear,width*.417,packDepth,base,top+(x>1?.028:0),paint,steel,trim,'shell');
-      bevel(1-width*.19,.68,base+.015,width*.38,.474,.172,steel,.034);
-    }else rocketPack(1,rear,width*.90,packDepth,base,top,paint,steel,trim,enclosure);
+    const {tier,tubes,radius}=rocketLauncherRefit(lv);
+    const dark='#26373d',steel='#51636a',silver='#839692';
+    const ochre=tier>=13?'#b48445':'#bc8948',sand='#e2b16c',concrete='#9b9a7f';
+    const base=tier>=13?.296:tier>=5?.276:.231;
 
-    const pods=rocketPodPatterns[pattern],radius={triad:.153,offset:.150,four:.142,rise:.125,drop:.128,six:.119,banks:.117,eight:.106}[pattern];
-    for(const [i,[offset,lift]] of pods.entries()){
-      const x=1+offset*width,z=height+lift;
-      const tip=reach-(i%3)*.024+(enclosure==='split'&&x>1?.017:0);
-      rocketPod(x,rear,tip,z,radius,steel,paint,trim,i);
+    cyl(1,1,0,tier>=13?.510:.464,.082,concrete,12,.422);
+    cyl(1,1,.080,.386,base-.080,dark,14,.352);
+    ring(1,1,.095,.404,.366,.031,steel,14);
+    // Alternating paint blocks stand out on the turntable at normal village zoom.
+    const warningRadius=.395;
+    for(let stripe=0;stripe<5;stripe++){
+      const a=stripe*2*PI/5,b=a+.43;
+      const stripePoint=(angle,z,r)=>[1+Math.cos(angle)*r,1+Math.sin(angle)*r,z];
+      face([stripePoint(a,.126,warningRadius),stripePoint(b,.126,warningRadius),
+        stripePoint(b+.21,base-.022,.371),stripePoint(a+.21,base-.022,.371)],sand);
     }
-    rocketLauncherFittings(fitting,width,rear,packDepth,base,top,paint,steel,trim);
-    turnBuildingTop(head,-.26+(options.yaw||0));
-  }
-  function rocketLauncherMount(style,foot,steel,trim){
-    if(style==='skids'){
-      const spread=lv===1?.259:.302;
-      for(const x of [1-spread,1+spread]){
-        bevel(x-.112,.34,0,.224,1.30,.118,foot,.034);
-        for(const y of [.470,1.523])cyl(x,y,.118,.041,.029,trim,8);
-      }
-      bevel(.617,.655,.088,.766,.690,.112,steel,.037);
-      cyl(1,1,.188,.366,.082,foot,13,.320);
-      return .270;
-    }
-    if(style==='tripod'){
-      cyl(1,1,0,.475,.115,foot,12,.428);
-      cyl(1,1,.104,.392,.175,steel,14,.329);
-      for(const angle of [.34,2.38,4.47]){
-        const span=lv===3?.679:.759,x=1+Math.cos(angle)*span,y=1+Math.sin(angle)*span;
-        beam([1,1,.223],[x,y,.114],.100,foot,7);
-        bevel(x-.097,y-.103,.008,.194,.206,.130,steel,.032);
-        cyl(x,y,.139,.047,.033,trim,9);
-      }
-      return .279;
-    }
-    const radius=style==='stone'?.563:style==='ring'?.605:.629;
-    const outer=style==='stone'?.695:style==='ring'?.742:.676;
-    cyl(1,1,0,outer,.092,foot,style==='stone'?12:16,outer-.031);
-    cyl(1,1,.087,outer-.035,.049,style==='stone'?foot:steel,16,radius+.015);
-    cyl(1,1,.127,radius,.078,steel,16,radius-.033);
-    ring(1,1,.202,radius-.036,radius-.104,.036,style==='stone'?trim:'#829b9a',16);
-    cyl(1,1,.205,radius-.102,.102,steel,16,radius-.176);
-    if(style==='deck'){
-      for(const x of [.35,1.65])for(const y of [.42,1.58]){
-        const at=[x,y,.117],joint=[1+(x-1)*.55,1+(y-1)*.55,.165];
-        beam(joint,at,.098,steel,7);
-        bevel(x-.117,y-.107,.008,.234,.214,.090,foot,.025);
-        bevel(x-.086,y-.070,.084,.172,.140,.062,trim,.022);
-        cyl(x,y,.144,.039,.029,steel,8);
-      }
-      for(const x of [.694,1.118])bevel(x,1.541,.021,.117,.245,.082,steel,.014);
-    }else{
-      const angles=style==='stone'?[.49,2.58,4.68]:[.52,2.09,3.68,5.25];
-      for(const angle of angles){
-        const x=1+Math.cos(angle)*outer*.93,y=1+Math.sin(angle)*outer*.93;
-        bevel(x-.088,y-.085,.033,.176,.170,.114,steel,.026);
-        cyl(x,y,.144,.035,.023,trim,8);
+    if(tier>=5){
+      const heavy=tier>=13;
+      for(const [x,y] of [[.51,.53],[1.49,.53],[.51,1.47],[1.49,1.47]]){
+        beam([1+(x-1)*.44,1+(y-1)*.44,.202],[x,y,heavy?.117:.088],heavy?.115:.080,heavy?ochre:steel,6);
+        const foot=heavy?.242:.162;
+        bevel(x-foot/2,y-foot/2,.008,foot,foot,.089,concrete,.022);
+        bevel(x-.064,y-.062,.087,.128,.124,.048,steel,.012);
+        cyl(x,y,.135,.030,.018,silver,7);
       }
     }
-    return .307;
-  }
-  function rocketPack(cx,y,w,d,base,top,paint,steel,trim,enclosure){
-    const inset=enclosure==='wedge'?.081:.049;
-    const bottom=clippedRing(cx-w/2,y,base,w,d,.095);
-    const body=clippedRing(cx-w/2,y,top-.104,w,d,.091);
-    const lid=clippedRing(cx-w/2+inset,y+.028,top,w-2*inset,d-.053,.072);
-    shellCourse(bottom,body,steel);
-    shellCourse(body,lid,paint,.96);
-    face(lid,tint(paint,1.13));
+
+    const head=F.length,heavy=tier>=13;
+    const podDepth=tier===1?.626:tier===2?.542:heavy?.456:.481;
+    const low=Math.min(...tubes.map(p=>p[2]))-radius;
+    const high=Math.max(...tubes.map(p=>p[2]))+radius;
+    const axisZ=(low+high)/2;
+    const width=Math.max(...tubes.map(p=>Math.abs(p[0])))+radius;
+    const lip=Math.min(...tubes.map(p=>p[1]));
+    const pitch=.19;
+    const packPoint=(x,t,z)=>[1+x,t-(z-axisZ)*pitch,z+(t-lip)*pitch];
+
+    cyl(1,1,base,.335,.066,steel,14,.295);
     for(const side of [-1,1]){
-      const x=cx+side*(w*.5-.053);
-      bevel(x-.035,y+.047,base+.069,.070,d-.086,.086,trim,.020);
-      beam([x,y+.073,top-.067],[x,y+d-.085,top-.065],.027,paint,6);
-      const flank=cx+side*(w*.5+.006),panelY=y+.092,panelZ=base+.181;
-      bevel(flank-(side<0?.033:0),panelY,panelZ,.037,d*.644,.147,tint(steel,.70),.018);
-      for(let i=0;i<4;i++){
-        const relief=panelY+.034+i*d*.139;
-        beam([flank+side*.023,relief,panelZ+.032],[flank+side*.023,relief+.024,panelZ+.113],.014,trim,5);
-      }
-      for(const end of [y+.038,y+d-.064])nail(flank,end,top-.158,.021,'#bac5af');
+      const cheek=side*(width+.046);
+      beam([1+side*.202,1.112,base+.039],packPoint(cheek,.953,low+.108),heavy?.101:.079,steel,8);
+      const pin=packPoint(cheek,.968,low+.150);
+      tube(add(pin,[-.047,0,0]),add(pin,[.047,0,0]),.104,.093,ochre,10);
+      tube(pin,add(pin,[side*.067,0,0]),.071,.058,silver,9);
     }
-    bevel(cx-w*.29,y-.028,base+.108,w*.58,.066,.124,paint,.018);
-  }
-  function rocketPod(x,rear,reach,z,r,steel,paint,trim,slot){
-    const start=[x,rear,z-.178],end=[x,reach,z],along=t=>add(start,mul(sub(end,start),t));
-    tube(start,along(.134),r*.92,r*1.08,steel,12);
-    tube(along(.132),along(.751),r*1.04,r*.96,paint,12,false);
-    const hoop=slot%2===0?.29:.415;
-    tube(along(hoop),along(hoop+.069),r*1.11,r*1.08,trim,12,false);
-    tube(along(.748),along(.919),r*.99,r*.86,steel,12,false);
-    tube(along(.918),end,r*.93,r*.89,trim,12,false);
-    barrelMouth(start,end,r*.89,r*.19,steel,.069,12);
-    // Amber inset covers make the individual pods legible at village scale.
-    tube(along(.960),along(.981),r*.51,r*.46,slot%2?'#da8a38':'#f0ab54',10);
-  }
-  function rocketLauncherFittings(kind,w,y,d,base,top,paint,steel,trim){
-    const rear=y+.157,center=y+d*.46;
-    if(kind==='holding bars'||kind==='strap saddle'||kind==='struts'||kind==='clamps'||kind==='shields'){
-      const shield=kind==='shields',height=shield?.289:kind==='clamps'?.185:.145;
-      for(const side of [-1,1]){
-        const x=1+side*w*.467;
-        bevel(x-.052,center-.130,base+.026,.104,shield?.372:.248,height,shield?paint:trim,.029);
-        beam([x,center-.089,base+.037],[x,center+.076,base+height+.102],.039,steel,7);
-        nail(x,center+.114,base+height+.044,.026,trim);
-      }
-    }else if(kind==='counterweight'){
-      bevel(.724,y-.120,base-.035,.553,.209,.237,trim,.040);
-      bevel(.794,y-.109,base+.171,.398,.129,.056,steel,.022);
-      for(const x of [.757,1.242]){
-        beam([x,y-.071,base+.164],[x,y+.114,base+.323],.047,steel,8);
-        cyl(x,y+.082,base+.273,.059,.071,trim,9);
-      }
-    }else if(kind==='hood'||kind==='hatch'||kind==='louvers'||kind==='twin grilles'){
-      const hatch=kind==='hatch',twin=kind==='twin grilles',panelWidth=hatch?.429:.510;
-      bevel(1-panelWidth/2,rear-.058,top-.033,panelWidth,.257,.083,trim,.027);
-      bevel(1-panelWidth*.38,rear-.024,top+.044,panelWidth*.76,.181,.027,steel,.012);
-      if(hatch){
-        beam([.889,rear+.129,top+.066],[1.108,rear+.129,top+.066],.017,trim,6);
-      }else for(let i=0;i<(twin?6:4);i++){
-        box(1-panelWidth*.31+i*(twin?.056:.079),rear+.002,top+.071,.029,.126,.013,paint);
+
+    // The first refits have exposed tubes and solid saddle bands. The later
+    // housing follows the tube cluster, with a faceted faceplate around the drum.
+    function casingProfile(t,halfWidth,down,up){
+      const cut=Math.min(halfWidth*.49,.139);
+      return [[-halfWidth+cut,-down],[halfWidth-cut,-down],[halfWidth,-down+cut],
+        [halfWidth,up-cut],[halfWidth-cut,up],[-halfWidth+cut,up],
+        [-halfWidth,up-cut],[-halfWidth,-down+cut]].map(([x,z])=>packPoint(x,t,axisZ+z));
+    }
+    const outer=width+.036,depth=(high-low)*.5+.030;
+    if(tier<=3){
+      const cradle=width+.029;
+      bevel(1-cradle,podDepth+.012,low-.152,cradle*2,.694,.136,dark,.025);
+      for(const t of [podDepth+.115,1.037]){
+        const foot=casingProfile(t-.072,outer-.021,depth+.022,depth-.021);
+        const cap=casingProfile(t+.060,outer,depth+.041,depth);
+        shellCourse(foot,cap,ochre,1);
+        face(cap,sand);
       }
     }else{
-      const crown=kind==='crown',two=kind==='twin optics'||crown,high=kind==='signal'?top+.231:top+.139;
-      const panelWidth=crown?.676:kind==='twin optics'?.528:.386;
-      bevel(1-panelWidth*.50,rear-.029,top-.028,panelWidth,.292,crown?.166:.093,paint,.032);
-      for(const x of two?[.809,1.191]:[.988]){
-        const scopeZ=high+(crown?.058:0);
-        cyl(x,rear+.086,top+.055,.074,scopeZ-top-.055,steel,10,.063);
-        tube([x,rear+.084,scopeZ],[x,rear+.208,scopeZ+.024],.063,.072,trim,10);
-        tube([x,rear+.200,scopeZ+.021],[x,rear+.233,scopeZ+.029],.051,.043,'#8cc6be',10);
-      }
-      if(kind==='signal'){
-        beam([1.148,rear+.059,top+.013],[1.196,rear+.052,top+.292],.019,steel,6);
-        beam([1.143,rear+.052,top+.278],[1.248,rear+.052,top+.278],.020,trim,6);
-      }
-      if(kind==='bridge'||crown)for(const x of [.738,1.164]){
-        bevel(x,rear+.068,top+(crown?.121:-.032),.104,.217,.074,trim,.018);
+      const rear=casingProfile(podDepth-.013,outer-.045,depth-.035,depth-.046);
+      const taper=casingProfile(podDepth+.121,outer,depth,depth);
+      const front=casingProfile(lip-.215,outer,depth+.016,depth+.010);
+      const plate=casingProfile(lip-.104,outer-.024,depth-.006,depth-.007);
+      face(rear,steel);
+      shellCourse(rear,taper,ochre);
+      shellCourse(taper,front,ochre,1);
+      shellCourse(front,plate,sand);
+      face(plate,tier===5?steel:dark);
+      if(tier===5||heavy){
+        for(const t of heavy?[.657,1.176]:[.793]){
+          const backBand=casingProfile(t,outer+.027,depth+.030,depth+.032);
+          shellCourse(backBand,casingProfile(t+.081,outer+.027,depth+.030,depth+.032),heavy?steel:sand);
+        }
       }
     }
+
+    for(const [x,y,z] of tubes){
+      const end=[1+x,y,z],start=[1+x,podDepth,z-(y-podDepth)*pitch];
+      const collar=add(end,[0,-.165,-.165*pitch]);
+      const sleeve=add(collar,[0,-.057,-.057*pitch]);
+      tube(start,sleeve,radius*.91,radius,dark,12);
+      tube(sleeve,collar,radius*1.07,radius*1.04,silver,12,false);
+      tube(collar,end,radius*.98,radius*.91,steel,12,false);
+      barrelMouth(start,end,radius*.91,radius*.23,dark,.074,12);
+      const plug=add(end,[0,-.027,-.027*pitch]);
+      tube(add(end,[0,-.074,-.074*pitch]),plug,radius*.49,radius*.37,'#e09149',10);
+      if(heavy)tube(add(plug,[0,-.009,-.002]),add(plug,[0,.002,.001]),radius*.23,radius*.23,'#ffd18a',8);
+    }
+
+    if(tier===2){
+      bevel(.818,.463,axisZ+.047,.364,.178,.205,steel,.027);
+    }else if(tier===3){
+      const shoulder=lv===4?.154:.078;
+      for(const side of [-1,1]){
+        const x=side*(outer-.04);
+        beam(packPoint(x,.555,axisZ-.113),packPoint(x,.778,axisZ+shoulder),.052,ochre,6);
+      }
+    }else if(tier>=6){
+      const grille=packPoint(0,.790,high+.048);
+      bevel(.746,grille[1]-.132,grille[2]-.037,.508,.327,.074,steel,.016);
+      for(let slot=0;slot<5;slot++)bevel(.786+slot*.086,grille[1]-.097,grille[2]+.035,.043,.230,.022,'#42757a',.008);
+      if(tier>=7&&!heavy){
+        const cover=packPoint(0,.630,high+.045);
+        bevel(.759,cover[1]-.091,cover[2],.482,.221,.143,ochre,.033);
+        const sensor=packPoint(.124,.755,high+.117);
+        tube(add(sensor,[0,-.035,0]),sensor,.059,.052,steel,10);
+        tube(sensor,add(sensor,[0,.014,0]),.037,.037,'#6db6b0',9);
+        // Raised heat shields grow in length as the internal refits progress.
+        const shield=.176+(lv-tier)*.037;
+        for(const side of [-1,1]){
+          const x=1+side*(outer+.003);
+          bevel(x-.038,.839,axisZ-.137,.076,shield,.177,sand,.021);
+        }
+      }
+      if(heavy){
+        const spine=packPoint(0,.690,high+.048);
+        bevel(.894,spine[1]-.244,spine[2],.212,.279,.112,ochre,.030);
+        beam(packPoint(0,.468,high+.137),packPoint(0,.698,high+.164),.041,steel,7);
+        for(const side of [-1,1]){
+          const x=1+side*(outer-.030);
+          bevel(x-.107,.365,axisZ-.259,.214,.246,.345,ochre,.034);
+          bevel(x-.087,.403,axisZ-.224,.174,.213,.140,steel,.019);
+        }
+        if(tier>=14){
+          const sight=packPoint(outer+.029,1.153,axisZ+.086);
+          const frame=add(sight,[0,.173,.033]);
+          tube(sight,frame,.090,.082,steel,11);
+          tube(frame,add(frame,[0,.023,.004]),.060,.052,'#db6350',10);
+        }
+      }
+    }
+    turnBuildingTop(head,rocketLauncherHeading-PI/2+(options.yaw||0));
   }
   function empLauncherProgression(){
     const [r,z,mount,cells,housing]=empLauncherLayouts[Math.min(lv,empLauncherLayouts.length)-1];
@@ -4873,10 +4671,12 @@ function buildingMesh(type, level = 1, options = {}) {
       for(const zz of [z+.155,z+h*.463])lintel.slab(-.26,zz,.526,.057,.064,frame,.112);
       lintel.slab(-.052,z+h*.27,.125,.129,.075,brass,.151);
       lintel.quad(-.002,z+h*.295,.033,.061,'#50453a',.228);
+      doorstep(x+w*.47,front+.128,.458);
       return;
     }
     const doorX=x+w*(lv===13||lv===19?.411:.468),doorZ=z+h*.344,r=.252+(lv-9)*.004,portal=lv>=17?.139:.104;
     slopedCourse(doorX-r-.091,front-.118,z+.006,(r+.091)*2,.225,h*.72,.052,frame);
+    doorstep(doorX,front+.107,(r+.05)*2);
     const collar=[doorX,front+portal-.058,doorZ],edge=[doorX,front+portal+.028,doorZ];
     const disk=add(edge,[0,.035,0]);
     tube(collar,edge,r+.071,r+.046,frame,18);
@@ -5094,6 +4894,7 @@ function buildingMesh(type, level = 1, options = {}) {
     const reach=lv%3===0?1.820:lv%3===1?1.782:1.862;
     bunkerAccess(entry,end+.027,reach,width,head,floor,wall,trim,dirt);
     bunkerDoor(entry,end+.007,width-.049,head-.109,trim,dirt);
+    doorstep(entry,reach,width+.18);
     if(dirt){
       for(const [xx,yy,angle,tone] of [[x-.072,.678,1.03,'#c5a576'],[x-.044,.953,1.27,'#d6b582'],
         [x+w+.073,.580,1.32,'#bfa471'],[x+w+.098,.889,1.54,'#cfaf7b']]){
@@ -6161,6 +5962,7 @@ function buildingMesh(type, level = 1, options = {}) {
       glassBand('y',1.08,1.459,.28,.58,.42,2);
       glassBand('x',1.789,.46,.33,.68,.38,3);
       door('y',.81,1.457,.17,.25,.55);
+      doorstep(.935,1.507,.37);
       bevel(.34,1.43,h-.10,1.32,.075,.16,green,.020);
       for(let i=0;i<3;i++)box(.88+i*.105,1.506,h-.045,.067,.019,.059,'#e8dcad');
       if(tier>=3)vent(1.02,.48,h+.194,.46,.30);
@@ -6193,6 +5995,7 @@ function buildingMesh(type, level = 1, options = {}) {
       ribbedRoof(.16,.23,h,1.44,d,.24,tier>=3?naval:'#a6714b');
       glassBand('y',.34,.275+d,.54,.39,.23,2);
       door('y',.95,.279+d,.16,.38,.51);
+      doorstep(1.14,.329+d,.38);
       if(tier>=2)chimney(1.16,.40,h+.17,.22,.30+stage*.05);
       if(tier>=3){
         truss(1.53,.74,.12,.24,.78,.76,iron);
@@ -6592,6 +6395,107 @@ function buildingMesh(type, level = 1, options = {}) {
     buildingFittings();
     return F;
   }
+  function compactStorage(){
+    // Finished raids can still replay the original two-tile plots.
+    if(options.legacyStorage)return F;
+    let left=Infinity,back=Infinity,right=-Infinity,front=-Infinity;
+    for(const {p} of F)for(const [x,y] of p){
+      left=Math.min(left,x);right=Math.max(right,x);
+      back=Math.min(back,y);front=Math.max(front,y);
+    }
+    const scale=Math.min(.64,.94/Math.max(right-left,front-back));
+    const centerX=(left+right)/2,centerY=(back+front)/2;
+    const tileX=x=>.5+(x-centerX)*scale,tileY=y=>.5+(y-centerY)*scale;
+    for(const surface of F){
+      surface.p=surface.p.map(([x,y,z])=>[tileX(x),tileY(y),z*scale]);
+      surface.bias*=scale;
+    }
+    const door=buildingDoorsteps.get(doorstepKey);
+    if(door)doorstep(tileX(door.x),tileY(door.y),door.width*scale);
+    return F;
+  }
+  // A resource base keeps its command plot and health, but has a coastal signal tower.
+  if(type==='hq'&&options.outpost){
+    const stage=outpostStyleLevel(level),fortified=stage>=6,radio=stage>=9;
+    const team=options.enemy?'#d54234':'#197fc9',roof=fortified?team:'#d68937';
+    const steel='#485667',stone='#dfd5be',oak='#985934',c=1.5;
+    const rim=(a,r,z)=>[c+r*Math.cos(a),c+r*Math.sin(a),z];
+    const course=(z,r,h,color,top=r)=>cyl(c,c,z,r,h,color,12,top);
+    course(0,.92,.17,'#80786c',.87);
+    course(.16,.85,1.29,'#c4baaa',.7);
+    course(.17,.87,.12,'#a59887',.84);
+    for(let i=0;i<12;i++){
+      const z=.38+(i%3)*.29,a=i*PI/6,r=.83-.115*(z-.3);
+      face([rim(a,r,z),rim(a+.26,r,z),rim(a+.26,r-.016,z+.14),rim(a,r-.016,z+.14)],i%2?'#a79988':'#b3a999');
+    }
+    // Recessed timber door, porthole and stepped approach.
+    bevel(1.11,2.13,.1,.78,.28,1.06,stone,.05);
+    box(1.19,2.39,.14,.62,.04,.94,'#503835');
+    for(let i=0;i<5;i++)box(1.22+i*.115,2.427,.16,.109,.03,.87,tint(oak,1+i%2*.12));
+    for(const z of [.29,.94])box(1.22,2.462,z,.55,.025,.05,steel);
+    tube([c,2.45,.73],[c,2.51,.73],.158,.15,'#bc995e',8);
+    tube([c,2.51,.73],[c,2.52,.73],.117,.117,'#6697ab',8);
+    nail(1.68,2.5,.48,.045,'#edbd64');
+    for(let j=0;j<2;j++)bevel(1.14,2.43+j*.22,0,.72,.23,.17-j*.08,fortified?'#c4bfb0':'#b27b46');
+    if(stage>=2){
+      for(let i=0;i<6;i++)roofTile((u,v)=>[1.02+u,2.13+v,1.34-v*.48],i*.16,(i+1)*.16-.005,0,.47,roof);
+    }
+    // The glass lantern sits under a ribbed, flared roof.
+    course(1.34,.73,.19,stone,.91);
+    course(1.53,.92,.12,'#efe3c7');
+    course(1.65,.84,.46,steel);
+    for(let i=0;i<12;i++){
+      const a=i*PI/6+.034,b=a+PI/6-.068;
+      face([rim(a,.854,1.7),rim(b,.854,1.7),rim(b,.854,2.06),rim(a,.854,2.06)],tint('#91bed0',.86-.14*Math.cos(a)+.18*Math.sin(a)));
+      face([rim(a,.856,1.7),rim(b,.856,1.7),rim(b,.856,1.79),rim(a,.856,1.89)],'#6894a5');
+    }
+    course(2.09,1,.082,tint(roof,.62));
+    course(2.17,1,.31,roof,radio?.69:.55);
+    for(let i=0;i<12;i++){
+      const a=i*PI/6;
+      beam(rim(a,1,2.17),rim(a,radio?.69:.55,2.48),.018,tint(roof,.68));
+      nail(...rim(a+.26,.922,2.22),.031);
+    }
+    course(2.48,radio?.7:.56,.085,stone);
+    course(2.565,radio?.59:.47,.02,'#735442');
+    course(2.585,.265,.045,'#4a4d51');
+    course(2.63,.22,.024,'#926e4b');
+    // Concave reflector and feed on the seaward side.
+    cyl(1.33,1.83,2.54,.077,.35,steel,8);
+    const hub=[1.33,1.83,2.87],axis=norm([.02,.88,.62]),at=t=>add(hub,mul(axis,t));
+    const dish=stage===1?.24:radio?.39:.33;
+    tube(hub,at(.14),.09,dish,'#8f979b',16,false);
+    tube(at(.14),at(.17),dish,dish,'#e3ded0',16,false);
+    tube(at(.17),at(.04),dish,.055,'#c7c7bf',16,false);
+    beam(hub,at(.31),.026,steel,8);
+    ellipsoid(...at(.32),.052,.052,.052,steel,8,4);
+    if(radio){
+      for(const [x,y,h] of [[2,1.24,.85],[2.08,1.5,.61]]){
+        cyl(x,y,2.42,.066,h,steel,8,.033);
+        cyl(x,y,2.52,.103,.21,'#7f8b90',8);
+        ellipsoid(x,y,2.42+h,.066,.066,.09,'#b9c4c8',8,4);
+      }
+    }
+    cyl(1.28,1.22,2.52,.04,1.6,'#ad7741',8,.026);
+    ellipsoid(1.28,1.22,4.13,.082,.082,.09,'#f0bc57',8,4);
+    const pennant=(t,lower)=>[1.28+.86*t,1.22-.64*t+.07*Math.sin(6*t),4.04-.17*t+.077*Math.sin(6*t+.6)-(lower?.47-.41*t:0)];
+    for(let i=0;i<8;i++){
+      const a=i/8,b=(i+1)/8;
+      face([pennant(a,0),pennant(b,0),pennant(b,1),pennant(a,1)],tint(team,1+.15*Math.cos(6*a)));
+    }
+    if(fortified){
+      crate(2.26,1.4,0,.48);crate(2.21,1.91,0,.47);crate(2.23,1.67,.48,.41);
+    }
+    // Staggered sandbag arcs leave the landing steps clear.
+    for(let i=0;i<(fortified?14:5);i++){
+      const a=.98-i*.33,tangent=[-Math.sin(a),Math.cos(a),.06*Math.sin(i*3)],p=rim(a,1.35+.04*Math.sin(i*4),.12);
+      const bag=t=>add(p,mul(tangent,t));
+      const cloth=tint('#dcb477',.91+.15*rnd(i));
+      tube(bag(-.143),bag(.143),.16,.16,cloth,8);
+      for(const s of [-1,1])tube(bag(.143*s),bag(.221*s),.16,.085,tint(cloth,.88),8);
+    }
+    return F;
+  }
   if(type==='hq'){headquartersProgression();return F;}
   if(type==='lumber'){sawmillProgression();return F;}
 
@@ -6604,7 +6508,7 @@ function buildingMesh(type, level = 1, options = {}) {
     case 'armycamp': armyCamp(); return finishedBuilding();
     case 'radar': radarStation(); return F;
     case 'sculptor': statueWorkshop(false); return F;
-    case 'statuestorage': statueWorkshop(true); return F;
+    case 'statuestorage': statueWorkshop(true); return compactStorage();
     case 'earthstatue': case 'waterstatue': case 'firestatue': case 'airstatue': elementalStatue(types[type].statueElement); return F;
     case 'forge': foundry(); return finishedBuilding();
     case 'cannon': cannonProgression(); return F;
@@ -6617,10 +6521,10 @@ function buildingMesh(type, level = 1, options = {}) {
     case 'antitankmine': antiTankMine(); return F;
     case 'empmine': empMine(); return F;
     case 'wall': wallProgression(); return F;
-    case 'goldstorage': goldStorageProgression(); return F;
-    case 'woodstorage': woodStorageProgression(); return F;
-    case 'stonestorage': stoneStorageProgression(); return F;
-    case 'ironstorage': ironStorageProgression(); return F;
+    case 'goldstorage': goldStorageProgression(); return compactStorage();
+    case 'woodstorage': woodStorageProgression(); return compactStorage();
+    case 'stonestorage': stoneStorageProgression(); return compactStorage();
+    case 'ironstorage': ironStorageProgression(); return compactStorage();
     case 'bunker': resourceBunker(); return F;
     case 'market': market(); return finishedBuilding();
     case 'builderhut': buildersLodge(); return finishedBuilding();

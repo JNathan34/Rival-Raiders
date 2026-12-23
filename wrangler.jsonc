@@ -4,6 +4,7 @@
   "main": "multiplayer/worker.mjs",
   "compatibility_date": "2026-12-10",
   "workers_dev": true,
+  "triggers": { "crons": ["* * * * *"] },
   "routes": [{ "pattern": "rivalraiders.plexpoint.uk", "custom_domain": true }],
   "assets": {
     "directory": "./dist",

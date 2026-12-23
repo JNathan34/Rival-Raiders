@@ -22,10 +22,16 @@
 .chart-open { visibility: hidden; }
 #chartSea, #chartCanvas, .chart-pins { position: absolute; inset: 0; width: 100%; height: 100%; }
 #chartSea { pointer-events: none; }
+.chart-friend-scout { background: transparent; }
+.chart-friend-scout #chartSea { visibility: hidden; }
 #chartCanvas { touch-action: none; cursor: grab; }
 #chartCanvas:active { cursor: grabbing; }
 #chartCanvas:focus-visible { outline-offset: -5px; }
-.chart-pins { pointer-events: none; }
+.chart-pins {
+  pointer-events: none;
+  /* Keep chart artwork near a fixed screen size without shrinking interaction targets. */
+  --map-px: calc(1px / max(.9, var(--ui-zoom, .9)));
+}
 .chart-pin {
   --pin-light: #67b7b4;
   --pin-color: #216666;
@@ -40,129 +46,241 @@
   border-radius: 22px;
   transform: translate(-50%, -50%);
   pointer-events: auto;
+  touch-action: none;
+  user-select: none;
   background: transparent;
   color: #fff9df;
-  font: 900 clamp(11px, calc(1.05 * var(--game-vw)), 15px)/1.15 var(--game-font);
+  font: 800 calc(11 * var(--map-px))/1.15 var(--game-font);
   white-space: nowrap;
   cursor: pointer;
 }
 .chart-pin[hidden] { display: none; }
+.chart-pin img { -webkit-user-drag: none; pointer-events: none; }
+.chart-pin:not([data-kind="fog"]) .chart-pin-name {
+  transform: translateX(-50%) scale(var(--marker-scale,1));
+  transform-origin: top center;
+}
+.chart-pin:is([data-kind="ai"],[data-kind="resource"],[data-kind="home"],[data-kind="rival"]) .chart-pin-icon {
+  transform: translateX(-50%) scale(var(--marker-scale,1));
+  transform-origin: bottom center;
+}
+.chart-pin.chart-chest {
+  display: grid; place-items: center; z-index: 1;
+  width:52px; height:52px; border-radius:15px;
+  -webkit-tap-highlight-color: transparent;
+}
+.chart-chest .fi-icon {
+  width: clamp(24px, calc(28 * var(--map-px) * var(--marker-scale,1)), 37px); height: auto;
+  filter: drop-shadow(0 2px 2px #152b37a8);
+}
+.chart-chest:focus-visible { outline: 2px solid #fff2be; outline-offset: -3px; }
+.chart-chest-feedback {
+  position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none;
+}
+.chart-chest-opening {
+  animation: chart-chest-fade 1200ms ease-out both;
+}
+.chart-chest-opening > svg {
+  position: absolute; width: clamp(34px, calc(48px * var(--chart-zoom, 1)), 48px); height: auto;
+  transform: translate(-50%, -50%); filter: drop-shadow(0 2px 2px #182e359c);
+}
+.chart-chest-opening .chart-treasure-lid {
+  transform-box:fill-box; transform-origin:50% 95%;
+  animation:chart-treasure-flip 510ms ease-out 90ms both;
+}
+@keyframes chart-treasure-flip {
+  0% { transform:none; }
+  70%, 100% { transform:translateY(-21%) scaleY(-.58); }
+}
+.chart-chest-spark {
+  position: absolute; width: 50px; height: 50px; left: -25px; top: -29px;
+  background: radial-gradient(circle, #fff5c7 0, #ffda6e9c 24%, #ffae3a42 52%, transparent 70%);
+  animation: gift-chest-glow 560ms 200ms ease-out both;
+}
+.chart-chest-reward {
+  position: absolute; bottom: 24px; left: 0; display: flex; align-items: center; gap: 3px;
+  translate: -50% 0; padding: 3px 7px;
+  border: 2px solid var(--frame); border-radius: 10px; background: var(--cream-surface);
+  color: var(--ink); font: 950 16px/1 var(--game-font); box-shadow: var(--control-shadow);
+}
+.chart-chest-opening .chart-chest-reward { animation: gift-loot-reveal 220ms 260ms ease-out both; }
+@keyframes chart-chest-fade { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
 .chart-pin:enabled:is(:hover,:active) { scale: none; filter: none; }
 .chart-pin[aria-pressed="true"], .chart-pin:focus-visible { z-index: 2; }
 .chart-pin[data-kind="home"] { --pin-light: #5fc6e2; --pin-color: #1f6d9f; --pin-rim: #173c65; }
 .chart-pin[data-kind="ai"] { --pin-light: #e17e68; --pin-color: #963b41; --pin-rim: #532839; }
-.chart-pin[data-kind="camp"] { --pin-light: #83c8a6; --pin-color: #28755f; --pin-rim: #173f37; }
-.chart-pin[data-kind="resource"] { --pin-light: #91a8d0; --pin-color: #486386; --pin-rim: #2d3b5e; }
+.chart-pin[data-kind="rival"] .crest-face .player-avatar {
+  width: 100%; height: 100%; border: 0; background: transparent;
+}
+.scout-actions [data-chart-action="practice"], .scout-actions [data-chart-action="checkRival"] {
+  min-height: max(var(--tap, 0px), 46px); pointer-events: auto;
+}
+.chart-pin:is([data-kind="camp"],[data-kind="village"],[data-kind="resource"],[data-kind="ai"],[data-kind="home"]) {
+  width: max(44px, calc(2.16 * var(--island-radius) * var(--chart-zoom, 1)));
+  height: max(44px, calc(2.48 * var(--island-span) * var(--chart-zoom, 1)));
+  border-radius: 50%;
+  touch-action: none;
+}
+.chart-pin[data-kind="village"][aria-pressed="true"] .chart-pin-name {
+  color: #ffe89f;
+}
+.chart-pin:is([data-kind="resource"],[data-kind="rival"]) { --pin-light: #91a8d0; --pin-color: #486386; --pin-rim: #2d3b5e; }
+.chart-pin[data-resource="wood"] { --pin-light: #c9a676; --pin-color: #82593a; --pin-rim: #57381f; }
+.chart-pin[data-resource="iron"] { --pin-light: #8ca2ab; --pin-color: #475a64; --pin-rim: #263d48; }
 .chart-pin-icon {
   position: absolute;
   left: 50%;
   bottom: calc(50% + max(9px, var(--island-span) * var(--chart-zoom, 1) * .78));
   display: grid;
-  width: 31px;
-  height: 31px;
+  width: 25px;
+  height: 25px;
   place-items: center;
   border: 2px solid var(--pin-rim);
-  border-radius: 11px 11px 11px 4px;
+  border-radius: 50%;
   background: linear-gradient(155deg, var(--pin-light), var(--pin-color) 76%);
   box-shadow: inset 0 1px 0 #fff8, 0 2px 0 #15304799, 0 3px 5px #12324b5c;
   transform: translateX(-50%);
   transition: border-color .15s ease;
 }
+/* Keep the resource badge and its level clear of the outpost pennant. */
+.chart-pin:is([data-kind="resource"],[data-kind="rival"]) .chart-pin-icon {
+  bottom: calc(50% + 6px + (38px + var(--island-span) * .16) * var(--chart-zoom, 1));
+}
+.chart-pin:is([data-kind="ai"],[data-kind="resource"],[data-kind="rival"]) .chart-pin-icon {
+  width: calc(29 * var(--map-px));
+  height: calc(29 * var(--map-px));
+  box-sizing: border-box;
+}
+.chart-pin:is([data-kind="resource"],[data-kind="rival"]) { --ownership-outline: #f16b62; }
+.chart-pin[data-kind="resource"][data-owned="true"] { --ownership-outline: #50aaff; }
+.chart-pin:is([data-kind="resource"],[data-kind="rival"]) .chart-pin-icon {
+  outline: calc(2 * var(--map-px)) solid var(--ownership-outline);
+  outline-offset: 0;
+}
 .chart-pin[data-kind="ai"] .chart-pin-icon {
-  border-radius: 50%;
+  font-size: calc(13 * var(--map-px));
   color: #fff7e1;
   text-shadow: 0 1px 2px #481522;
 }
 .chart-pin[data-kind="home"] .chart-pin-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px 14px 14px 6px;
+  width: calc(38 * var(--map-px));
+  height: calc(38 * var(--map-px));
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+.chart-pin[data-kind="resource"] .fi-icon { width: 75%; height: 75%; }
+.chart-pin:is([data-kind="resource"],[data-kind="rival"]) .chart-home-level { min-width: calc(13 * var(--map-px)); height: calc(13 * var(--map-px)); border-radius:50%; font-size: calc(9 * var(--map-px)); }
+.chart-pin .crest-face {
+  display:grid; place-items:center; width:100%; height:100%; overflow:hidden;
+  background:linear-gradient(var(--crest-lit),var(--crest-shade)); border-radius:50%;
+}
+.chart-pin .crest-face .fi-icon { width:84%; height:84%; }
+.chart-pin .crest-face .player-avatar { border-radius:50%; }
+.chart-pin[data-kind="home"] .chart-home-level {
+  border-radius:50%;
 }
 .chart-home-level {
   position: absolute;
   inset: auto -7px -4px auto;
   display: grid;
-  min-width: 18px;
-  height: 18px;
+  min-width: calc(14 * var(--map-px));
+  height: calc(14 * var(--map-px));
   place-items: center;
   padding-inline: 3px;
   border: 1px solid #88dcea;
   border-radius: 8px;
   background: #173e61;
   color: #fff9df;
-  font-size: 10px;
+  font-size: calc(9 * var(--map-px));
 }
 .chart-pin-name {
   position: absolute;
   top: calc(50% + max(10px, var(--island-span) * var(--chart-zoom, 1) * .91));
   left: 50%;
   transform: translateX(-50%);
+  font-weight: 750;
   paint-order: stroke fill;
-  -webkit-text-stroke: 2.5px #14334b;
-  text-shadow: 0 2px 2px #0e294b;
+  -webkit-text-stroke: calc(1.25 * var(--map-px)) #14334b;
+  text-shadow: 0 1px 2px #0e294b;
+}
+.chart-pin:not([data-kind="fog"]) .chart-pin-name {
+  max-width: calc(106 * var(--map-px)); overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+.chart-pin:not([data-kind="fog"]):is([aria-pressed="true"],:focus-visible) .chart-pin-name {
+  max-width: none; font-size: calc(12 * var(--map-px)); color: #fff2c5;
+}
+.chart-pin.chart-label-crowded:not([aria-pressed="true"]):not(:focus-visible) .chart-pin-name {
+  visibility: hidden;
 }
 .chart-pin[aria-pressed="true"] .chart-pin-icon,
 .chart-pin:focus-visible .chart-pin-icon { border-color: #ffe29d; }
 @media (hover: hover) and (pointer: fine) {
   .chart-pin:enabled:hover { z-index: 2; }
   .chart-pin:hover .chart-pin-icon { border-color: #ffe29d; }
-  .chart-pin[data-kind="fog"]:hover { background: #fff1d8; }
+  .chart-pin.chart-label-crowded:hover .chart-pin-name { visibility: visible; }
 }
 .chart-pin[data-kind="fog"] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
+  display: grid;
+  place-items: center;
   width: max-content;
+  min-width: max(44px, calc(44px / max(.5, var(--ui-zoom, 1))));
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid #b0c4d0;
-  border-radius: 14px;
-  background: #fffefaed;
   color: #28475e;
-  box-shadow: 0 2px 5px #34506c26;
 }
 .chart-pin[data-kind="fog"][hidden] { display: none; }
-.chart-pin[data-kind="fog"][aria-pressed="true"],
-.chart-pin[data-kind="fog"]:focus-visible { border-color: #3b6b82; }
-.chart-pin[data-kind="fog"] .chart-pin-icon,
-.chart-pin[data-kind="fog"] .chart-pin-name {
-  position: static;
-  transform: none;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
+.chart-fog-price {
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px 8px; min-height: 22px; box-sizing: border-box;
+  border: 1px solid #a0b6c4; border-radius: 7px;
+  background: #fffaf0ee; white-space: nowrap;
+  font: 800 calc(11 * var(--map-px))/1 var(--game-font);
+  transform: scale(max(.87, var(--marker-scale, 1)));
 }
-.chart-pin[data-kind="fog"] .chart-pin-icon {
-  width: auto;
-  height: auto;
-  border: 0;
-  background: none;
-  box-shadow: none;
+.chart-fog-price .fi-icon { width: calc(13 * var(--map-px)); height: calc(13 * var(--map-px)); }
+.chart-pin[data-kind="fog"]:is([aria-pressed="true"],:focus-visible,:hover) .chart-fog-price {
+  border-color: #476681; background: #fff1d8;
 }
-
+.chart-radar-label {
+  position: absolute; top: 0; left: 0;
+  transform: translate(-50%, -50%) scale(max(.87, var(--marker-scale, 1)));
+  pointer-events: none; user-select: none; white-space: nowrap;
+  color: #34566c; text-shadow: 0 1px 2px #fff;
+  font: 800 calc(10 * var(--map-px))/1.12 var(--game-font);
+}
+.chart-pins-distant .chart-radar-label,
+.chart-pins-distant .chart-pin:not([data-kind="home"]) { display: none; }
 
 .chart-head {
   pointer-events: none;
   position: absolute;
   z-index: 3;
-  top: max(14px, var(--safe-edge-top));
-  left: max(16px, var(--safe-edge-left));
-  right: max(16px, var(--safe-edge-right));
+  top: var(--safe-top, max(14px, var(--safe-edge-top)));
+  left: var(--safe-left, max(16px, var(--safe-edge-left)));
+  right: var(--safe-right, max(16px, var(--safe-edge-right)));
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 .chart-heading {
-  background: #102d44ed;
-  color: #fff3d6;
-  box-shadow: 0 3px 0 #081f35, inset 0 1px 0 #e3d4a955;
-  border: 1px solid #dec28c85;
-  border-radius: 14px;
+  max-width: min(42%, 360px);
+  color: white;
+  text-shadow: var(--hud-outline);
+  pointer-events: none;
+  overflow-wrap: anywhere;
 }
-.chart-heading { max-width: 42%; padding: 9px 17px 10px; }
-.chart-heading h1 { font: 1000 clamp(21px, calc(3.3 * var(--game-vw)), 38px)/1 var(--game-font); letter-spacing: -.025em; }
-.chart-heading p { color: #b7d6da; font-size: clamp(11px, calc(1 * var(--game-vw)), 14px); font-weight: 800; margin-top: 5px; }
+.chart-heading h1 {
+  font: 1000 clamp(17px, 1.8cqw, 23px)/1.08 var(--game-font);
+  letter-spacing: -.025em;
+}
+.chart-heading p {
+  color: var(--muted);
+  font-size: var(--mobile-copy, clamp(13px, calc(1.1 * var(--game-vw)), 16px));
+  font-weight: 800;
+  line-height: 1.25;
+  margin-top: 4px;
+}
 .chart-controls { z-index: 4; }
 .chart-dismiss {
   display: grid;
@@ -208,7 +326,8 @@
 }
 .chart-amount { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .chart-rewards .chart-amount { min-width: 83px; }
-.chart-actions,.chart-move { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 13px; }
+.chart-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 13px; }
+.chart-actions .ui-button[data-chart-action="testHome"] { flex-basis: 100%; }
 .chart-actions .ui-button { min-height: 44px; flex: 1 0 auto; justify-content: center; font-size: 15px; }
 .chart-details.chart-island-card {
   --card-surface: #fff6e6;
@@ -221,7 +340,18 @@
   background: var(--card-surface);
   box-shadow: 0 3px 0 #17344a, 0 8px 20px #102f4160;
 }
-.chart-details.chart-raid-card { width: min(244px, calc(100% - 28px)); }
+.chart-details.chart-raid-card { width: min(208px, calc(100% - 28px)); }
+.chart-details.chart-explore-card { width: min(148px, calc(100% - 28px)); }
+.chart-details.chart-owned-resource-card { width: min(250px, calc(100% - 28px)); }
+.chart-owned-resource-card .chart-card-content { padding: 7px 8px; }
+.chart-owned-resource-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.chart-owned-production { display: grid; min-width: 0; justify-items: start; gap: 1px; font-size: 13px; font-weight: 850; line-height: 1.1; }
+.chart-owned-production .chart-amount { font-size: 16px; }
+.chart-owned-production .fi-icon { width: 20px; height: 20px; }
+.chart-owned-boat { padding: 2px 0; border: 0; background: transparent; color: #18546a; font: inherit; text-decoration: underline; cursor: pointer; }
+.chart-owned-boat:disabled { color: #596775; cursor: default; text-decoration: none; }
+.chart-owned-resource-row .chart-actions { margin: 0; gap: 0; }
+.chart-owned-resource-row .chart-actions .ui-button { min-height: max(38px, var(--tap, 0px)); padding: 4px 8px; white-space: nowrap; font-size: 14px; }
 .chart-details.chart-card-offscreen { visibility: hidden; pointer-events: none; }
 .chart-card-content {
   position: relative;
@@ -257,21 +387,36 @@
 .chart-island-card .chart-detail-head { align-items: center; }
 .chart-island-card .chart-detail-head h2 { font-size: clamp(18px, calc(2.5 * var(--game-vw)), 25px); }
 .chart-island-card .chart-dismiss { width: 44px; height: 44px; margin: 0; }
-.chart-raid-card .chart-card-content { padding: 9px 10px 11px; }
+.chart-explore-card .chart-card-content { padding: 7px 8px 9px; }
+.chart-explore-card .chart-actions { margin: 0; }
+.chart-explore-card .chart-actions .ui-button {
+  display: grid;
+  justify-items: center;
+  min-height: max(54px, calc(44px / var(--ui-zoom, 1)));
+  gap: 3px;
+  padding: 5px 9px;
+  font-size: 16px;
+  line-height: 1.05;
+}
+.chart-explore-card .chart-amount { font-size: 14px; }
+.chart-explore-card .chart-amount .fi-icon { width: 17px; height: 17px; }
+.chart-raid-card .chart-card-content { padding: 6px 7px 8px; }
 .chart-raid-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px; }
 .chart-raid-grid .chart-reward-title { margin-top: 0; font-size: 14px; }
 .chart-raid-reward-list { display: grid; gap: 3px; padding: 0; margin: 5px 0 0; list-style: none; font-size: 13px; }
 .chart-raid-reward-list .chart-amount .fi-icon { width: 18px; height: 18px; }
-.chart-raid-grid .chart-actions { flex-direction: column; flex-wrap: nowrap; align-self: start; gap: 9px; margin-top: 0; }
+.chart-raid-grid .chart-actions { flex-direction: column; flex-wrap: nowrap; align-self: start; gap: 6px; margin-top: 0; }
 .chart-raid-grid .chart-actions .ui-button {
-  min-width: 0; width: 100%; min-height: max(44px, calc(44px / var(--ui-zoom, 1)));
-  gap: 5px; padding: 4px 6px; font-size: 13px;
+  min-width: 0; width: 100%; min-height: var(--tap,36px);
+  gap: 3px; padding: 3px 4px; font-size: 12px;
 }
-.chart-raid-grid .chart-actions [data-chart-action="attack"] { flex-wrap: wrap; }
+.chart-raid-grid .chart-actions :is([data-chart-action="attack"],[data-chart-action="launchRival"]) { flex-wrap: wrap; }
+.chart-rival-card .chart-rival-name { margin:0 0 5px; font-size:14px; line-height:1.12; overflow-wrap:anywhere; }
+.chart-rival-card .chart-detail-copy { margin-top:6px; font-size:12px; }
+.chart-rival-card .chart-detail-head h2 { font-size:16px; overflow-wrap:anywhere; }
 .chart-raid-grid .chart-actions .fi-icon { width: 16px; height: 16px; }
-.chart-scouting .chart-heading { max-width: min(68%, 360px); }
-.chart-scouting .chart-heading h1 { font-size: clamp(20px, 3.2cqw, 34px); }
-.scout-rewards { display: grid; gap: 4px; padding-top: 7px; margin-top: 7px; border-top: 1px solid #dec28c66; font-size: 12px; }
+.chart-scouting .chart-heading { max-width: min(42%, 320px); }
+.scout-rewards { margin-top: 8px; }
 .scout-rewards > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .scout-rewards .fi-icon { width: 18px; height: 18px; }
 .scout-hud {
@@ -283,30 +428,21 @@
   z-index: 3;
   pointer-events: none;
 }
-.scout-stats {
-  --scout-card-width: min(212px, calc(100% - var(--scout-inset-left) - var(--scout-inset-right)));
+.building-label {
   position: absolute;
-  left: clamp(calc(var(--scout-inset-left) + var(--scout-card-width) / 2), var(--scout-x, 50%), calc(100% - var(--scout-inset-right) - var(--scout-card-width) / 2));
-  top: clamp(max(12px, var(--safe-top, var(--safe-edge-top))), var(--scout-y, 40%),
-    calc(100% - var(--scout-inset-bottom) - var(--scout-footer-height, 106px) - 12px - var(--scout-stats-height, 90px)));
-  width: var(--scout-card-width);
-  padding: 9px 11px 10px;
-  transform: translateX(-50%);
-  border: 1px solid #dec28caa;
-  border-radius: 12px;
-  background: #102d44f7;
-  color: #fff3d6;
-  box-shadow: 0 3px 0 #081f35, 0 8px 16px #0b2a4266;
-  font-size: 13px;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  width: max-content;
+  pointer-events: none;
+  color: #fffdf4;
+  text-align: center;
+  font: 950 clamp(15px, calc(1.55 * var(--game-vw)), 22px)/1.1 var(--game-font);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #10293e;
+  text-shadow: 0 2px 2px #0e294b;
 }
-.scout-stats-offscreen { visibility: hidden; }
-.scout-building-level { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; }
-.scout-building-level strong { font-size: 15px; line-height: 1.15; }
-.scout-building-level span { white-space: nowrap; color: #f3ce82; font-weight: 850; }
-.scout-stats dl { display: grid; gap: 3px; padding-top: 6px; margin: 6px 0 0; border-top: 1px solid #dec28c66; }
-.scout-stats dl div { display: flex; justify-content: space-between; gap: 8px; }
-.scout-stats dt { color: #c8dfe1; }
-.scout-stats dd { margin: 0; font-weight: 900; font-variant-numeric: tabular-nums; }
+.building-label strong, .building-label span { display: block; font-weight: inherit; }
+.building-label span { font-size: .86em; }
 .scout-footer {
   position: absolute;
   inset: auto var(--scout-inset-right) var(--scout-inset-bottom) var(--scout-inset-left);
@@ -317,14 +453,16 @@
 }
 .scout-troops { justify-self: start; max-width: 100%; color: #fff3d6; }
 .scout-troops h2, .scout-troops p {
-  width: fit-content; padding: 4px 9px; border-radius: 6px; background: #102d44ed;
-  font-size: clamp(16px, 1.55cqw, 20px);
+  width: fit-content; padding: 0; background: none; color: white;
+  font: 1000 clamp(15px, 1.35cqw, 18px)/1.15 var(--game-font);
+  paint-order: stroke fill; -webkit-text-stroke: 3px #101820;
+  text-shadow: 0 2px 2px #101820;
 }
-.scout-troops p { margin-top: 3px; color: #c8dfe1; }
-.scout-troops ul { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 7px 0 0; list-style: none; }
+.scout-troops p { margin-top: 3px; font-size: 14px; }
+.scout-troops ul { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; margin: 6px 0 0; list-style: none; }
 .scout-troops li {
   position: relative;
-  width: clamp(58px, calc(6.5 * var(--game-vw)), 88px);
+  width: clamp(32px, 4cqw, 44px);
   aspect-ratio: 1;
   border: 2px solid #345469;
   border-radius: 9px;
@@ -336,17 +474,18 @@
   position: absolute;
   top: -3px;
   right: -3px;
-  min-width: 24px;
-  padding: 0 4px;
+  min-width: 16px;
+  padding: 0 2px;
   border: 1px solid #dec28c;
   border-radius: 5px;
   background: #102d44;
   text-align: center;
-  font-size: clamp(16px, 1.65cqw, 21px);
+  font-size: clamp(12px, 1.25cqw, 14px);
+  line-height: 1.15;
 }
 .scout-command { grid-column: 2; display: grid; justify-items: end; gap: 6px; }
 .scout-blocker { max-width: min(250px, 52cqw); padding: 4px 8px; border-radius: 6px; background: #102d44f7; color: #fff3d6; font-size: 12px; text-align: right; }
-.scout-buttons, .scout-actions, .scout-actions .chart-move { display: flex; flex-wrap: wrap; align-items: end; justify-content: flex-end; gap: 8px; }
+.scout-buttons, .scout-actions { display: flex; flex-wrap: wrap; align-items: end; justify-content: flex-end; gap: 8px; }
 .scout-buttons .ui-button { min-width: max(44px, calc(44px / var(--ui-zoom, .9))); min-height: max(44px, calc(44px / var(--ui-zoom, .9))); padding: 6px 11px; pointer-events: auto; }
 .scout-buttons { gap: max(9px, calc(8px / var(--ui-zoom, .9))); }
 .scout-buttons .map-action { pointer-events: auto; }
@@ -360,8 +499,13 @@
   width: clamp(16px, calc(var(--dock-height) * .28), 23px);
   height: clamp(16px, calc(var(--dock-height) * .28), 23px);
 }
-.scout-actions .chart-move { order: -1; }
-.scout-actions .chart-move button { padding-inline: 4px; }
+#outpostActions {
+  pointer-events: auto;
+  --spot-size: clamp(48px, calc(5 * var(--game-vw)), 64px);
+  --spot-icon: calc(var(--spot-size) * .57);
+}
+#outpostActions .spot-cost { white-space: nowrap; }
+#outpostActions .storage-full { background: #ffc2ae; }
 @container game-viewport (max-width: 539px) {
   .scout-hud {
     --scout-inset-left: max(9px, var(--safe-left, var(--safe-edge-left)));
@@ -373,11 +517,23 @@
   .scout-footer:has(.scout-troops:not([hidden])) .scout-command { grid-column: 1; justify-self: end; }
 }
 @container game-viewport (max-width: 679px) {
-  .chart-head { top: max(9px,var(--safe-edge-top)); left: 9px; right: 9px; gap: 6px; }
-  .chart-heading { padding: 9px 11px; }
-  .chart-pin-icon { width: 25px; height: 25px; border-radius: 9px 9px 9px 4px; }
-  .chart-pin-icon .fi-icon { width: 17px; height: 17px; }
+  .chart-head {
+    top: var(--safe-top, max(9px, var(--safe-edge-top)));
+    left: var(--safe-left, max(9px, var(--safe-edge-left)));
+    right: var(--safe-right, max(9px, var(--safe-edge-right)));
+    gap: 6px;
+  }
+  .scout-rewards { margin-top: 4px; }
   .chart-details { top: auto; left: 9px; bottom: calc(var(--hud-bottom) + var(--dock-height) + 9px); width: calc(100% - 18px); max-height: min(47%,310px); padding: 12px; }
   .chart-detail-copy { margin-top: 6px; }
   .chart-actions { margin-top: 9px; }
 }
+
+/* Resource-base editing uses the same bottom-right slot as the village Build control. */
+.chart-outpost-editing .scout-actions { align-items:center; }
+.outpost-edit-hint {
+  max-width:min(240px,42cqw); padding:4px 7px; border-radius:7px;
+  background:#102d44ed; color:#fff3d6; font-size:12px; line-height:1.2;
+}
+
+#outpostEditDock .dock-button { pointer-events:auto; }

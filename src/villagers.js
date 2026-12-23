@@ -1,5 +1,6 @@
 // Residents live and work in the current village layout.
 const villageDirections=[[1,0],[0,1],[-1,0],[0,-1]];
+const residentHabits=[['wave',1250,.43],['stretch',1450,.49],['lookAround',1850,.40],['inspect',1600,.46]];
 let villagePlanState=null,villagePlanRevision=-1,villagePlans=[];
 let villageClock=0,villageLastFrame;
 
@@ -15,17 +16,38 @@ function villageWalkMap(){
 
 function findVillageWalk(map,start,goal){
   if(!map[start]||!map[goal])return null;
-  const costs=new Int16Array(map.length),cameFrom=new Int16Array(map.length);
-  costs.fill(32767);cameFrom.fill(-1);costs[start]=0;
+  const costs=new Int32Array(map.length),cameFrom=new Int16Array(map.length);
+  costs.fill(0x7fffffff);cameFrom.fill(-1);costs[start]=0;
   const targetX=goal%N,targetY=Math.floor(goal/N);
-  const priority=cell=>costs[cell]+Math.abs(cell%N-targetX)+Math.abs(Math.floor(cell/N)-targetY);
-  const open=[start],queued=new Uint8Array(map.length);
-  queued[start]=1;
+  const priority=(cell,cost)=>cost+Math.abs(cell%N-targetX)+Math.abs(Math.floor(cell/N)-targetY);
+  const open=[];
+  function push(cell,cost){
+    const entry={cell,cost,rank:priority(cell,cost)};
+    let i=open.length;open.push(entry);
+    while(i>0){
+      const parent=(i-1)>>1;
+      if(open[parent].rank<=entry.rank)break;
+      open[i]=open[parent];i=parent;
+    }
+    open[i]=entry;
+  }
+  function pop(){
+    const entry=open[0],last=open.pop();
+    if(!open.length)return entry;
+    let i=0;
+    while(i*2+1<open.length){
+      let child=i*2+1;
+      if(child+1<open.length&&open[child+1].rank<open[child].rank)child++;
+      if(open[child].rank>=last.rank)break;
+      open[i]=open[child];i=child;
+    }
+    open[i]=last;
+    return entry;
+  }
+  push(start,0);
   while(open.length){
-    let best=0;
-    for(let i=1;i<open.length;i++)if(priority(open[i])<priority(open[best]))best=i;
-    const cell=open[best];
-    open[best]=open.at(-1);open.pop();queued[cell]=0;
+    const {cell,cost}=pop();
+    if(cost!==costs[cell])continue;
     if(cell===goal){
       const path=[];
       for(let here=cell;here!==-1;here=cameFrom[here])path.push(here);
@@ -36,10 +58,11 @@ function findVillageWalk(map,start,goal){
       const nextX=x+dx,nextY=y+dy;
       if(nextX<0||nextX>=N||nextY<0||nextY>=N)continue;
       const next=nextY*N+nextX;
-      if(!map[next]||costs[cell]+map[next]>=costs[next])continue;
-      costs[next]=costs[cell]+map[next];
-      cameFrom[next]=cell;
-      if(!queued[next]){open.push(next);queued[next]=1;}
+      if(!map[next])continue;
+      // Prefer roads strongly, but keep short grass connections for doors and gaps.
+      const nextCost=cost+(map[next]===1?1:8);
+      if(nextCost>=costs[next])continue;
+      costs[next]=nextCost;cameFrom[next]=cell;push(next,nextCost);
     }
   }
   return null;
@@ -48,21 +71,28 @@ function findVillageWalk(map,start,goal){
 function villageStop(building,map,kind){
   const {id,x,y,l,type}=building,size=types[type].size,role=villageJobRoles[type];
   const home=kind==='home';
-  const [offsetX,offsetY,deck]=home?cottageDoorway(l):[size*.53,size,.032];
+  const [offsetX,offsetY,deck]=home?buildingVisualPoint(type,cottageDoorway(l)):[size*.53,size,.032];
   const frontCell=(y+size)*N+Math.floor(x+offsetX);
+  const workPosition=(dx,dy,dz)=>{
+    const [px,py,pz]=buildingVisualPoint(type,[dx,dy,dz]);
+    return [x+px,y+py,pz];
+  };
   let worksite,workSpot;
   if(kind==='work'&&role==='farmer'){
     const initialField=buildingModelLevel(type,l)<4;
-    const row=x+(initialField?1.09:.96);
-    workSpot=[row,y+1.78,.057,1];
-    worksite={kind:'harvest',x:row,y:y+(initialField?1.43:1.51),z:.30,depth:x+y+size};
+    const row=initialField?1.09:.96;
+    workSpot=[...workPosition(row,1.78,.057),1];
+    const [px,py,pz]=workPosition(row,initialField?1.43:1.51,.30);
+    worksite={kind:'harvest',x:px,y:py,z:pz,depth:x+y+size};
   }else if(kind==='work'&&role==='woodworker'){
     const {position:[bladeX,bladeY,bladeZ]}=buildingRotorPivot(type,l);
-    workSpot=[x+bladeX,y+size-.05,0,1];
-    worksite={kind:bladeZ>.46?'feedHigh':'feed',x:x+bladeX,y:y+bladeY,z:bladeZ,depth:x+y+size,front:y+size};
+    workSpot=[...workPosition(bladeX,size-.05,0),1];
+    const [px,py,pz]=workPosition(bladeX,bladeY,bladeZ);
+    worksite={kind:bladeZ>.46?'feedHigh':'feed',x:px,y:py,z:pz,depth:x+y+size,front:y+size};
   }else if(kind==='work'&&role==='miner'){
-    workSpot=[x+offsetX,y+size-.02,0,1];
-    worksite={kind:'mining',x:x+offsetX,y:y+size-.24,z:.10,depth:x+y+size};
+    workSpot=[...workPosition(offsetX,size-.02,0),1];
+    const [px,py,pz]=workPosition(offsetX+.19,size-.54,.29);
+    worksite={kind:'mining',x:px,y:py,z:pz,depth:x+y+size};
   }
   if(y+size<N&&map[frontCell]){
     const entrance=[x+offsetX,y+size+.28,0,1];
@@ -93,8 +123,9 @@ function villageStop(building,map,kind){
   return null;
 }
 
-function makeVillageOuting(walkBetween,start,visits,role,seed,outing){
-  const speed=.39+rand(seed,143,31)*.15;
+function makeVillageOuting(walkBetween,start,visits,role,seed,outing,variant){
+  const habit=role==='resident'?residentHabits[variant]:null;
+  const speed=habit?habit[2]+(rand(seed,143,31)-.5)*.05:.39+rand(seed,143,31)*.15;
   const laneX=(rand(seed,638,19)-.5)*.25,laneY=(rand(seed,631,29)-.5)*.25;
   const legs=[];
   let duration=0,distanceWalked=0,from=start;
@@ -124,7 +155,7 @@ function makeVillageOuting(walkBetween,start,visits,role,seed,outing){
     else if(to.kind==='delivery')append(spot,spot,2100+pause*850,'deliver',to.heading,0);
     else if(to.kind==='home')append(spot,spot,1800+pause*3100,'idle',to.heading,0);
     else{
-      if(role==='resident'&&pause>.53)append(spot,spot,1250,'wave',to.heading,0);
+      if(habit&&pause>.28)append(spot,spot,habit[1],habit[0],to.heading,0);
       append(spot,spot,1000+pause*1900,'idle',to.heading,0);
     }
     from=to;
@@ -132,11 +163,11 @@ function makeVillageOuting(walkBetween,start,visits,role,seed,outing){
   return {visits:visits.map(stop=>stop.id),legs,duration};
 }
 
-function makeVillageItinerary(walkBetween,home,trips,role,seed){
-  const outings=trips.map((visits,i)=>makeVillageOuting(walkBetween,home,[...visits,home],role,seed,i)).filter(Boolean);
+function makeVillageItinerary(walkBetween,home,trips,role,seed,variant=seed&1){
+  const outings=trips.map((visits,i)=>makeVillageOuting(walkBetween,home,[...visits,home],role,seed,i,variant)).filter(Boolean);
   if(!outings.length)return null;
   const duration=outings.reduce((time,outing)=>time+outing.duration,0);
-  return {role,start:home.id,outings,duration,variant:seed&1,size:.93+rand(seed,428,17)*.13,phase:rand(seed,183,987)*duration};
+  return {role,start:home.id,outings,duration,variant,size:.89+rand(seed,428,17)*.21,phase:rand(seed,183,987)*duration};
 }
 
 function buildVillageItineraries(){
@@ -152,7 +183,7 @@ function buildVillageItineraries(){
     return walked.get(key);
   }
   const buildings=worldBuildings().filter(b=>!b.stored&&(!b.buildEndsAt||b.upgradeTo));
-  const {residents}=populationInfo();
+  const residents=villagePopulation(buildings);
   const homes=buildings.filter(b=>b.type==='cottage').map(b=>villageStop(b,map,'home')).filter(Boolean);
   const hall=buildings.find(b=>b.type==='hq');
   const square=hall&&villageStop(hall,map,'plaza');
@@ -171,7 +202,7 @@ function buildVillageItineraries(){
     laneStops.push({id:'lane:'+cell,kind:'plaza',cell,approach:[[px+.5,py+.5,0,1]],heading:rand(px,py,337)*villagerTurn});
   }
 
-  for(const b of populationJobs(buildings.filter(b=>!b.buildEndsAt),residents)){
+  for(const b of populationJobs(buildings)){
     const role=villageJobRoles[b.type];
     const workplace=villageStop(b,map,'work');
     if(!workplace)continue;
@@ -182,7 +213,7 @@ function buildVillageItineraries(){
     const depots=buildings.filter(site=>types[site.type].stores?.includes(types[b.type].yield))
       .map(site=>villageStop(site,map,'delivery')).filter(Boolean);
     const distance=stop=>Math.abs(stop.cell%N-workplace.cell%N)+Math.abs(Math.floor(stop.cell/N)-Math.floor(workplace.cell/N));
-    const nearby=laneStops.slice().sort((a,b)=>distance(a)-distance(b)||rand(seed,a.cell,733)-rand(seed,b.cell,733));
+    const nearby=laneStops.slice().sort((a,b)=>map[a.cell]-map[b.cell]||distance(a)-distance(b)||rand(seed,a.cell,733)-rand(seed,b.cell,733));
     const candidates=[...depots,...plazaStops,...nearby];
     const deliverySpots=[];
     for(const stop of candidates){
@@ -204,7 +235,7 @@ function buildVillageItineraries(){
   const destinations=new Map();
   for(const home of starts){
     const seed=1024+(Number(home.id.slice(1))|0);
-    const lanes=laneStops.slice().sort((a,b)=>rand(seed,a.cell,733)-rand(seed,b.cell,733));
+    const lanes=laneStops.slice().sort((a,b)=>map[a.cell]-map[b.cell]||rand(seed,a.cell,733)-rand(seed,b.cell,733));
     const candidates=[...homes,...plazaStops,...lanes];
     const stops=[];
     for(const stop of candidates){
@@ -221,7 +252,7 @@ function buildVillageItineraries(){
     const stops=options.slice(offset).concat(options.slice(0,offset));
     const trips=[];
     for(let j=0;j<stops.length;j+=3)trips.push(stops.slice(j,j+3));
-    const plan=makeVillageItinerary(walkBetween,home,trips,'resident',seed);
+    const plan=makeVillageItinerary(walkBetween,home,trips,'resident',seed,i%residentHabits.length);
     if(plan)plans.push(plan);
     else break;
   }
@@ -229,10 +260,11 @@ function buildVillageItineraries(){
 }
 
 function villageItineraries(){
-  if(villagePlanState!==state||villagePlanRevision!==worldRevision){
-    if(villagePlanState!==state)villageClock=0;
+  const village=renderedVillage(),revision=friendScene?.revision??worldRevision;
+  if(villagePlanState!==village||villagePlanRevision!==revision){
+    if(villagePlanState!==village)villageClock=0;
     villagePlans=buildVillageItineraries();
-    villagePlanState=state;villagePlanRevision=worldRevision;
+    villagePlanState=village;villagePlanRevision=revision;
   }
   return villagePlans;
 }
@@ -255,11 +287,15 @@ function villagerPose(plan,now){
   const alpha=startAlpha+(endAlpha-startAlpha)*smoothStep(fade);
   const previous=outing.legs.at(index-1);
   const turn=(leg.heading-previous.heading+3*Math.PI)%villagerTurn-Math.PI;
-  const heading=previous.heading+turn*smoothStep(Math.min(1,(elapsed-leg.start)/230));
-  const workingBeat=leg.worksite?2400:leg.activity==='wave'?1250:leg.activity==='deliver'?leg.end-leg.start:1480;
+  const mining=leg.worksite?.kind==='mining',looking=leg.activity==='lookAround';
+  const idlePose=leg.activity==='idle'||looking||leg.activity==='inspect';
+  const heading=mining?miningHeading:previous.heading+turn*smoothStep(Math.min(1,(elapsed-leg.start)/230))+
+    (looking?Math.sin(t*villagerTurn)*.98:0);
+  const workingBeat=mining?miningCycleMs:leg.worksite?2400:leg.activity==='work'?1480:leg.end-leg.start;
   const beat=leg.walkDistance?(leg.distanceWalked+t*leg.walkDistance)/.54:(elapsed-leg.start)/workingBeat;
   const cycle=beat%1;
-  return {x,y,deck,alpha,heading,activity:leg.activity,frame:leg.activity==='idle'?0:Math.floor(cycle*villagerFrames),cycle,worksite:leg.worksite};
+  return {x,y,deck,alpha,heading,activity:looking?'idle':leg.activity,
+    frame:idlePose?0:Math.floor(cycle*(mining?miningFrames:villagerFrames)),cycle,worksite:leg.worksite};
 }
 
 function islandCharactersMove(){return ambientMotion&&!reducedMotion.matches;}
@@ -284,7 +320,7 @@ function millTimber(site,cycle,point){
 function villageWorkActor(site,cycle){
   const harvest=site.kind==='harvest',mining=site.kind==='mining';
   const timber=!harvest&&!mining&&cycle>=.26&&cycle<.875;
-  const contact=(cycle-(mining?.74:harvest?.35:.43))*2.4;
+  const contact=(cycle-(mining?miningImpactFrame/miningFrames:harvest?.35:.43))*(mining?miningCycleMs/1000:2.4);
   const duration=(harvest||mining)?.45:.92;
   if(!timber&&(contact<0||contact>duration))return null;
   const [x,y]=iso(site.x,site.y);
@@ -305,25 +341,29 @@ function villageWorkActor(site,cycle){
   }};
 }
 
-const quarryWorker={x:1.32,y:1.75,deck:.0375,heading:-Math.PI/2,size:1.05};
+const quarryWorker={x:1.32,y:1.75,deck:.0375,heading:miningHeading,size:1.05};
 
 function quarryWorkerPreview(){
   const {x,y,deck,heading,size}=quarryWorker;
+  const [px,py,pz]=buildingVisualPoint('quarry',[x,y,deck]);
   const direction=Math.round(heading*villagerDirections/villagerTurn);
   return villagerMesh('miner',0,direction,'mining',0).map(face=>({
-    ...face,p:face.p.map(([dx,dy,dz])=>[x+dx*size,y+dy*size,deck+dz*size])
+    ...face,p:face.p.map(([dx,dy,dz])=>[px+dx*size,py+dy*size,pz+dz*size])
   }));
 }
 
-function quarryWorkActors({x,y,l,z}){
+function quarryWorkActors({x,y,l,z,building}){
   if(l!==1||qualityMode==='low')return [];
-  const cycle=Math.min(1,(villageClock%3100)/2400);
+  const seed=Number(building?.id.slice(1))||0;
+  const cycle=(villageClock/miningCycleMs+rand(seed,21,17))%1;
   const animate=islandCharactersMove();
-  const frame=animate?Math.min(villagerFrames-1,Math.floor(cycle*villagerFrames)):0;
+  const frame=animate?Math.floor(cycle*miningFrames):0;
   const {x:offsetX,y:offsetY,deck,heading,size}=quarryWorker;
-  const [px,py]=iso(x+offsetX,y+offsetY);
-  const worker=villagerActor('miner',0,{heading,activity:'mining',frame},{x:px,y:py-deck*40,z:z+.06,size});
-  const chips=animate&&villageWorkActor({kind:'mining',x:x+1.39,y:y+1.25,z:.35,depth:z},cycle);
+  const [workerX,workerY,workerZ]=buildingVisualPoint('quarry',[offsetX,offsetY,deck]);
+  const [px,py]=iso(x+workerX,y+workerY);
+  const worker=villagerActor('miner',seed&1,{heading,activity:'mining',frame},{x:px,y:py-workerZ*40,z:z+.06,size});
+  const [chipX,chipY,chipZ]=buildingVisualPoint('quarry',[1.51,1.22,.34]);
+  const chips=animate&&villageWorkActor({kind:'mining',x:x+chipX,y:y+chipY,z:chipZ,depth:z},cycle);
   return chips?[chips,worker]:[worker];
 }
 

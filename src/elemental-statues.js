@@ -42,7 +42,7 @@ function normalizeElementalProgress(raw,buildings=[],now=Date.now()){
  return {stones,stored,craft,welcomed:raw?.welcomed===true,nextId:Math.max(0,...ids,Number.isSafeInteger(raw?.nextId)&&raw.nextId>0?raw.nextId-1:0)+1};
 }
 function completedStatueWorkshop(type){
- return state.buildings.find(b=>b.type===type&&(!b.buildEndsAt||b.upgradeTo));
+ return state.buildings.find(b=>b.type===type&&!b.stored&&(!b.buildEndsAt||b.upgradeTo));
 }
 function statueSlots(){const workshop=completedStatueWorkshop('sculptor');return workshop?workshop.l+2:0;}
 function statueStorageSlots(){return completedStatueWorkshop('statuestorage')?.l||0;}
@@ -50,12 +50,13 @@ function deployedStatues(){return state.buildings.filter(b=>b.statue);}
 function statueBonus(statue){return statueEffects[statue.effect][1][statue.tier];}
 function statueMultiplier(effect){
  let bonus=0;
- for(const b of state?.buildings||[])if(b.statue&&b.statue.effect===effect)bonus+=statueBonus(b.statue);
+ for(const b of renderedVillage()?.buildings||[])if(b.statue&&b.statue.effect===effect)bonus+=statueBonus(b.statue);
  return 1+bonus/100;
 }
-function landingTroopStats(type){
- const troop=landingTroops[type];
- return {health:Math.round(troop.health*statueMultiplier('troopHealth')),damage:Math.round(troop.damage*statueMultiplier('troopDamage'))};
+function landingTroopStats(type,level=readyTroopLevels(state,constructionHeadquarters())[type]??1){
+ const troop=troopStatsAtLevel(type,level);
+ return {health:Math.round(troop.health*statueMultiplier('troopHealth')),damage:Math.round(troop.damage*statueMultiplier('troopDamage')),
+  healing:troop.healing??0,healOnHit:troop.healOnHit??0};
 }
 function addPowerStones(element,tier,amount){
  const stones=state.elemental.stones[element];
@@ -78,7 +79,9 @@ function raidPowerStones(site){
  if(!completedStatueWorkshop('sculptor')||Math.random()>=Math.min(1,.25*statueMultiplier('powerStone')))return;
  const element=Object.keys(statueElements)[Math.floor(Math.random()*4)];
  const roll=Math.random(),tier=site.tier>=4&&roll<.08?2:site.tier>=2&&roll<.32?1:0;
+ if(state.elemental.stones[element][tier]>=1e9)return;
  addPowerStones(element,tier,1);
+ return {element,tier};
 }
 function statueWorkshopReason(){
  if(editSession)return 'Save your layout first';
@@ -90,9 +93,12 @@ function convertPowerStones(element,tier){
  if(!stones||(tier!==0&&tier!==1)||statueWorkshopReason()||stones[tier]<stonesPerRecipe||stones[tier+1]>=1e9)return false;
  stones[tier]-=stonesPerRecipe;addPowerStones(element,tier+1,1);ui();return true;
 }
+function carvingBlocker(){
+ return statueWorkshopReason()||(completedStatueWorkshop('sculptor').buildEndsAt>Date.now()?'Sculptor upgrade in progress':'');
+}
 function startStatue(element,tier){
  const stones=Object.hasOwn(statueElements,element)?state.elemental.stones[element]:null;
- if(!stones||!statueTiers[tier]||!Number.isInteger(tier)||statueWorkshopReason()||state.elemental.craft||
+ if(!stones||!statueTiers[tier]||!Number.isInteger(tier)||carvingBlocker()||state.elemental.craft||
   (!sandboxResources&&stones[tier]<stonesPerRecipe))return false;
  if(!sandboxResources)stones[tier]-=stonesPerRecipe;
  const effects=statueElements[element].effects;
