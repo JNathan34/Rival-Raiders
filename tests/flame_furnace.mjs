@@ -42,7 +42,7 @@ test('the Furnace hits a rifleman at maximum firing distance without reaching a 
     return {type,health:100,maxHealth:100,cx:furnace.cx+reach,cy:furnace.cy,stunned:10};
   }
   const rifleman=atFiringDistance('infantry'),rocketeer=atFiringDistance('rocketeer');
-  assert.equal(raidDefenseRange(furnace),6.5*scale);
+  assert.equal(raidDefenseRange(furnace),5.25*scale);
   raid.troops=[rifleman,rocketeer];
   stepRaid(raid);
   assert(rifleman.health<100);

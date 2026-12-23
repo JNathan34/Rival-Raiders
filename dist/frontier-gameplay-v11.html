@@ -7272,44 +7272,45 @@ function sharedDefenseLevels(village,now=0){
 const raidFieldScale = .29;
 const raidFieldDistance = tiles => Math.round(tiles * raidFieldScale * 1000) / 1000;
 
-// Keep the relative Boom Beach reference ranges, but calibrate weapon rings
-// to Rival Raiders’ fitted ~9-unit combat core within its ~12-unit field.
-// Apply to both firing boundaries. Projectiles and mines use their own scales.
-const defenseRangeScale = 9 / 12;
-const calibratedRange = tiles => Math.round(tiles * defenseRangeScale * 1000) / 1000;
+// Individual coverage in Rival Raiders home-grid tiles.
+// The Boom Beach roles (Sniper Tower, Machine Gun, Mortar, Cannon,
+// Flamethrower, Rocket Launcher and Shock Launcher) guide the ordering.
+// https://support.supercell.com/boom-beach/en/articles/buildings-boats-2.html
+// Each weapon has its own tuned outer range and inner dead zone, if any.
+// Mission creation freezes converted ranges so older recordings stay intact.
 
 const defenseTiers = {
-  tower:{range:12,reach:'Medium',interval:1.4,levels:[
+  tower:{range:8.75,reach:'Long',interval:1.4,levels:[
     [1700,40],[1850,44],[2010,48],[2190,53],[2380,59],
     [2600,64],[2800,71],[3100,78],[3300,86],[3600,94],
     [4000,104],[4300,114],[4700,126],[5100,138],[5500,152]
   ]},
-  machinegun:{range:9,reach:'Short',interval:.2,minimum:2.5,splash:.6,levels:[
+  machinegun:{range:6.4,reach:'Medium',interval:.2,minimum:1.6,splash:.6,levels:[
     [1600,12],[1740,14],[1890,15],[2060,18],[2240,20],
     [2440,22],[2700,25],[2900,29],[3100,32],[3400,36],
     [3700,41],[4000,47],[4400,53],[4800,59],[5200,67]
   ]},
-  mortar:{range:12,reach:'Medium',interval:5,minimum:4,splash:1.2,levels:[
+  mortar:{range:8.5,reach:'Long',interval:5,minimum:3,splash:1.2,levels:[
     [2000,13],[2180,14],[2370,16],[2600,17],[2800,19],
     [3000,21],[3300,23],[3600,25],[3900,28],[4300,31],
     [4600,34],[5100,37],[5500,41],[6000,45],[6500,49]
   ]},
-  cannon:{range:10,reach:'Medium',interval:3,levels:[
+  cannon:{range:7.4,reach:'Medium',interval:3,levels:[
     [2000,140],[2180,154],[2370,169],[2600,186],[2800,205],
     [3000,225],[3300,248],[3600,273],[3900,300],[4300,330],
     [4600,363],[5100,399],[5500,439],[6000,483],[6500,532]
   ]},
-  flamethrower:{range:6.5,reach:'Short',interval:.2,splash:0,levels:[
+  flamethrower:{range:5.25,reach:'Short',interval:.2,splash:0,levels:[
     [2300,72],[2500,79.2],[2700,87.6],[3000,96],[3200,105.6],
     [3500,116.4],[3800,127.2],[4200,140.4],[4500,154.8],[4900,169.2],
     [5300,187.2],[5800,205.2],[6300,225.6]
   ]},
-  rocketlauncher:{range:25,reach:'Very long',interval:6.75,minimum:8,splash:1.8,levels:[
+  rocketlauncher:{range:15.5,reach:'Very long',interval:6.75,minimum:5,splash:1.8,levels:[
     [4000,20],[4400,22],[4800,24],[5200,27],[5700,29],
     [6300,32],[6900,35],[7500,39],[8200,43],[9000,47],
     [9800,52],[10700,57],[11800,63],[12980,69],[14180,75]
   ]},
-  emplauncher:{range:18,reach:'Long',interval:5,minimum:4,splash:3,levels:[
+  emplauncher:{range:11.75,reach:'Long',interval:5,minimum:2.75,splash:3,levels:[
     [7000,12,1.4],[7700,13,1.6],[8470,14,1.8],[9300,15,2],[10200,17,2.2],
     [11300,19,2.4],[12400,21,2.6],[13600,23,2.8],[15000,26,3],[16500,29,3.2]
   ]},
@@ -7320,8 +7321,7 @@ function defenseStatsFor(type, level = 1, healthMultiplier = 1, damageMultiplier
   const {levels, ...weapon} = defenseTiers[type];
   const index = Math.max(0, Math.min(level - 1, levels.length - 1));
   const [health, damage, shockDuration = 0] = levels[index];
-  return { ...weapon, range: calibratedRange(weapon.range),
-    ...(weapon.minimum ? { minimum: calibratedRange(weapon.minimum) } : {}), health: Math.round(health * healthMultiplier),
+  return { ...weapon, health: Math.round(health * healthMultiplier),
     damage: Math.round(damage * damageMultiplier * (type==='flamethrower'?.2:1) * 10) / 10, shockDuration };
 }
 
@@ -32970,7 +32970,7 @@ const ClanUI=(()=>{
 })();
 
 const GameUpdates=(()=>{
-  const currentVersion='2517d41bfc1eec37807fa81dd475586d64afeeeae968e77e28ba46bc7fe1eb49';
+  const currentVersion='0853072fed9ffdd21c293a8651915b7592d49c878be90dafaebba585d7ee0d02';
   const announcement='A game update is available.';
   const notice=$('gameUpdateNotice'),status=$('gameUpdateStatus');
   const reloadButton=$('gameUpdateReload'),laterButton=$('gameUpdateLater');
