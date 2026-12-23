@@ -18,7 +18,7 @@ export const raiderPortraits={...raiderCrew,...raiderCompanions};
 export const profilePortraits={...raiderPortraits,raider:{name:'Raider'}};
 export const raiderAvatarPresets=new Set(Object.keys(profilePortraits));
 
-export const troopBalanceRevision=3;
+export const troopBalanceRevision=4;
 // Kept for saved squads and raids that departed before the rebalance.
 const previousLandingTroops={
  infantry:{...raiderCrew.rook,character:'rook',artwork:'Rifleman',unlock:1,space:1,gold:30,health:140,damage:30,interval:1,description:'A versatile infantry soldier who takes up one deck space.'},
@@ -170,8 +170,24 @@ export function readyTroopLevels(village,hq,now=Date.now()){
  return levels;
 }
 
+// Standard Warrior base-stat reference: BWIKI 土著勇士, updated 2026-11-03.
+// https://wiki.biligame.com/boombeach/土著勇士
+// HP, damage per second (one strike per second), displayed HP restored per hit.
+// Only the levels available in Rival Raiders are included.
+const bruteCombatStats=[
+ [400,160,40],[424,169,42],[449,179,44],[475,189,46],[503,200,48],
+ [533,212,50],[564,224,52],[597,237,54],[633,251,56],[670,266,58],
+ [710,281,60],[751,297,62],[796,315,64],[843,333,66],[892,352,68],
+ [945,373,70],[1001,394,72],[1060,417,74],[1123,441,76],[1189,467,78],
+ [1257,495,80],[1327,525,82],[1399,557,84],[1473,590,86],[1550,625,88]
+];
+
 export function troopStatsAtLevel(type,level=1,revision=troopBalanceRevision){
  const troop=landingTroopRoster(revision)[type];
+ if(revision>=4&&type==='valka'){
+  const row=bruteCombatStats[level-1];
+  return row?{...troop,health:row[0],damage:row[1],healOnHit:row[2]}:troop;
+ }
  if(revision<2||level<=1)return troop;
  const scale=1+.1*(level-1);
  return {...troop,health:Math.round(troop.health*scale),damage:Math.round(troop.damage*scale),

@@ -2471,7 +2471,7 @@ test('retired and oversized squads return their paid gold once without changing 
     {berth:2,l:12,squad:{type:'nyx',count:2,paid:320}},
     {berth:3,l:1,squad:{type:'infantry',count:5,paid:0}}
   ]);
-  assert.equal(g.run('state.troopBalance'),3);
+  assert.equal(g.run('state.troopBalance'),g.run('troopBalanceRevision'));
   const reloaded=load(Object.fromEntries(g.storage));
   assert.equal(g.run('state.res.gold'),1570);
   assert.equal(reloaded.run('state.res.gold'),1570);

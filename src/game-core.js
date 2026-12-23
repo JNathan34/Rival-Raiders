@@ -933,7 +933,7 @@ function buildingStats(b){
  if(defense){
   const weapon=defenseStatsFor(b.type,b.l,statueMultiplier('defenseHealth'),statueMultiplier('defenseDamage'));
   if(weapon)return {health:weapon.health,damage:weapon.damage,range:weapon.reach,
-    ...(weapon.minimum?{minimumRange:raidFieldDistance(weapon.minimum)}:{}),
+    ...(weapon.minimum?{minimumRange:weapon.minimum}:{}),
     ...(weapon.splash?{splashRadius:raidFieldDistance(weapon.splash)}:{}),
     ...(weapon.shockDuration?{shockDuration:weapon.shockDuration}:{})};
  }

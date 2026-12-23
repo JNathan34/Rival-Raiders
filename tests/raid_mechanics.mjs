@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { troopStatsAtLevel } from '../src/raider-roster.mjs';
 import {
   createRaidMission, createRaidState, issueRaidOrder, raidBuildingEnergy, raidOrderLimit,
   inSupportZone, raidBeachEdge, raidTickLimit, replayRaidOrders, stepRaid,
@@ -31,6 +32,41 @@ test('Brutes reach large buildings from every landing lane and fight through a w
     assert.deepEqual(replayRaidOrders(m,[order]),raid.result);
     if(lane===1&&x===4.5)assert(raid.structures.slice(1).some(w=>w.health<=0));
   }
+});
+
+test('Brute base combat stats match levels 1, 13 and 25 and old snapshots keep original scaling',()=>{
+  const values=(level,revision)=>{
+    const {health,damage,healOnHit,interval,speed,range}=troopStatsAtLevel('valka',level,revision);
+    return [health,damage,healOnHit,interval,speed,range];
+  };
+  assert.deepEqual(values(1),[400,160,40,1,3.2,.9]);
+  assert.deepEqual(values(13),[796,315,64,1,3.2,.9]);
+  assert.deepEqual(values(25),[1550,625,88,1,3.2,.9]);
+  assert.deepEqual(values(13,3),[880,352,88,1,3.2,.9]);
+});
+
+test('fast melee Brutes recover health only when a hammer strike lands and never exceed max health',()=>{
+  const m=mission([{...hq,l:10}]), raid=createRaidState(m);
+  assert(issueRaidOrder(raid,deploy));
+  runUntil(raid,()=>raid.troops.length>0);
+  const troop=raid.troops[0], target=raid.headquarters;
+  const start=target.health;
+  assert(troop.range>0&&troop.range<=1,'short melee range');
+  assert(troop.healOnHit>0);
+  troop.health=troop.maxHealth-troop.healOnHit-5;
+  const wounded=troop.health;
+  stepRaid(raid);
+  assert.equal(target.health,start,'out of melee range');
+  assert.equal(troop.health,wounded,'no healing before contact');
+  runUntil(raid,()=>target.health<start);
+  assert.equal(troop.health,wounded+troop.healOnHit);
+  troop.health=troop.maxHealth-1;
+  const afterFirstHit=target.health;
+  stepRaid(raid);
+  assert.equal(target.health,afterFirstHit,'hammer cooldown is still active');
+  assert.equal(troop.health,troop.maxHealth-1);
+  runUntil(raid,()=>target.health<afterFirstHit);
+  assert.equal(troop.health,troop.maxHealth);
 });
 
 test('an earlier recording keeps its original reach and timeout',()=>{

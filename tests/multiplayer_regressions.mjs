@@ -1,3 +1,4 @@
+import { troopBalanceRevision } from '../src/raider-roster.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -337,8 +338,8 @@ try {
   assert.equal(raidLandingSquads(grenadiers, 6, Date.now(), 2).length, 1);
   const rangeMission = createRaidMission([
     { type:'hq', l:1, x:4, y:4 },
-    { type:'tower', l:3, x:8, y:9 },
-    { type:'farm', l:1, x:9, y:9 },
+    { type:'tower', l:3, x:8, y:10 },
+    { type:'farm', l:1, x:9, y:10 },
   ], raidLandingSquads(grenadiers, 16), { charted:true });
   const rangeTest = createRaidState(rangeMission);
   assert(issueRaidOrder(rangeTest, beachOrders[0]));
@@ -361,7 +362,7 @@ try {
   assert.equal(rangeTest.headquarters.health, rangeTest.headquarters.maxHealth);
   const barrage=createRaidState(createRaidMission([
     {type:'hq',l:1,x:5,y:2},
-    {type:'mortar',l:1,x:6,y:8}
+    {type:'mortar',l:1,x:6,y:9}
   ],[{berth:1,type:'infantry',count:4}],{charted:true}));
   assert(issueRaidOrder(barrage,beachOrders[0]));
   for(let tick=1;tick<raidApproachTicks;tick++)stepRaid(barrage);
@@ -635,7 +636,7 @@ try {
   assert.equal(validVillage(craftUpgrade),false);
 
   const refillRaider=village('Automatic troop refills',true);
-  refillRaider.troopBalance=3;
+  refillRaider.troopBalance=troopBalanceRevision;
   refillRaider.level=refillRaider.buildings.find(building=>building.type==='hq').l=2;
   refillRaider.landingCraft=[{berth:1,l:1,lastTroopType:'gunner'}];
   const refillBase=scoutVillage(rival,now);
@@ -1018,7 +1019,8 @@ try {
   assert.equal(duplicate.player.revision, 4);
   await request(rivalPath + '/raid-start', { key, method: 'POST', body: { ...launch, revision: 4 }, status: 409 });
 
-  // In the reverse direction one infantry member lands near the Watchtower and loses.
+  // Under the calibrated range the centre landing stays outside the Watchtower.
+  // The solo squad still loses on time, but comes home intact.
   defeated.village.landingCraft = [{ berth: 1, squad: { type: 'infantry', count: 1, paid: 30 } }];
   await request('save', { key: other, method: 'PUT', body: { revision: 3, village: defeated.village } });
   await idle(attacker.player.id);
@@ -1037,10 +1039,11 @@ try {
   assert.equal(reverse.result.won, false);
   assert.equal(reverse.result.xp, 0);
   assert.equal(reverse.village.playerXp, second.playerXp);
-  assert.equal(reverse.result.casualties, 1);
-  assert.equal(reverse.village.landingCraft[0].squad, undefined);
-  assert.equal(reverse.village.landingCraft[0].lastTroopType, 'infantry');
-  assert.equal((await request('session', { key: other })).village.landingCraft[0].lastTroopType, 'infantry');
+  assert.equal(reverse.result.casualties, 0);
+  assert.equal(reverse.village.landingCraft[0].squad.type, 'infantry');
+  assert.equal(reverse.village.landingCraft[0].squad.count, 1);
+  assert.deepEqual((await request('session', { key: other })).village.landingCraft[0].squad,
+    reverse.village.landingCraft[0].squad);
   assert.equal((await request('session', { key })).player.revision, 4);
   assert.equal((await request('raids', { key })).raids.length, 2);
   const leveledClan = (await request('clans', { key })).clan;

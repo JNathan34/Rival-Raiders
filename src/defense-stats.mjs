@@ -4,6 +4,12 @@
 export const raidFieldScale = .29;
 export const raidFieldDistance = tiles => Math.round(tiles * raidFieldScale * 1000) / 1000;
 
+// Keep the relative Boom Beach reference ranges, but calibrate weapon rings
+// to Rival Raiders’ fitted ~9-unit combat core within its ~12-unit field.
+// Apply to both firing boundaries. Projectiles and mines use their own scales.
+const defenseRangeScale = 9 / 12;
+const calibratedRange = tiles => Math.round(tiles * defenseRangeScale * 1000) / 1000;
+
 const defenseTiers = {
   tower:{range:12,reach:'Medium',interval:1.4,levels:[
     [1700,40],[1850,44],[2010,48],[2190,53],[2380,59],
@@ -46,7 +52,8 @@ export function defenseStatsFor(type, level = 1, healthMultiplier = 1, damageMul
   const {levels, ...weapon} = defenseTiers[type];
   const index = Math.max(0, Math.min(level - 1, levels.length - 1));
   const [health, damage, shockDuration = 0] = levels[index];
-  return { ...weapon, health: Math.round(health * healthMultiplier),
+  return { ...weapon, range: calibratedRange(weapon.range),
+    ...(weapon.minimum ? { minimum: calibratedRange(weapon.minimum) } : {}), health: Math.round(health * healthMultiplier),
     damage: Math.round(damage * damageMultiplier * (type==='flamethrower'?.2:1) * 10) / 10, shockDuration };
 }
 
