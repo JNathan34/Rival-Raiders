@@ -90,7 +90,65 @@ const GameAudio=(()=>{
    nextNote+=eighth;
   }
  }
+ // The verified TWA port accepts only cue names and mix levels. Continue
+ // using Web Audio until Android confirms that its samples are ready.
+ const androidGame=typeof gameDisplay!=='undefined'&&gameDisplay.androidGame;
+ let port=null,native=false,heartbeat=0,lastReply=0;
+ const outputLabel=()=>native?'Rival Raiders':'Browser';
+ function outputChanged(){
+  const label=document.getElementById('androidAudioOutput');
+  if(label)label.textContent=outputLabel();
+ }
+ function dropPort(){
+  clearInterval(heartbeat);
+  port?.close();port=null;native=false;
+  outputChanged();
+  resume();
+ }
+ function sendMix(){
+  if(!port)return;
+  const visible=!document.hidden&&villageRunning&&!villagePaused;
+  port.postMessage('mix '+(visible?1:0)+' '+volumes.music+' '+volumes.effects);
+ }
+ function startPort(channel){
+  if(port===channel)return;
+  if(port)dropPort();
+  port=channel;lastReply=performance.now();
+  channel.onmessage=event=>{
+   if(channel!==port||event.data!=='rr-mix-ok')return;
+   lastReply=performance.now();
+   if(native)return;
+   native=true;
+   clearInterval(musicTimer);musicTimer=0;
+   if(ctx){ctx.onstatechange=null;void ctx.close().catch(()=>{});ctx=null;decodedClips.clear();nextNote=0;}
+   lastCue.clear();
+   outputChanged();
+  };
+  sendMix();
+  heartbeat=setInterval(()=>{
+   if(document.hidden)return;
+   if(performance.now()-lastReply>4500){dropPort();return;}
+   sendMix();
+  },1000);
+ }
+ if(androidGame){
+  // Chrome delivers a browser-owned port from the app URI. Some builds
+  // serialize the non-HTTP origin as opaque. Match the per-launch ID too.
+  const hello='rr-audio-1:'+location.hash.slice('#rr-android='.length);
+  const origins=['android-app://rivalraiders.plexpoint.uk/uk.plexpoint.rivalraiders',
+   'android-app://rivalraiders.plexpoint.uk','https://rivalraiders.plexpoint.uk','null',''];
+  window.addEventListener('message',event=>{
+   if(event.source!==null||!origins.includes(event.origin)||event.ports?.length!==1)return;
+   const channel=event.ports[0];
+   // Chrome can deliver the port before the first application message.
+   if(event.data===hello)startPort(channel);
+   else channel.onmessage=msg=>{if(msg.data===hello)startPort(channel);};
+  });
+  window.addEventListener('pagehide',()=>port?.postMessage('mix 0 0 0'));
+ }
  function syncMix(){
+  if(port)sendMix();
+  if(native)return;
   if(!ctx)return;
   const now=ctx.currentTime,visible=!document.hidden&&villageRunning&&!villagePaused;
   musicLevel.gain.setTargetAtTime(visible?volumes.music/100*.72:0,now,.04);
@@ -125,11 +183,13 @@ const GameAudio=(()=>{
   ctx.onstatechange=syncMix;
  }
  function resume(){
+  if(port){lastReply=performance.now();sendMix();}
   if(!ctx||document.hidden)return;
   if(ctx.state==='running')syncMix();
   else ctx.resume().then(syncMix,()=>{});
  }
  function unlock(event){
+  if(native)return;
   if(!villageRunning||villagePaused||document.hidden||!event.isTrusted||event.repeat||(event.type==='pointerdown'&&event.pointerType!=='mouse'))return;
   if(!ctx)prepare();
   resume();
@@ -183,6 +243,11 @@ const GameAudio=(()=>{
  };
  const audible=()=>ctx&&volumes.effects&&villageRunning&&!villagePaused&&!document.hidden;
  function play(cue,delay=0){
+  if(native){
+   if(!volumes.effects||!villageRunning||villagePaused||document.hidden||!Object.hasOwn(cues,cue))return;
+   port.postMessage('cue '+cue+' '+Math.min(30000,Math.max(0,Math.round(delay*1000))));
+   return;
+  }
   if(!audible()||!Object.hasOwn(cues,cue))return;
   const time=ctx.currentTime+.012+delay;
   if(Math.abs(time-(lastCue.get(cue)??-1))<.038)return;
@@ -225,5 +290,5 @@ const GameAudio=(()=>{
   syncMix();
   return volumes[channel];
  }
- return {play,collect,setVolume,syncMix,volume:channel=>volumes[channel]};
+ return {play,collect,setVolume,syncMix,outputLabel,volume:channel=>volumes[channel]};
 })();

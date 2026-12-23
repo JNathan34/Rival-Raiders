@@ -1414,7 +1414,7 @@ const UI=(()=>{
       '" value="'+uiSize+'" aria-valuetext="'+uiSize+'%"><div class="ui-size-ticks" aria-hidden="true"><span>'+MIN_UI_SIZE+'%</span><span>'+DEFAULT_UI_SIZE+'%</span><span>'+MAX_UI_SIZE+'%</span></div></div></div>'+
       '<label class="setting-card fps-setting" for="showFps"><span><strong>Show FPS</strong><small>Show the live game frame rate below the gems counter.</small></span><input id="showFps" type="checkbox"'+(GameFps.enabled()?' checked':'')+'></label></section>'+
 
-      '<section class="settings-section audio-section" data-settings-section="audio" aria-labelledby="settingsAudio"><h3 id="settingsAudio">Audio</h3><div class="audio-options">'+
+      '<section class="settings-section audio-section" data-settings-section="audio" aria-labelledby="settingsAudio"><h3 id="settingsAudio">Audio'+(gameDisplay.androidGame?' · <span id="androidAudioOutput">'+GameAudio.outputLabel()+'</span>':'')+'</h3><div class="audio-options">'+
       volumeControl('music','Music')+volumeControl('effects','Sound effects')+'</div></section></div>'+
       '<section class="settings-section settings-developer-section" aria-labelledby="settingsDeveloper"><h3 id="settingsDeveloper">Developer</h3><div class="settings-developer-actions">'+
       button('<span>Building showroom<small>Preview every level</small></span>','showroom',{icon:'map',iconSize:30,className:'settings-tile showroom-entry'})+

@@ -1,5 +1,8 @@
 // Set the viewport before the loading screen paints and listen for its first tap.
 const gameDisplay=(()=>{
+ // The release TWA supplies a fragment, never sent to the server. This is
+ // only a presentation hint. It grants no authentication or permissions.
+ const androidGame=/^#rr-android=[a-f0-9-]{36}$/.test(location.hash);
  const mobile=matchMedia('(pointer: coarse)');
  const standalone=matchMedia('(display-mode: standalone)');
  const immersive=matchMedia('(display-mode: fullscreen)');
@@ -8,7 +11,7 @@ const gameDisplay=(()=>{
  let attempted=false,entering=false,sideways=false,onLayoutChange;
 
  function updateLayout(){
-  const next=touchDevice()&&innerHeight>innerWidth;
+  const next=!androidGame&&touchDevice()&&innerHeight>innerWidth;
   if(next===sideways)return;
   sideways=next;
   document.documentElement.classList.toggle('sideways-game',sideways);
@@ -16,7 +19,7 @@ const gameDisplay=(()=>{
  }
 
  async function lockLandscape(){
-  if(document.hidden||!touchDevice()||!(fullscreen()||standalone.matches||navigator.standalone))return;
+  if(androidGame||document.hidden||!touchDevice()||!(fullscreen()||standalone.matches||navigator.standalone))return;
   try{await window.screen?.orientation?.lock?.('landscape');}catch{}
  }
  async function enterFullscreen(event){
@@ -34,7 +37,7 @@ const gameDisplay=(()=>{
  mobile.addEventListener('change',updateLayout);
  immersive.addEventListener('change',updateLayout);
  window.screen?.orientation?.addEventListener?.('change',updateLayout);
- for(const type of ['pointerup','touchend','click'])document.addEventListener(type,enterFullscreen,{capture:true,passive:true});
+ if(!androidGame)for(const type of ['pointerup','touchend','click'])document.addEventListener(type,enterFullscreen,{capture:true,passive:true});
  document.addEventListener('fullscreenchange',()=>{
   updateLayout();
   void lockLandscape();
@@ -47,6 +50,7 @@ const gameDisplay=(()=>{
  window.addEventListener('pageshow',event=>{if(event.persisted)attempted=false;updateLayout();});
  void lockLandscape();
  return {
+  androidGame,
   get sideways(){return sideways;},
   onLayoutChange(callback){onLayoutChange=callback;}
  };

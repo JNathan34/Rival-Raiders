@@ -1,5 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#092940"><meta name="application-name" content="Rival Raiders"><script>// Set the viewport before the loading screen paints and listen for its first tap.
 const gameDisplay=(()=>{
+ // The release TWA supplies a fragment, never sent to the server. This is
+ // only a presentation hint. It grants no authentication or permissions.
+ const androidGame=/^#rr-android=[a-f0-9-]{36}$/.test(location.hash);
  const mobile=matchMedia('(pointer: coarse)');
  const standalone=matchMedia('(display-mode: standalone)');
  const immersive=matchMedia('(display-mode: fullscreen)');
@@ -8,7 +11,7 @@ const gameDisplay=(()=>{
  let attempted=false,entering=false,sideways=false,onLayoutChange;
 
  function updateLayout(){
-  const next=touchDevice()&&innerHeight>innerWidth;
+  const next=!androidGame&&touchDevice()&&innerHeight>innerWidth;
   if(next===sideways)return;
   sideways=next;
   document.documentElement.classList.toggle('sideways-game',sideways);
@@ -16,7 +19,7 @@ const gameDisplay=(()=>{
  }
 
  async function lockLandscape(){
-  if(document.hidden||!touchDevice()||!(fullscreen()||standalone.matches||navigator.standalone))return;
+  if(androidGame||document.hidden||!touchDevice()||!(fullscreen()||standalone.matches||navigator.standalone))return;
   try{await window.screen?.orientation?.lock?.('landscape');}catch{}
  }
  async function enterFullscreen(event){
@@ -34,7 +37,7 @@ const gameDisplay=(()=>{
  mobile.addEventListener('change',updateLayout);
  immersive.addEventListener('change',updateLayout);
  window.screen?.orientation?.addEventListener?.('change',updateLayout);
- for(const type of ['pointerup','touchend','click'])document.addEventListener(type,enterFullscreen,{capture:true,passive:true});
+ if(!androidGame)for(const type of ['pointerup','touchend','click'])document.addEventListener(type,enterFullscreen,{capture:true,passive:true});
  document.addEventListener('fullscreenchange',()=>{
   updateLayout();
   void lockLandscape();
@@ -47,6 +50,7 @@ const gameDisplay=(()=>{
  window.addEventListener('pageshow',event=>{if(event.persisted)attempted=false;updateLayout();});
  void lockLandscape();
  return {
+  androidGame,
   get sideways(){return sideways;},
   onLayoutChange(callback){onLayoutChange=callback;}
  };
@@ -6228,7 +6232,65 @@ const GameAudio=(()=>{
    nextNote+=eighth;
   }
  }
+ // The verified TWA port accepts only cue names and mix levels. Continue
+ // using Web Audio until Android confirms that its samples are ready.
+ const androidGame=typeof gameDisplay!=='undefined'&&gameDisplay.androidGame;
+ let port=null,native=false,heartbeat=0,lastReply=0;
+ const outputLabel=()=>native?'Rival Raiders':'Browser';
+ function outputChanged(){
+  const label=document.getElementById('androidAudioOutput');
+  if(label)label.textContent=outputLabel();
+ }
+ function dropPort(){
+  clearInterval(heartbeat);
+  port?.close();port=null;native=false;
+  outputChanged();
+  resume();
+ }
+ function sendMix(){
+  if(!port)return;
+  const visible=!document.hidden&&villageRunning&&!villagePaused;
+  port.postMessage('mix '+(visible?1:0)+' '+volumes.music+' '+volumes.effects);
+ }
+ function startPort(channel){
+  if(port===channel)return;
+  if(port)dropPort();
+  port=channel;lastReply=performance.now();
+  channel.onmessage=event=>{
+   if(channel!==port||event.data!=='rr-mix-ok')return;
+   lastReply=performance.now();
+   if(native)return;
+   native=true;
+   clearInterval(musicTimer);musicTimer=0;
+   if(ctx){ctx.onstatechange=null;void ctx.close().catch(()=>{});ctx=null;decodedClips.clear();nextNote=0;}
+   lastCue.clear();
+   outputChanged();
+  };
+  sendMix();
+  heartbeat=setInterval(()=>{
+   if(document.hidden)return;
+   if(performance.now()-lastReply>4500){dropPort();return;}
+   sendMix();
+  },1000);
+ }
+ if(androidGame){
+  // Chrome delivers a browser-owned port from the app URI. Some builds
+  // serialize the non-HTTP origin as opaque. Match the per-launch ID too.
+  const hello='rr-audio-1:'+location.hash.slice('#rr-android='.length);
+  const origins=['android-app://rivalraiders.plexpoint.uk/uk.plexpoint.rivalraiders',
+   'android-app://rivalraiders.plexpoint.uk','https://rivalraiders.plexpoint.uk','null',''];
+  window.addEventListener('message',event=>{
+   if(event.source!==null||!origins.includes(event.origin)||event.ports?.length!==1)return;
+   const channel=event.ports[0];
+   // Chrome can deliver the port before the first application message.
+   if(event.data===hello)startPort(channel);
+   else channel.onmessage=msg=>{if(msg.data===hello)startPort(channel);};
+  });
+  window.addEventListener('pagehide',()=>port?.postMessage('mix 0 0 0'));
+ }
  function syncMix(){
+  if(port)sendMix();
+  if(native)return;
   if(!ctx)return;
   const now=ctx.currentTime,visible=!document.hidden&&villageRunning&&!villagePaused;
   musicLevel.gain.setTargetAtTime(visible?volumes.music/100*.72:0,now,.04);
@@ -6263,11 +6325,13 @@ const GameAudio=(()=>{
   ctx.onstatechange=syncMix;
  }
  function resume(){
+  if(port){lastReply=performance.now();sendMix();}
   if(!ctx||document.hidden)return;
   if(ctx.state==='running')syncMix();
   else ctx.resume().then(syncMix,()=>{});
  }
  function unlock(event){
+  if(native)return;
   if(!villageRunning||villagePaused||document.hidden||!event.isTrusted||event.repeat||(event.type==='pointerdown'&&event.pointerType!=='mouse'))return;
   if(!ctx)prepare();
   resume();
@@ -6321,6 +6385,11 @@ const GameAudio=(()=>{
  };
  const audible=()=>ctx&&volumes.effects&&villageRunning&&!villagePaused&&!document.hidden;
  function play(cue,delay=0){
+  if(native){
+   if(!volumes.effects||!villageRunning||villagePaused||document.hidden||!Object.hasOwn(cues,cue))return;
+   port.postMessage('cue '+cue+' '+Math.min(30000,Math.max(0,Math.round(delay*1000))));
+   return;
+  }
   if(!audible()||!Object.hasOwn(cues,cue))return;
   const time=ctx.currentTime+.012+delay;
   if(Math.abs(time-(lastCue.get(cue)??-1))<.038)return;
@@ -6363,7 +6432,7 @@ const GameAudio=(()=>{
   syncMix();
   return volumes[channel];
  }
- return {play,collect,setVolume,syncMix,volume:channel=>volumes[channel]};
+ return {play,collect,setVolume,syncMix,outputLabel,volume:channel=>volumes[channel]};
 })();
 
 const $=id=>document.getElementById(id),canvas=$('world'),c=canvas.getContext('2d');
@@ -30117,7 +30186,7 @@ const UI=(()=>{
       '" value="'+uiSize+'" aria-valuetext="'+uiSize+'%"><div class="ui-size-ticks" aria-hidden="true"><span>'+MIN_UI_SIZE+'%</span><span>'+DEFAULT_UI_SIZE+'%</span><span>'+MAX_UI_SIZE+'%</span></div></div></div>'+
       '<label class="setting-card fps-setting" for="showFps"><span><strong>Show FPS</strong><small>Show the live game frame rate below the gems counter.</small></span><input id="showFps" type="checkbox"'+(GameFps.enabled()?' checked':'')+'></label></section>'+
 
-      '<section class="settings-section audio-section" data-settings-section="audio" aria-labelledby="settingsAudio"><h3 id="settingsAudio">Audio</h3><div class="audio-options">'+
+      '<section class="settings-section audio-section" data-settings-section="audio" aria-labelledby="settingsAudio"><h3 id="settingsAudio">Audio'+(gameDisplay.androidGame?' · <span id="androidAudioOutput">'+GameAudio.outputLabel()+'</span>':'')+'</h3><div class="audio-options">'+
       volumeControl('music','Music')+volumeControl('effects','Sound effects')+'</div></section></div>'+
       '<section class="settings-section settings-developer-section" aria-labelledby="settingsDeveloper"><h3 id="settingsDeveloper">Developer</h3><div class="settings-developer-actions">'+
       button('<span>Building showroom<small>Preview every level</small></span>','showroom',{icon:'map',iconSize:30,className:'settings-tile showroom-entry'})+
@@ -32901,7 +32970,7 @@ const ClanUI=(()=>{
 })();
 
 const GameUpdates=(()=>{
-  const currentVersion='e1a381db0bb5f010600c0b0e683f43af108b10fe178518df91ed8229ea5df30b';
+  const currentVersion='2517d41bfc1eec37807fa81dd475586d64afeeeae968e77e28ba46bc7fe1eb49';
   const announcement='A game update is available.';
   const notice=$('gameUpdateNotice'),status=$('gameUpdateStatus');
   const reloadButton=$('gameUpdateReload'),laterButton=$('gameUpdateLater');
