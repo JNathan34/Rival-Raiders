@@ -71,6 +71,7 @@ test('landing craft construction, info, upgrade and crew have distinct actions',
   assert(card.querySelector('img').src.startsWith('data:image/png'));
   card.click();
   assert.equal(g.run('state.res.wood'),wood);
+  assert(q('#dialogPanel').classList.contains('craft-order-panel'));
   assert(q('[data-ui-action="instantCraft"]'));
   click('[data-ui-action="buildCraft"]');
   assert.equal(g.run('state.res.wood'),wood-550);
