@@ -1,3 +1,4 @@
+import { keysForPush, normalizeEndpoint, processPush, subscriptionFrom } from './web-push.mjs';
 import { activePlayerPresence, playLeaseIdleMs, presenceBindings } from './player-presence.mjs';
 import { cooldownMs, currentPlayerVictoryLootMultiplier, displayedHeadquartersLevel, friendGiftLoot, headquartersProgressAt, islandScenery, playerRaidPayoutPreview, prepareRaid, raidCost, raidLootPreview, scout, scoutScene, settleRaid, shortName, validVillage } from './game-rules.mjs';
 import { googleClientId, googleKeys, sessionCookie, sessionSeconds, sessionToken, verifyGoogleIdentity } from './google-identity.mjs';
@@ -1582,6 +1583,38 @@ async function api(request, env, path, keys) {
     const player = await authenticate(DB, request, { requirePlay: false });
     return claimPlaySession(DB, player);
   }
+  if (path === '/api/push' && ['GET','POST','PUT','DELETE'].includes(method)) {
+    const owner = await authenticate(DB, request, { requirePlay: false });
+    const pushKeys = keysForPush(env);
+    if (method === 'GET') return json({ available: !!pushKeys, publicKey: pushKeys?.publicKey ?? null });
+    if (!pushKeys && method === 'POST') reject(503, 'Notifications are not available yet.');
+    await limit(env.FRIEND_ACTIONS, 'push:' + owner.id);
+    const data = await readJson(request);
+    if (method === 'PUT') {
+      const endpoint = normalizeEndpoint(data.endpoint);
+      const prefs = endpoint ? await DB.prepare('SELECT prefs FROM push_devices WHERE endpoint=? AND player_id=? AND session_hash=?')
+        .bind(endpoint,owner.id,owner.session_hash).first('prefs') : null;
+      return json({ prefs: prefs ?? null });
+    }
+    if (method === 'DELETE') {
+      const endpoint = normalizeEndpoint(data.endpoint);
+      if (endpoint) await DB.prepare('DELETE FROM push_devices WHERE endpoint=? AND player_id=? AND session_hash=?')
+        .bind(endpoint, owner.id, owner.session_hash).run();
+      return json({ok:true});
+    }
+    const sub = subscriptionFrom(data);
+    if (!sub) reject(400, 'This browser notification subscription is not supported.');
+    const endpoint = sub.subscription.endpoint;
+    const saved = await DB.prepare(`INSERT INTO push_devices(endpoint,player_id,session_hash,subscription,prefs,enabled_at)
+      SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM push_devices WHERE player_id=?)<10
+         OR EXISTS (SELECT 1 FROM push_devices WHERE endpoint=? AND player_id=?)
+      ON CONFLICT(endpoint) DO UPDATE SET session_hash=excluded.session_hash,subscription=excluded.subscription,
+        prefs=excluded.prefs,enabled_at=CASE WHEN push_devices.prefs=excluded.prefs THEN push_devices.enabled_at ELSE excluded.enabled_at END
+      WHERE push_devices.player_id=excluded.player_id
+      RETURNING endpoint`).bind(endpoint,owner.id,owner.session_hash,JSON.stringify(sub.subscription),sub.prefs,Date.now(),owner.id,endpoint,owner.id).first();
+    if (!saved) reject(409, 'Turn off notifications on another device first.');
+    return json({ok:true});
+  }
   const avatarId = path.startsWith('/api/profile-avatar/') ? path.slice(20) : '';
   if (method === 'GET' && uuid.test(avatarId)) return profileAvatar(DB, avatarId, new URL(request.url).searchParams.get('v'));
   if (path === '/api/island' && method === 'GET' && !request.headers.has('X-Play-Session')) {
@@ -1702,6 +1735,7 @@ async function api(request, env, path, keys) {
 }
 
 export const createWorker = (keys = googleKeys) => ({
+  async scheduled(event, env, ctx) { if(event.cron==='* * * * *')ctx.waitUntil(processPush(env)); },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/') {

@@ -10,6 +10,7 @@ SRC=ROOT/'src'
 DIST=ROOT/'dist'
 DIST.mkdir(exist_ok=True)
 BRAND=SRC/'brand'
+copyfile(SRC/'rr-push-sw.js', DIST/'rr-push-sw.js')
 
 def image_inline(name, mime):
     return f'data:image/{mime};base64,' + b64encode((BRAND/name).read_bytes()).decode('ascii')
@@ -63,7 +64,7 @@ for (author, source, license_name), entries in audio_credits.items():
                 f'<a href="{license_urls[license_name]}">{escape(license_name)}</a>. '
                 f'{escape(files)}. {escape(changes)}.</li>')
 credits += '</ul><p><a href="/audio/manifest.json">Full audio manifest</a></p></section>'
-ui='\n'.join((SRC/f).read_text(encoding='utf-8') for f in ['ui-icons.js','archipelago-art.js','scene-travel.js','gunboat-effects.js','critter-model.js','defense-report.js','battle-view.js','island-battles.js','archipelago-view.js','cloud-village.js','showroom-viewer.js','game-ui.js','activity-log.js','chat-ui.js','gift-opening.js','friend-network-ui.js','clan-ui.js','game-updates.js'])
+ui='\n'.join((SRC/f).read_text(encoding='utf-8') for f in ['ui-icons.js','archipelago-art.js','scene-travel.js','gunboat-effects.js','critter-model.js','defense-report.js','battle-view.js','island-battles.js','archipelago-view.js','cloud-village.js','showroom-viewer.js','push-notifications.js','game-ui.js','activity-log.js','chat-ui.js','gift-opening.js','friend-network-ui.js','clan-ui.js','game-updates.js'])
 ui='\n'.join((SRC/f).read_text(encoding='utf-8').replace('export const ', 'const ') for f in ['clan-rules.mjs','chat-rules.mjs'])+'\n'+ui
 raid_source=(SRC/'raid-engine.mjs').read_text(encoding='utf-8').splitlines()
 raid_exports=', '.join(line.split()[2].split('(')[0] for line in raid_source if line.startswith('export '))

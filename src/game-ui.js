@@ -1419,9 +1419,17 @@ const UI=(()=>{
       '<section class="settings-section settings-developer-section" aria-labelledby="settingsDeveloper"><h3 id="settingsDeveloper">Developer</h3><div class="settings-developer-actions">'+
       button('<span>Building showroom<small>Preview every level</small></span>','showroom',{icon:'map',iconSize:30,className:'settings-tile showroom-entry'})+
       button('<span>Read the changelog<small>See what’s new</small></span>','changelog',{icon:'journal',iconSize:30,className:'settings-tile settings-changelog-entry'})+
-      '</div></section>',[],'settings','utility');
+      '</div><div class="setting-card" id="phoneAlertSettings"><h4>Phone alerts</h4>'+
+      '<p>Alerts for saved Survival games on this browser.</p>'+
+      '<label><input type="checkbox" data-push-pref="1" checked> Builds and upgrades</label> '+
+      '<label><input type="checkbox" data-push-pref="2" checked> Research</label> '+
+      '<label><input type="checkbox" data-push-pref="4" checked> Base attacked</label>'+
+      '<div><button type="button" data-push-save disabled>Turn on / save</button> '+
+      '<button type="button" data-push-disable disabled>Turn off</button></div>'+
+      '<p role="status">Checking phone alert support…</p></div></section>',[],'settings','utility');
     activePanel='settings';el('dialogPanel').classList.add('settings-panel');
     updateCloudRecovery();
+    void GamePush.mount(el('phoneAlertSettings'));
     const body=el('panelbody'),tabButtons=body.querySelectorAll('[data-settings-tab]');
     for(const tab of tabButtons)tab.onclick=()=>{
       settingsTab=tab.dataset.settingsTab;
