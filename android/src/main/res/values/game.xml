@@ -1,0 +1,13 @@
+<resources>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\",\"delegate_permission/common.use_as_origin\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://rivalraiders.plexpoint.uk\"}}]</string>
+    <color name="ocean">#092940</color>
+    <string name="game_url" translatable="false">https://rivalraiders.plexpoint.uk/</string>
+    <string name="launch_error">Rival Raiders couldn’t connect to the browser. You can play at rivalraiders.plexpoint.uk.\n\nLaunch error • %1$s</string>
+    <string name="open_browser">Open in browser</string>
+    <string name="browser_error">Android couldn’t open the game. Check that a web browser is enabled, then visit rivalraiders.plexpoint.uk.</string>
+    <style name="GameLaunch" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ocean</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:navigationBarColor">@color/ocean</item>
+    </style>
+</resources>
