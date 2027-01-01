@@ -6,7 +6,7 @@
 
 **Build a coastal village, explore the archipelago, and lead beach landings against rival outposts.**
 
-[**Play in your browser**](https://rivalraiders.plexpoint.uk/) · [Game guide](docs/GAME_GUIDE.md) · [Multiplayer guide](docs/MULTIPLAYER.md)
+[**Play in your browser**](https://rivalraiders.plexpoint.uk/) · [**Download Android APK**](https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk) · [Game guide](docs/GAME_GUIDE.md) · [Multiplayer guide](docs/MULTIPLAYER.md)
 
 [![Build and checks](https://github.com/JNathan34/Rival-Raiders/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/JNathan34/Rival-Raiders/actions/workflows/checks.yml)
 
@@ -37,7 +37,11 @@
 
 <img src="src/brand/icon-192.png" width="64" alt="Rival Raiders home screen icon showing a blue-helmeted raider">
 
-Open the online game and use your browser’s **Install app** or **Add to Home Screen** option. On phones, Rival Raiders plays in landscape and turns the game view sideways when the device stays locked in portrait. Phone menus use larger tap targets and scroll where needed.
+**Android 7.0 or later** · [Download Rival Raiders v0.2.0](https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk) and open the APK to install it. The app connects to the live game and needs an internet connection. Keep Chrome enabled for fullscreen play and in-app audio.
+
+If you installed an earlier test build, both icons can appear on your phone. Tap **Open** after installation to launch the signed release. [Release notes and checksum](https://github.com/JNathan34/Rival-Raiders/releases/tag/android-v0.2.0) · [Android source](https://github.com/JNathan34/Rival-Raiders/tree/android-v0.2.0/android)
+
+**Browser** · Open the [online game](https://rivalraiders.plexpoint.uk/) and choose **Install app** or **Add to Home Screen** in your browser menu.
 
 <img src="docs/media/phone-quests.webp" width="844" alt="Daily Quests showing four active objectives in the landscape mobile interface">
 
