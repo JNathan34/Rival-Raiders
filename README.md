@@ -1,86 +1,71 @@
-<div align="center">
+<p align="center">
+  <a href="https://rivalraiders.plexpoint.uk/"><img src="docs/media/crew.webp" width="1800" alt="Rival Raiders — the crew at the helm"></a>
+</p>
 
-# Rival Raiders
+<p align="center">
+  <a href="https://rivalraiders.plexpoint.uk/"><img src="docs/media/play.png" width="212" alt="Play in browser"></a>
+  <a href="https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk"><img src="docs/media/android.png" width="212" alt="Download the Android APK"></a>
+</p>
 
-<img src="src/brand/wordmark.webp" width="520" alt="Rival Raiders gold logo and blue helmet">
+<p align="center">
+  <strong>Build a coastal village, chart the islands and lead your crew ashore.</strong><br>
+  Sign in with Google to keep your village in sync across devices.
+</p>
 
-**Build a coastal village, explore the archipelago, and lead beach landings against rival outposts.**
+<p align="center">
+  <a href="docs/GAME_GUIDE.md">Game guide</a> ·
+  <a href="docs/MULTIPLAYER.md">Multiplayer</a> ·
+  <a href="#play-on-your-phone">Phone setup</a>
+</p>
 
-[**Play in your browser**](https://rivalraiders.plexpoint.uk/) · [**Download Android APK**](https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk) · [Game guide](docs/GAME_GUIDE.md) · [Multiplayer guide](docs/MULTIPLAYER.md)
+![Oakhaven with a busy market, a fountain, wheat fields and watchtowers overlooking the beach](docs/media/oakhaven.webp)
 
-[![Build and checks](https://github.com/JNathan34/Rival-Raiders/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/JNathan34/Rival-Raiders/actions/workflows/checks.yml)
+## From the village to the sea
 
-<img src="docs/media/oakhaven.webp" width="1200" alt="Oakhaven, a developed coastal village in Rival Raiders, with isometric buildings, forest, beach and the resource HUD">
+In **Survival**, build farms and workshops around your Headquarters. Position watchtowers along the beach and keep your stores behind walls. Want to try a different layout? **Creative** gives you a second island with unlimited resources and its own save.
 
-</div>
+<p align="center">
+  <a href="docs/media/charted-waters.webp"><img src="docs/media/charted-waters.webp" width="406" alt="The explored map around Oakhaven with rival camps, resource islands and treasure chests"></a>
+  <a href="docs/media/fleet.webp"><img src="docs/media/fleet.webp" width="406" alt="Six squads aboard landing craft at the wooden piers beside the Gunboat"></a>
+</p>
 
-## Build your island
+Upgrade your **Radar** to find new islands. Scout the shoreline for cannons and mines, then load your landing craft. Send Riflemen in first and bring Medics to keep them moving.
 
-- **Grow a settlement.** Build residences, farms, mines and defenses. Watch islanders work, collect resources, and upgrade buildings while you play or after you return.
-- **Make the layout yours.** Move buildings, draw paths and place connected walls. See building models, costs and unlock requirements in the Build menu.
-- **Explore the archipelago.** Upgrade the Radar, spend gold to reveal new waters and scout the islands you discover. Complete daily quests and open the daily chest for more resources.
-- **Play with friends.** Sign in with Google to open your village across devices. Add friends by username, visit their saved islands, and inspect their defenses.
+## The raid on Split Beacon
 
-## The map
+![Six squads landing on Split Beacon as the Gunboat fires a barrage towards the enemy Headquarters](docs/media/split-beacon.webp)
 
-<img src="docs/media/archipelago.webp" width="1200" alt="The map showing discovered islands and areas hidden by Radar fog">
+Tap the sand to land each squad. Use a **Flare** to send troops past the walls or call in a **Barrage** from the Gunboat. Destroy the red Headquarters before the clock runs out.
 
-*Use the Radar to discover islands, then inspect nearby villages and outposts.*
+To see how friends defend their islands, add them by username and choose **Scout** to visit their villages.
 
-## Beach landings
+<sub>Captured in a local demo of the [live game](https://rivalraiders.plexpoint.uk/). Select a screenshot to see it full size.</sub>
 
-<img src="docs/media/raid-landing.webp" width="1200" alt="Riflemen disembarking from a landing craft while the Gunboat waits offshore">
+## Play on your phone
 
-*Choose a spot on the shore, watch your squad file down the ramp, and support the raid with Gunboat abilities unlocked by your Headquarters.*
+**Android 7.0 and up** · [Download the signed APK](https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk), open it and tap **Install**. Keep Chrome enabled for fullscreen play and in-app audio. The app needs an internet connection to load the live game.
 
-## On your phone
-
-<img src="src/brand/icon-192.png" width="64" alt="Rival Raiders home screen icon showing a blue-helmeted raider">
-
-**Android 7.0 or later** · [Download Rival Raiders v0.2.0](https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk) and open the APK to install it. The app connects to the live game and needs an internet connection. Keep Chrome enabled for fullscreen play and in-app audio.
-
-If you installed an earlier test build, both icons can appear on your phone. Tap **Open** after installation to launch the signed release. [Release notes and checksum](https://github.com/JNathan34/Rival-Raiders/releases/tag/android-v0.2.0) · [Android source](https://github.com/JNathan34/Rival-Raiders/tree/android-v0.2.0/android)
-
-**Browser** · Open the [online game](https://rivalraiders.plexpoint.uk/) and choose **Install app** or **Add to Home Screen** in your browser menu.
-
-<img src="docs/media/phone-quests.webp" width="844" alt="Daily Quests showing four active objectives in the landscape mobile interface">
+**Mobile browser** · Open [Rival Raiders](https://rivalraiders.plexpoint.uk/) and choose **Install app** or **Add to Home Screen**. Play in landscape, drag to pan and pinch to zoom.
 
 <details>
-<summary>More screenshots</summary>
+<summary><strong>Android v0.2.0 and phone preview</strong></summary>
 
-### Build menu
+If you installed an earlier test build, Android keeps both copies. Tap **Open** after installation to launch the signed release.
 
-![Searchable Build menu with illustrated models, costs, and category tabs](docs/media/build-menu.webp)
+![Daily Quests with four objectives and their rewards on a landscape phone screen](docs/media/phone-quests.webp)
 
-### Building placement
-
-![Barracks placement panel with a building preview, material costs, time, and Build and Instant actions](docs/media/build-placement.webp)
-
-### Scouting a rival island
-
-![Scout view showing the rival island, victory rewards, available squads, Attack and Map](docs/media/scouting.webp)
-
-### Harbour
-
-![Landing craft docked at their berths beside the coastal village](docs/media/harbour.webp)
-
-### Loading screen
-
-![Rival Raiders logo and crew artwork with the island loading progress below](docs/media/loading-screen.webp)
+[Release notes and checksum](https://github.com/JNathan34/Rival-Raiders/releases/tag/android-v0.2.0) · [Android source and build instructions](https://github.com/JNathan34/Rival-Raiders/tree/android-v0.2.0/android)
 
 </details>
 
-Screenshots show demo villages running the current game build. [Brand artwork and credits](src/brand/README.md)
+## Development
 
-## Sign in to play
+[![Build and checks](https://github.com/JNathan34/Rival-Raiders/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/JNathan34/Rival-Raiders/actions/workflows/checks.yml)
 
-Sign in with Google when you open the game. Use the same account on your other devices to open your village. Set up your player profile so friends can find you by username.
+Rival Raiders runs in the browser using JavaScript and Canvas. A Cloudflare Worker handles sign-in, village saves and multiplayer with D1.
 
-Drag to pan, scroll or pinch to zoom, and select a building to inspect it. On slower devices, use **Balanced** graphics in Settings.
-
-## Run from source
-
-Requires Python 3 and Node.js 24.
+<details>
+<summary><strong>Run locally with Node.js 24 and Python 3</strong></summary>
 
 ```sh
 git clone https://github.com/JNathan34/Rival-Raiders.git
@@ -88,14 +73,17 @@ cd Rival-Raiders
 npm ci
 npm run build
 npx wrangler d1 migrations apply frontier-islands-player-data --local
-npx wrangler dev --local
 ```
 
-Configure the Google client ID and local origin, then open [the local game](http://localhost:8787/). [Multiplayer setup](docs/MULTIPLAYER.md)
+Follow the [multiplayer setup](docs/MULTIPLAYER.md) to configure your Google client ID and local origin. Run `npx wrangler dev --local` and open [localhost:8787](http://localhost:8787/). Use `npm test` for the offline checks.
 
-- [`src/`](src) holds game rules, rendering, models and the interface.
-- [`multiplayer/`](multiplayer) holds the Worker, friend raid rules and database migrations.
-- [`dist/`](dist) holds both self-contained HTML builds. Regenerate them with `npm run build`.
-- [`tests/`](tests) holds game, interface and multiplayer checks. Run `npm test` for the offline suite.
+- [Game source](src) covers the rules, models, rendering and interface.
+- [Multiplayer](multiplayer) contains the Worker and database migrations.
+- [Build output](dist) includes both HTML files generated by `npm run build`.
+- [Tests](tests) cover game logic, controls and multiplayer.
+
+</details>
 
 [Verification](docs/VALIDATION.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/JNathan34/Rival-Raiders/issues)
+
+The [MIT licence](LICENSE) covers original source code. Artwork, music, models and other media have separate terms. See [brand artwork](src/brand/README.md) and [game credits](https://rivalraiders.plexpoint.uk/about.html).
