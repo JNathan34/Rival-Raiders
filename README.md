@@ -13,14 +13,14 @@
 </p>
 
 <p align="center">
-  <a href="docs/GAME_GUIDE.md">Game guide</a> ·
+  <a href="docs/GAME_GUIDE.md">Guide</a> ·
   <a href="docs/MULTIPLAYER.md">Multiplayer</a> ·
   <a href="#play-on-your-phone">Phone setup</a>
 </p>
 
 ![Oakhaven with a busy market, a fountain, wheat fields and watchtowers overlooking the beach](docs/media/oakhaven.webp)
 
-## From the village to the sea
+## Village and fleet
 
 In **Survival**, build farms and workshops around your Headquarters. Position watchtowers along the beach and keep your stores behind walls. Want to try a different layout? **Creative** gives you a second island with unlimited resources and its own save.
 
@@ -31,7 +31,7 @@ In **Survival**, build farms and workshops around your Headquarters. Position wa
 
 Upgrade your **Radar** to find new islands. Scout the shoreline for cannons and mines, then load your landing craft. Send Riflemen in first and bring Medics to keep them moving.
 
-## The raid on Split Beacon
+## Raid Split Beacon
 
 ![Six squads landing on Split Beacon as the Gunboat fires a barrage towards the enemy Headquarters](docs/media/split-beacon.webp)
 
@@ -43,14 +43,14 @@ To see how friends defend their islands, add them by username and choose **Scout
 
 ## Play on your phone
 
-**Android 7.0 and up** · [Download the signed APK](https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk), open it and tap **Install**. Keep Chrome enabled for fullscreen play and in-app audio. The app needs an internet connection to load the live game.
+**Android 7.0+** · [Download the APK](https://github.com/JNathan34/Rival-Raiders/releases/download/android-v0.2.0/Rival-Raiders-0.2.0.apk) and tap **Install** when you open it. Keep Chrome enabled for fullscreen play and in-app audio. The app needs an internet connection to load the live game.
 
 **Mobile browser** · Open [Rival Raiders](https://rivalraiders.plexpoint.uk/) and choose **Install app** or **Add to Home Screen**. Play in landscape, drag to pan and pinch to zoom.
 
 <details>
 <summary><strong>Android v0.2.0 and phone preview</strong></summary>
 
-If you installed an earlier test build, Android keeps both copies. Tap **Open** after installation to launch the signed release.
+The signed release installs alongside earlier test builds. Tap **Open** after installation to launch the signed release.
 
 ![Daily Quests with four objectives and their rewards on a landscape phone screen](docs/media/phone-quests.webp)
 
